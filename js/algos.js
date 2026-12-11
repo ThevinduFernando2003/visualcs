@@ -212,5 +212,34 @@
     return out;
   };
 
+  /* ---------------- CART for 2-D numeric data (used by Random Forest) ---------------- */
+  const giniOf = s => { if (!s.length) return 0; const p1 = s.filter(p => p[2]).length / s.length; return 1 - p1 * p1 - (1 - p1) * (1 - p1); };
+  /**
+   * Grow a binary classification tree on points [x, y, label].
+   * @param {Object} o {maxDepth, minSize, mtry (features tried per split), rng}
+   */
+  A.cart = function (s, o, d = 0) {
+    const p1 = s.filter(p => p[2]).length;
+    const node = { pred: p1 * 2 >= s.length ? 1 : 0, n: s.length, d };
+    if (d >= (o.maxDepth || 8) || s.length < (o.minSize || 2) || giniOf(s) === 0) return node;
+    const feats = o.mtry === 1 && o.rng ? [o.rng.next() < 0.5 ? 0 : 1] : [0, 1];
+    let best = null;
+    for (const f of feats) {
+      const vals = Array.from(new Set(s.map(p => p[f]))).sort((a, b) => a - b);
+      for (let i = 1; i < vals.length; i++) {
+        const th = (vals[i - 1] + vals[i]) / 2, L = s.filter(p => p[f] <= th), R = s.filter(p => p[f] > th);
+        const g = (L.length * giniOf(L) + R.length * giniOf(R)) / s.length;
+        if (!best || g < best.g) best = { f, th, g, L, R };
+      }
+    }
+    if (!best || best.g >= giniOf(s) - 1e-12) return node;
+    node.f = best.f; node.th = best.th; node.gainImp = (giniOf(s) - best.g) * s.length;
+    node.l = A.cart(best.L, o, d + 1); node.r = A.cart(best.R, o, d + 1);
+    return node;
+  };
+  A.predictTree = (n, p) => (n.f === undefined ? n.pred : p[n.f] <= n.th ? A.predictTree(n.l, p) : A.predictTree(n.r, p));
+  /** Sum impurity decrease per feature (for feature importance). */
+  A.importance = (n, acc = [0, 0]) => { if (n.f !== undefined) { acc[n.f] += n.gainImp; A.importance(n.l, acc); A.importance(n.r, acc); } return acc; };
+
   VCS.algo = A;
 })();
