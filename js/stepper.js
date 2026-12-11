@@ -336,7 +336,7 @@
       if (!arr || !arr.length) { n.note.setAttribute('y', n.y + n.h - 9); return; }
       const pad = 12, gap = 3, max = Math.floor((n.w - pad * 2 + gap) / (24 + gap));
       const list = arr.length > max ? arr.slice(arr.length - max) : arr;
-      const cw = Math.min(46, (n.w - pad * 2 - gap * (list.length - 1)) / list.length);
+      const cw = Math.min(n.cellMax || 62, (n.w - pad * 2 - gap * (list.length - 1)) / list.length);
       const totalW = list.length * cw + (list.length - 1) * gap;
       let x = n.x + (n.w - totalW) / 2 + 2; const y = n.y + n.h - 28;
       list.forEach(raw => {
@@ -411,6 +411,7 @@
         flow,
         render(i, f, ctx) {
           flow.speed = ctx.speed || 1;
+          if (!f.who && f.a && f.a.length) f.who = f.a.map(id => flow.nodes[id] ? flow.nodes[id].label : id).join(', ');
           const cells = {}, notes = {}, labels = {};
           for (let j = 0; j <= i; j++) {
             const st = api.frames[j];
