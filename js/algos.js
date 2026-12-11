@@ -149,5 +149,68 @@
     return n ? s / n : 0;
   };
 
+  /* ---------------- Apriori & association rules ---------------- */
+  /** Classic Han & Kamber AllElectronics transactions (I1..I5). */
+  A.basket = {
+    names: { I1: 'Bread', I2: 'Milk', I3: 'Butter', I4: 'Jam', I5: 'Eggs' },
+    tx: [['T100', ['I1', 'I2', 'I5']], ['T200', ['I2', 'I4']], ['T300', ['I2', 'I3']], ['T400', ['I1', 'I2', 'I4']], ['T500', ['I1', 'I3']], ['T600', ['I2', 'I3']], ['T700', ['I1', 'I3']], ['T800', ['I1', 'I2', 'I3', 'I5']], ['T900', ['I1', 'I2', 'I3']]]
+  };
+  const key = s => s.slice().sort().join(',');
+  /**
+   * Apriori with a full trace of join, prune, count and filter for every level.
+   * @param {string[][]} T transactions (item arrays)
+   * @param {number} minSup minimum support COUNT
+   * @returns {{levels:Array<{k:number, joined:string[][], pruned:Array<{set:string[], bad:string[]}>, C:Array<{set:string[], n:number}>, L:Array<{set:string[], n:number}>}>, sup:Object}}
+   */
+  A.apriori = function (T, minSup) {
+    const count = s => T.filter(t => s.every(i => t.includes(i))).length;
+    const items = Array.from(new Set(T.flat())).sort();
+    const levels = []; const sup = {};
+    let C = items.map(i => [i]);
+    let k = 1, prevL = null;
+    while (true) {
+      let joined = C, pruned = [];
+      if (k > 1) {
+        joined = [];
+        for (let a = 0; a < prevL.length; a++) for (let b = a + 1; b < prevL.length; b++) {
+          const x = prevL[a].set, y = prevL[b].set;
+          if (x.slice(0, k - 2).join() === y.slice(0, k - 2).join() && x[k - 2] < y[k - 2]) joined.push(x.concat(y[k - 2]));
+        }
+        const Lkeys = new Set(prevL.map(l => key(l.set)));
+        const keep = [];
+        joined.forEach(s => {
+          const bad = s.map((_, i) => s.filter((__, j) => j !== i)).find(sub => !Lkeys.has(key(sub)));
+          if (bad) pruned.push({ set: s, bad }); else keep.push(s);
+        });
+        C = keep;
+      }
+      const Cc = C.map(s => ({ set: s, n: count(s) }));
+      Cc.forEach(c => { sup[key(c.set)] = c.n; });
+      const L = Cc.filter(c => c.n >= minSup);
+      levels.push({ k, joined, pruned, C: Cc, L });
+      if (!L.length) break;
+      prevL = L; k++;
+      if (k > items.length) break;
+    }
+    return { levels, sup, count };
+  };
+  /**
+   * Generate association rules X → Y from all frequent itemsets of size ≥ 2.
+   * @returns {Array<{X:string[], Y:string[], sup:number, conf:number, lift:number, n:number}>}
+   */
+  A.rules = function (res, N) {
+    const out = [];
+    res.levels.forEach(l => l.L.forEach(f => {
+      if (f.set.length < 2) return;
+      const s = f.set, m = s.length;
+      for (let mask = 1; mask < (1 << m) - 1; mask++) {
+        const X = s.filter((_, i) => mask & (1 << i)), Y = s.filter((_, i) => !(mask & (1 << i)));
+        const sx = res.count(X), sy = res.count(Y);
+        out.push({ X, Y, n: f.n, sup: f.n / N, conf: f.n / sx, lift: (f.n / N) / ((sx / N) * (sy / N)), sx, sy });
+      }
+    }));
+    return out;
+  };
+
   VCS.algo = A;
 })();
