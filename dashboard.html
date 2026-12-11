@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your dashboard — exam readiness, quiz scores & bookmarks | VisualCS</title>
+  <meta name="description" content="Track completed topics, quiz scores, weak topics, study streak, bookmarks and your revision checklist. Stored only on your device; export or import as JSON.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/dashboard.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+</head>
+<body data-page="dashboard">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#4f46e5;--ts:#0891b2">
+        <h1>📊 Your exam-readiness dashboard</h1>
+        <p class="tagline">Everything here is stored in your browser only (localStorage). Nothing is uploaded. Export a backup to move it to another device.</p>
+        <div class="topic-actions">
+          <button class="btn" id="export">⬇ Export progress (JSON)</button>
+          <label class="btn" for="import">⬆ Import progress<input id="import" type="file" accept="application/json" class="sr-only"></label>
+          <button class="btn" id="reset">🗑 Reset all progress</button>
+        </div>
+      </header>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid g-2 mt-3">
+        <section class="card"><h2 class="sub-h mt-0">Readiness by category</h2><div id="cats"></div>
+          <p class="faint mb-0 mt-2" style="font-size:.85rem">Readiness = 40% sections viewed + 40% best quiz score + 20% marked complete.</p></section>
+        <section class="card"><h2 class="sub-h mt-0">⚠️ Focus next: weakest topics</h2><div id="weak"></div></section>
+      </div>
+
+      <div class="grid g-2 mt-3">
+        <section class="card"><h2 class="sub-h mt-0">★ Bookmarks</h2><div id="bookmarks"></div></section>
+        <section class="card"><h2 class="sub-h mt-0">✅ Revision checklist</h2>
+          <form id="add-check" class="row mb-1" onsubmit="return false"><input id="check-text" type="text" placeholder="Add a revision task, e.g. “Draw Kafka diagram from memory”" style="flex:1;padding:.5rem .7rem;border-radius:10px;border:1px solid var(--border);background:var(--surface)"><button class="btn btn-primary btn-sm">Add</button></form>
+          <div id="checklist"></div></section>
+      </div>
+
+      <section class="card mt-3"><h2 class="sub-h mt-0">All topics</h2>
+        <div class="table-wrap"><table class="dash-table"><thead><tr><th>Topic</th><th>Category</th><th class="num">Sections seen</th><th class="num">Best quiz</th><th class="num">Attempts</th><th>Readiness</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+      </section>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script>
+  (function () {
+    const { progress, store, url } = VCS;
+    const $ = s => document.querySelector(s);
+
+    function draw() {
+      const done = progress.done(), bms = progress.bookmarks();
+      const quizzes = VCS.topics.map(t => [t, progress.quiz(t.id)]).filter(x => x[1]);
+      const avg = quizzes.length ? Math.round(quizzes.reduce((s, x) => s + x[1].best / x[1].total, 0) / quizzes.length * 100) : 0;
+      const overall = Math.round(VCS.topics.reduce((s, t) => s + progress.readiness(t.id), 0) / VCS.topics.length);
+      $('#kpis').innerHTML = `
+        <div class="kpi"><div class="k">Overall readiness</div><div class="v">${overall}%</div><div class="meter mt-1"><i style="width:${overall}%"></i></div></div>
+        <div class="kpi"><div class="k">Topics completed</div><div class="v">${done.length}<span class="faint" style="font-size:1rem">/${VCS.topics.length}</span></div><div class="s">mark topics complete from their page</div></div>
+        <div class="kpi"><div class="k">Average best quiz</div><div class="v">${avg}%</div><div class="s">${quizzes.length} quiz${quizzes.length === 1 ? '' : 'zes'} attempted</div></div>
+        <div class="kpi"><div class="k">Study streak</div><div class="v">${progress.streak()} 🔥</div><div class="s">consecutive days with activity</div></div>
+        <div class="kpi"><div class="k">Bookmarks</div><div class="v">${bms.length}</div><div class="s">saved for revision</div></div>`;
+
+      $('#cats').innerHTML = VCS.categories.map(c => {
+        const ts = VCS.topics.filter(t => t.cat === c.id);
+        const r = Math.round(ts.reduce((s, t) => s + progress.readiness(t.id), 0) / ts.length);
+        return `<div class="cat-row"><span>${c.icon} ${c.name}</span><div class="meter" style="--tp:${c.color};--ts:${c.color}"><i style="width:${r}%"></i></div><span class="pct">${r}%</span></div>`;
+      }).join('');
+
+      const weak = quizzes.map(([t, q]) => [t, q.best / q.total]).sort((a, b) => a[1] - b[1]).slice(0, 5);
+      const unseen = VCS.topics.filter(t => !progress.visited()[t.id]).slice(0, 3);
+      $('#weak').innerHTML = (weak.length ? weak.map(([t, s]) => `<div class="check-item"><span>${t.icon}</span><a href="${url(t.path)}#k-practice">${t.title}</a><span class="chip ${s < 0.5 ? 'bad' : s < 0.8 ? 'warn' : 'ok'}" style="margin-left:auto">${Math.round(s * 100)}%</span></div>`).join('')
+        : '<div class="empty">Take a few topic quizzes and your weakest topics will appear here.</div>') +
+        (unseen.length ? `<p class="faint mt-2 mb-1" style="font-size:.85rem">Not started yet:</p>${unseen.map(t => `<a class="chip" href="${url(t.path)}">${t.icon} ${t.title}</a>`).join(' ')}` : '');
+
+      $('#bookmarks').innerHTML = bms.length ? bms.map(id => VCS.topicById[id]).filter(Boolean).map(t => `<div class="check-item"><span>${t.icon}</span><a href="${url(t.path)}">${t.title}</a><button class="btn btn-ghost btn-sm" style="margin-left:auto" data-unbm="${t.id}" aria-label="Remove bookmark">✕</button></div>`).join('')
+        : '<div class="empty">No bookmarks yet. Use ☆ on any topic card or page.</div>';
+
+      const list = store.get('checklist', []);
+      $('#checklist').innerHTML = list.map((c, i) => `<label class="check-item ${c.done ? 'done' : ''}"><input type="checkbox" data-ci="${i}" ${c.done ? 'checked' : ''}><span>${VCS.esc(c.text)}</span><button class="btn btn-ghost btn-sm" style="margin-left:auto" data-cdel="${i}" aria-label="Delete task">✕</button></label>`).join('') ||
+        '<div class="empty">Add your own revision tasks. Suggested: draw each architecture diagram from memory; redo every worked example without looking.</div>';
+
+      const visited = progress.visited();
+      $('#rows').innerHTML = VCS.topics.map(t => {
+        const q = progress.quiz(t.id), r = progress.readiness(t.id);
+        return `<tr><td><a href="${url(t.path)}">${t.icon} ${t.title}</a></td><td>${VCS.catById[t.cat].short}</td><td class="num">${progress.sections(t.id).length}/13</td>
+          <td class="num">${q ? `${q.best}/${q.total}` : '—'}</td><td class="num">${q ? q.attempts : 0}</td>
+          <td><div class="meter" style="--tp:${t.tp};--ts:${t.ts}"><i style="width:${r}%"></i></div><small class="faint">${r}%</small></td>
+          <td>${progress.isDone(t.id) ? '<span class="chip ok">✔ complete</span>' : visited[t.id] ? '<span class="chip warn">in progress</span>' : '<span class="chip">not started</span>'}</td></tr>`;
+      }).join('');
+    }
+
+    document.addEventListener('click', e => {
+      const ub = e.target.closest('[data-unbm]'); if (ub) { progress.toggleBookmark(ub.dataset.unbm); draw(); return; }
+      const del = e.target.closest('[data-cdel]'); if (del) { e.preventDefault(); const l = store.get('checklist', []); l.splice(+del.dataset.cdel, 1); store.set('checklist', l); draw(); }
+    });
+    document.addEventListener('change', e => { const ci = e.target.closest('[data-ci]'); if (ci) { const l = store.get('checklist', []); l[+ci.dataset.ci].done = ci.checked; store.set('checklist', l); draw(); } });
+    $('#add-check').addEventListener('submit', () => { const v = $('#check-text').value.trim(); if (!v) return; const l = store.get('checklist', []); l.push({ text: v, done: false }); store.set('checklist', l); $('#check-text').value = ''; draw(); });
+
+    $('#export').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ app: 'visualcs', version: 1, exported: new Date().toISOString(), data: store.exportAll() }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'visualcs-progress.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    $('#import').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { try { const j = JSON.parse(r.result); if (j.app !== 'visualcs' || !j.data) throw new Error('Not a VisualCS export'); store.importAll(j.data); draw(); alert('Progress imported.'); } catch (err) { alert('Could not import: ' + err.message); } };
+      r.readAsText(f);
+    });
+    $('#reset').addEventListener('click', () => { if (confirm('Delete ALL your VisualCS progress on this device? Export a backup first if unsure.')) { const th = store.get('theme', null); store.clearAll(); if (th) store.set('theme', th, true); draw(); } });
+    window.addEventListener('vcs:progress', draw);
+    draw();
+  })();
+  </script>
+</body>
+</html>

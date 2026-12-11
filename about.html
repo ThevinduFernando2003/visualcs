@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About VisualCS — mission, how to use it, how to contribute | VisualCS</title>
+  <meta name="description" content="VisualCS is a free, open-source, offline-first visual textbook for computer science students. Learn how it works and how to contribute topics, fixes and translations.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/about.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+</head>
+<body data-page="about">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#4338ca;--ts:#0891b2">
+        <h1>About VisualCS</h1>
+        <p class="tagline">A free, open-source, offline-first <b>visual textbook + exam-prep library</b>. The rule behind every page: <b>show how things work — don’t just tell</b>.</p>
+        <div class="topic-actions"><a class="btn" href="https://github.com/ThevinduFernando2003/visualcs">⭐ Star on GitHub</a><a class="btn" href="#contribute">🤝 Contribute</a></div>
+      </header>
+
+      <div class="grid g-3">
+        <div class="card"><div class="card-title">🎯 Mission</div><p>Make every concept so visually clear that a beginner can understand how it works, explain it in their own words, and confidently write a full-mark exam answer — for free, on any device, without an internet connection.</p></div>
+        <div class="card"><div class="card-title">🔬 Accuracy first</div><p>Simplify the language, never the mechanism. Kafka partitions use Kafka’s real murmur2 partitioner; every worked-example number is computed by code from the same data the simulation shows. Where a visual simplifies, an “In reality…” note says so.</p></div>
+        <div class="card"><div class="card-title">🪶 Zero dependencies</div><p>Plain HTML, CSS and JavaScript with inline SVG and canvas. No frameworks, no CDN, no build step, no tracking. Download the folder and double-click <code>index.html</code>.</p></div>
+      </div>
+
+      <section class="section mt-3">
+        <h2>How to study with a topic page</h2>
+        <ol>
+          <li><b>A–B:</b> get the 30-second picture and the analogy — and read where the analogy breaks.</li>
+          <li><b>C–E:</b> explore the diagram, then run the simulation step by step; click stages in E to jump the simulation.</li>
+          <li><b>F–G:</b> learn the terms, then redo the worked example on paper without looking.</li>
+          <li><b>H–I:</b> learn when to choose this over alternatives.</li>
+          <li><b>J–M:</b> write the exam answers, take the quiz until you score ≥ 80%, explain it to someone else, and finish with the cheat sheet.</li>
+        </ol>
+        <p>Keyboard: <kbd>/</kbd> or <kbd>Ctrl K</kbd> search · in a simulation <kbd>Space</kbd> play/pause, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>R</kbd> reset. Print any topic for clean revision notes.</p>
+      </section>
+
+      <section class="section" id="contribute">
+        <h2>🤝 Contribute</h2>
+        <p>VisualCS grows through students and lecturers. Useful contributions, from easiest to biggest:</p>
+        <div class="grid g-2">
+          <div class="card"><div class="card-title">🐞 Report a content error</div><p>Wrong number, unclear sentence or outdated fact? Open an issue with the “Content / accuracy error” template — include the topic and section letter.</p></div>
+          <div class="card"><div class="card-title">🌏 Improve translations</div><p>Sinhala and Tamil terms live in <code>js/i18n.js</code>. Native speakers: please review and extend them.</p></div>
+          <div class="card"><div class="card-title">❓ Add quiz questions or exam answers</div><p>Each topic’s Sections J and K are plain data in <code>js/content/&lt;topic&gt;.js</code>.</p></div>
+          <div class="card"><div class="card-title">🧩 Add a new topic</div><p>Copy <code>topics/_TEMPLATE.html</code>’s instructions: one registry entry, one content file, one simulation file, then run <code>node tools/check-topics.js</code>.</p></div>
+        </div>
+        <p class="mt-2">Read <a href="https://github.com/ThevinduFernando2003/visualcs/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> for the content style guide and accuracy checklist.</p>
+      </section>
+
+      <section class="section">
+        <h2>Credits & licence</h2>
+        <p>Created by <b>Thevindu Fernando</b> and contributors. Terminology follows standard references: Han, Kamber & Pei — <i>Data Mining: Concepts and Techniques</i>; the official Apache Kafka, Hadoop and Spark documentation; Hastie, Tibshirani & Friedman — <i>The Elements of Statistical Learning</i>; Goodfellow, Bengio & Courville — <i>Deep Learning</i>; Vaswani et al. — <i>Attention Is All You Need</i>; the React and Python documentation.</p>
+        <p>Code is released under the <b>MIT licence</b>. Educational text and diagrams are released under <b>CC BY-SA 4.0</b> — share and adapt with attribution.</p>
+      </section>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+</body>
+</html>

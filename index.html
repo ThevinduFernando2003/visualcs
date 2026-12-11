@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VisualCS — see how Kafka, Spark, K-Means & Logistic Regression actually work</title>
+  <meta name="description" content="Free, offline, interactive visual textbook and exam-prep library for Data Engineering, Machine Learning, Data Mining, Deep Learning, AI Engineering, SQL, Software Engineering, Web, React and Python. Step-by-step simulations, worked examples, model answers and quizzes.">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VisualCS">
+  <meta property="og:title" content="VisualCS — learn computer science by seeing it work">
+  <meta property="og:description" content="Interactive simulations, worked examples, 2/5/10-mark model answers and quizzes for 37 CS topics. Free, no install.">
+  <meta property="og:url" content="https://thevindufernando2003.github.io/visualcs/">
+  <meta property="og:image" content="https://thevindufernando2003.github.io/visualcs/assets/og/home.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://thevindufernando2003.github.io/visualcs/assets/og/home.png">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"VisualCS","url":"https://thevindufernando2003.github.io/visualcs/","description":"Interactive visual learning and exam resource library for computer science.","author":{"@type":"Person","name":"Thevindu Fernando"},"inLanguage":"en","isAccessibleForFree":true}</script>
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .home-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.5rem; align-items: center; position: relative; z-index: 1; }
+    .hero-viz { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 18px; padding: .6rem; }
+    .hero-viz canvas { width: 100%; height: auto; }
+    .hero-viz .cap { font-size: .78rem; opacity: .85; padding: .2rem .4rem 0; font-family: var(--mono); }
+    .cat-head { display: flex; align-items: center; gap: .6rem; margin: 2rem 0 .8rem; }
+    .cat-head h2 { margin: 0; font-size: 1.35rem; }
+    .cat-head .dot { width: 14px; height: 14px; border-radius: 5px; }
+    .cat-head p { margin: 0 0 0 auto; color: var(--muted); font-size: .9rem; }
+    .continue { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+    @media (max-width: 900px) { .home-grid { grid-template-columns: 1fr; } .hero-viz { display: none; } .cat-head p { display: none; } }
+  </style>
+</head>
+<body data-page="home">
+  <main class="vcs-main">
+    <div class="wrap">
+      <section class="home-hero">
+        <div class="home-grid">
+          <div>
+            <span class="chip" style="background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.3)">Free · open source · works offline · no install</span>
+            <h1 class="mt-2">See how computer science <i>actually</i> works.</h1>
+            <p>Step-by-step simulations of Kafka, Spark, K-Means, logistic regression, transformers, SQL joins, React and more — each with a worked example, exam model answers and a quiz that explains every option.</p>
+            <form class="home-search" role="search" onsubmit="return false">
+              <input id="q" type="search" placeholder="Search 37 topics — try “offset”, “entropy”, “join”…" aria-label="Search topics">
+            </form>
+            <div class="hero-stats" id="hero-stats"></div>
+          </div>
+          <div class="hero-viz" aria-hidden="true">
+            <canvas id="mini" width="520" height="340"></canvas>
+            <div class="cap" id="mini-cap">K-Means: assign → update → repeat</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="card mb-2 hidden" id="continue-card"></div>
+
+      <h2 class="sub-h">🧭 Learning paths</h2>
+      <div class="grid g-auto" id="paths"></div>
+
+      <div class="row-between mt-4">
+        <h2 class="mb-0">📚 The library</h2>
+        <a class="btn btn-sm" href="concept-map.html">🗺️ See how every topic connects</a>
+      </div>
+      <div class="filters" id="cat-filters" aria-label="Filter by category"></div>
+      <div class="filters" id="lvl-filters" aria-label="Filter by level" style="margin-top:-.6rem"></div>
+      <div id="library"></div>
+
+      <h2 class="sub-h mt-4">🧩 Every topic page has the same 13 sections</h2>
+      <div class="blueprint" id="blueprint"></div>
+
+      <div class="grid g-3 mt-4">
+        <div class="card"><div class="card-title">📝 Mock exam</div><p class="muted">Pick topics and a duration; get a timed paper with auto-marked objective questions and model answers for the written part.</p><a class="btn btn-sm" href="mock-exam.html">Start a mock exam</a></div>
+        <div class="card"><div class="card-title">🗒️ Cheat sheets</div><p class="muted">One-page summaries of every topic — definitions, flows, formulas and must-use keywords. Print-ready.</p><a class="btn btn-sm" href="cheatsheets.html">Open cheat sheets</a></div>
+        <div class="card"><div class="card-title">📊 Your dashboard</div><p class="muted">Progress, quiz scores, weak topics, bookmarks, revision checklist and study streak — stored only on your device.</p><a class="btn btn-sm" href="dashboard.html">Open dashboard</a></div>
+      </div>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/plot.js"></script>
+  <script>
+  (function () {
+    const { h, url, progress } = VCS;
+    const $ = s => document.querySelector(s);
+    let cat = 'all', lvl = 'all';
+
+    // stats
+    const done = progress.done().length;
+    $('#hero-stats').innerHTML = `<div><b>${VCS.topics.length}</b>topics</div><div><b>${VCS.categories.length}</b>categories</div><div><b>13</b>sections each</div><div><b>${done}</b>completed by you</div>`;
+
+    // continue where you left off
+    const visited = Object.entries(progress.visited()).sort((a, b) => b[1] - a[1]);
+    if (visited.length && VCS.topicById[visited[0][0]]) {
+      const t = VCS.topicById[visited[0][0]];
+      const c = $('#continue-card'); c.classList.remove('hidden');
+      c.innerHTML = `<div class="continue"><span style="font-size:1.6rem">${t.icon}</span><div><b>Continue where you left off:</b> ${t.title}<div class="faint">Readiness ${progress.readiness(t.id)}%</div></div><a class="btn btn-primary btn-sm" style="margin-left:auto;--tp:${t.tp}" href="${url(t.path)}">Resume →</a></div>`;
+    }
+
+    // learning paths
+    $('#paths').innerHTML = VCS.paths.map(p => `<div class="path-card"><h3>${p.name}</h3><p>${p.desc}</p><div class="conn-flow">${p.steps.map((s, i) => { const t = VCS.topicById[s]; return `${i ? '<span class="arrow">→</span>' : ''}<a href="${url(t.path)}" title="${t.summary}">${progress.isDone(s) ? '✔ ' : ''}${t.title}</a>`; }).join('')}</div></div>`).join('');
+
+    // filters
+    const cf = $('#cat-filters');
+    cf.innerHTML = `<button class="chip on" data-c="all">All topics</button>` + VCS.categories.map(c => `<button class="chip" data-c="${c.id}">${c.icon} ${c.name}</button>`).join('');
+    cf.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; cf.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    const lf = $('#lvl-filters');
+    lf.innerHTML = ['all', 'Beginner', 'Intermediate', 'Advanced'].map(l => `<button class="chip ${l === 'all' ? 'on' : ''}" data-l="${l}">${l === 'all' ? 'Any level' : l}</button>`).join('');
+    lf.addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; lvl = b.dataset.l; lf.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+
+    function card(t) {
+      const r = progress.readiness(t.id), q = progress.quiz(t.id), bm = progress.isBookmarked(t.id), dn = progress.isDone(t.id);
+      return `<a class="topic-card" href="${url(t.path)}" style="--tp:${t.tp};--ts:${t.ts}">
+        <div class="band"></div><button class="bm ${bm ? 'on' : ''}" data-bm="${t.id}" aria-label="${bm ? 'Remove bookmark' : 'Bookmark'} ${t.title}" aria-pressed="${bm}">${bm ? '★' : '☆'}</button>
+        <div class="tc-body"><div class="tc-top"><span class="tc-ico" aria-hidden="true">${t.icon}</span><div><div class="tc-cat">${VCS.catById[t.cat].short} · ${t.level}</div><h3>${t.title}</h3></div></div>
+        <p>${t.summary}</p>
+        <div class="tc-foot"><span class="chip">⏱ ${t.minutes} min</span>${dn ? '<span class="chip ok">✔ done</span>' : ''}${q ? `<span class="chip tp">quiz ${q.best}/${q.total}</span>` : ''}${r ? `<span class="chip">ready ${r}%</span>` : ''}</div></div></a>`;
+    }
+
+    function draw() {
+      const q = $('#q').value;
+      const hits = new Set(VCS.search(q).map(t => t.id));
+      let html = '';
+      for (const c of VCS.categories) {
+        if (cat !== 'all' && cat !== c.id) continue;
+        const items = VCS.topics.filter(t => t.cat === c.id && hits.has(t.id) && (lvl === 'all' || t.level === lvl));
+        if (!items.length) continue;
+        html += `<div class="cat-head" id="cat-${c.id}"><span class="dot" style="background:${c.color}"></span><h2>${c.icon} ${VCS.i18n.t(c.name)}</h2><p>${c.blurb}</p></div><div class="topic-grid">${items.map(card).join('')}</div>`;
+      }
+      $('#library').innerHTML = html || '<div class="empty">No topics match. Clear the search or filters.</div>';
+    }
+    $('#q').addEventListener('input', draw);
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-bm]'); if (!b) return;
+      e.preventDefault(); progress.toggleBookmark(b.dataset.bm); draw();
+    });
+    draw();
+    if (location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }
+
+    // blueprint
+    const SEC = [['A', 'Understand it in 30 seconds'], ['B', 'Real-world analogy'], ['C', 'Visual architecture'], ['D', 'Interactive simulation'], ['E', 'Step-by-step mechanism'], ['F', 'Key terminology'], ['G', 'Worked example'], ['H', 'Comparisons'], ['I', 'Pros, cons & uses'], ['J', 'Exam preparation'], ['K', 'Practice quiz'], ['L', 'Explain it to someone'], ['M', 'Mistakes & cheat sheet']];
+    $('#blueprint').innerHTML = SEC.map(s => `<div><b>${s[0]}</b>${s[1]}</div>`).join('');
+
+    // hero mini K-Means animation (seeded, loops)
+    const cv = $('#mini'); if (!cv) return;
+    const ctx = cv.getContext('2d'); const W = cv.width, H = cv.height;
+    const cols = ['#f59e0b', '#22d3ee', '#f472b6'];
+    let pts, cents, phase = 0, iter = 0, timer;
+    function init() {
+      const r = VCS.rng(11 + iter);
+      const C = [[130, 110], [380, 120], [250, 250]];
+      pts = []; C.forEach(c => { for (let i = 0; i < 28; i++) pts.push({ x: r.normal(c[0], 42), y: r.normal(c[1], 38), k: -1 }); });
+      cents = [0, 1, 2].map(() => ({ x: r.range(60, W - 60), y: r.range(50, H - 50) }));
+      phase = 0;
+    }
+    function assign() { pts.forEach(p => { let b = 0, bd = 1e9; cents.forEach((c, k) => { const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2; if (d < bd) { bd = d; b = k; } }); p.k = b; }); }
+    function update() { let moved = 0; cents.forEach((c, k) => { const m = pts.filter(p => p.k === k); if (!m.length) return; const nx = m.reduce((s, p) => s + p.x, 0) / m.length, ny = m.reduce((s, p) => s + p.y, 0) / m.length; moved += Math.hypot(nx - c.x, ny - c.y); c.tx = nx; c.ty = ny; }); return moved; }
+    function paint() {
+      ctx.clearRect(0, 0, W, H);
+      pts.forEach(p => { if (p.k >= 0) { const c = cents[p.k]; ctx.strokeStyle = cols[p.k] + '33'; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(c.x, c.y); ctx.stroke(); } });
+      pts.forEach(p => { ctx.fillStyle = p.k < 0 ? 'rgba(255,255,255,.75)' : cols[p.k]; ctx.beginPath(); ctx.arc(p.x, p.y, 4.2, 0, 7); ctx.fill(); });
+      cents.forEach((c, k) => { ctx.fillStyle = cols[k]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(c.x, c.y - 11); ctx.lineTo(c.x + 10, c.y + 8); ctx.lineTo(c.x - 10, c.y + 8); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+    }
+    const cap = $('#mini-cap');
+    function tick() {
+      if (document.hidden) { timer = setTimeout(tick, 1000); return; }
+      if (phase % 2 === 0) { assign(); cap.textContent = 'Step ' + (phase + 1) + ': assign each point to its nearest centroid ▲'; paint(); phase++; timer = setTimeout(tick, 1100); }
+      else {
+        const moved = update(); cap.textContent = 'Step ' + (phase + 1) + ': move each centroid to the mean of its points';
+        const t0 = performance.now(); const from = cents.map(c => ({ x: c.x, y: c.y }));
+        const anim = now => { const k = Math.min(1, (now - t0) / 700); cents.forEach((c, i) => { c.x = from[i].x + (c.tx - from[i].x) * k; c.y = from[i].y + (c.ty - from[i].y) * k; }); paint(); if (k < 1) requestAnimationFrame(anim); else { phase++; if (moved < 1 || phase > 14) { cap.textContent = 'Converged — centroids stopped moving. Restarting…'; iter++; timer = setTimeout(() => { init(); paint(); tick(); }, 2000); } else timer = setTimeout(tick, 600); } };
+        requestAnimationFrame(anim);
+      }
+    }
+    init(); paint();
+    if (!VCS.reducedMotion()) timer = setTimeout(tick, 800); else { for (let i = 0; i < 8; i++) { assign(); update(); cents.forEach(c => { c.x = c.tx; c.y = c.ty; }); } assign(); paint(); cap.textContent = 'K-Means result (animation off: reduced motion)'; }
+  })();
+  </script>
+</body>
+</html>

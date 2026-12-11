@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A–Z glossary of computer science terms (with Sinhala & Tamil) | VisualCS</title>
+  <meta name="description" content="Searchable A–Z glossary of every term across VisualCS topics — Kafka offsets, entropy, attention, B+ trees, hooks and more — each linked to its visual explanation. Sinhala and Tamil translations for core terms.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/glossary.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .az { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1rem 0; }
+    .az a { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 800; color: var(--text); }
+    .az a.off { opacity: .3; pointer-events: none; }
+    .g-letter { font-size: 1.6rem; font-weight: 850; color: var(--tp); margin: 1.6rem 0 .5rem; border-bottom: 2px solid var(--border); }
+    .g-item { padding: .75rem 0; border-bottom: 1px dashed var(--border); display: grid; grid-template-columns: 240px 1fr; gap: 1rem; }
+    .g-item h3 { margin: 0; font-size: 1.02rem; }
+    .g-item .src { font-size: .82rem; }
+    .g-item p { margin: 0 0 .25rem; }
+    @media (max-width: 760px) { .g-item { grid-template-columns: 1fr; gap: .2rem; } }
+  </style>
+</head>
+<body data-page="glossary">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#0f766e;--ts:#4f46e5">
+        <h1>📖 Glossary A–Z</h1>
+        <p class="tagline">Every technical term from every topic, in plain English, linked to the page where you can <i>see</i> it working. Core terms include Sinhala (සිංහල) and Tamil (தமிழ்) translations.</p>
+        <div class="home-search" style="margin-top:.6rem"><input id="gq" type="search" placeholder="Filter terms…" aria-label="Filter glossary terms"></div>
+      </header>
+      <nav class="az" id="az" aria-label="Jump to letter"></nav>
+      <div id="gloss"><div class="empty">Loading terms from all topics…</div></div>
+      <h2 class="sub-h mt-4">Core terms in Sinhala and Tamil</h2>
+      <p class="muted">Translations help understanding; always write the English technical term in exams. Spotted an error? See <a href="about.html#contribute">how to contribute translations</a>.</p>
+      <div class="table-wrap"><table><thead><tr><th>English</th><th lang="si">සිංහල</th><th lang="ta">தமிழ்</th></tr></thead><tbody id="tr"></tbody></table></div>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script>
+  (function () {
+    const tr = VCS.i18n.terms;
+    document.getElementById('tr').innerHTML = tr.map(r => `<tr><td><b>${r[0]}</b></td><td lang="si">${r[1]}</td><td lang="ta">${r[2]}</td></tr>`).join('');
+    VCS.loadAllContent().then(() => {
+      const items = [];
+      VCS.topics.forEach(t => { const c = VCS.content[t.id]; if (!c || !c.F) return; c.F.forEach(f => items.push({ term: f.term, def: f.def, purpose: f.purpose, t })); });
+      items.sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }));
+      const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      function trFor(term) { const r = tr.find(x => term.toLowerCase().startsWith(x[0])); return r ? ` <span class="tr-badge" lang="si">${r[1]}</span><span class="tr-badge" lang="ta">${r[2]}</span>` : ''; }
+      function draw() {
+        const q = document.getElementById('gq').value.trim().toLowerCase();
+        const list = items.filter(i => !q || i.term.toLowerCase().includes(q) || i.def.toLowerCase().includes(q) || i.t.title.toLowerCase().includes(q));
+        const letters = {};
+        list.forEach(i => { const L = /[a-z]/i.test(i.term[0]) ? i.term[0].toUpperCase() : '#'; (letters[L] = letters[L] || []).push(i); });
+        document.getElementById('az').innerHTML = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(L => `<a href="#L-${L === '#' ? 'num' : L}" class="${letters[L] ? '' : 'off'}">${L}</a>`).join('');
+        document.getElementById('gloss').innerHTML = Object.keys(letters).sort().map(L => `<div class="g-letter" id="L-${L === '#' ? 'num' : L}">${L}</div>` + letters[L].map(i => `
+          <div class="g-item"><div><h3>${i.term}</h3><a class="src" href="${VCS.url(i.t.path)}#term-${slug(i.term)}">${i.t.icon} ${i.t.title} →</a></div>
+          <div><p>${i.def}${trFor(i.term)}</p><p class="faint" style="font-size:.88rem">${i.purpose}</p></div></div>`).join('')).join('') || '<div class="empty">No matching terms.</div>';
+      }
+      document.getElementById('gq').addEventListener('input', draw);
+      draw();
+      if (location.hash) { const el = document.querySelector(location.hash); if (el) el.scrollIntoView(); }
+    });
+  })();
+  </script>
+</body>
+</html>

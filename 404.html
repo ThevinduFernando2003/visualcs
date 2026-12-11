@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found | VisualCS</title>
+  <meta name="robots" content="noindex">
+  <script>if (location.protocol.indexOf("http") === 0) document.write('<base href="/visualcs/">');</script>
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+</head>
+<body data-page="404">
+  <main class="vcs-main">
+    <div class="wrap">
+      <section class="home-hero center">
+        <div style="font-size:4rem" class="float" aria-hidden="true">🧭</div>
+        <h1 style="margin:0 auto .4rem">404 — this offset is past the log-end.</h1>
+        <p style="margin:0 auto">The page you asked for doesn’t exist (or moved). Search for the topic instead:</p>
+        <form class="home-search" style="margin:1.2rem auto 0" onsubmit="return false"><input id="q" type="search" placeholder="Search topics…" aria-label="Search topics" autofocus></form>
+      </section>
+      <div class="topic-grid" id="results"></div>
+      <p class="center mt-3"><a class="btn btn-primary" href="index.html">← Back to the library</a></p>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script>
+  (function () {
+    const guess = decodeURIComponent(location.pathname.split('/').pop().replace(/\.html$/, '').replace(/[-_]/g, ' '));
+    const q = document.getElementById('q'); if (guess && guess !== '404') q.value = guess;
+    function draw() {
+      document.getElementById('results').innerHTML = VCS.search(q.value).slice(0, 6).map(t => `<a class="topic-card" href="${VCS.url(t.path)}" style="--tp:${t.tp};--ts:${t.ts}"><div class="band"></div><div class="tc-body"><div class="tc-top"><span class="tc-ico">${t.icon}</span><h3>${t.title}</h3></div><p>${t.summary}</p></div></a>`).join('');
+    }
+    q.addEventListener('input', draw); draw();
+  })();
+  </script>
+</body>
+</html>

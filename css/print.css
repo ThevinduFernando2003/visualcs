@@ -1,0 +1,37 @@
+/* =========================================================
+   VisualCS — print stylesheet: clean exam revision notes
+   Prints Sections A, C, E, F, I, J and M with every
+   accordion and model answer expanded.
+   ========================================================= */
+@media print {
+  :root, [data-theme="dark"] {
+    --bg: #fff; --surface: #fff; --surface-2: #f4f4f5; --surface-3: #e4e4e7; --border: #d4d4d8; --border-strong: #a1a1aa;
+    --text: #000; --muted: #333; --faint: #555; --shadow: none; --shadow-sm: none; --shadow-lg: none;
+  }
+  @page { margin: 14mm 12mm; }
+  body { font-size: 10.5pt; line-height: 1.45; background: #fff; color: #000; }
+  .vcs-top, .vcs-side, .vcs-overlay, .vcs-search, .skip-link, .pills, .stepper, .sim-tools, .no-print, .topic-actions,
+  .prevnext, .quiz-actions, .reveal-btn, .tip, .site-foot, .info-panel, .exam-tabs, .stage-head .jump { display: none !important; }
+  #b-analogy, #d-simulation, #g-example, #h-comparison, #k-practice, #l-explain { display: none !important; }
+  .vcs-main { margin: 0 !important; padding: 0 !important; }
+  .wrap { max-width: none; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+  .section { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 12pt !important; }
+  .sec-letter { background: #000 !important; color: #fff !important; box-shadow: none !important; width: 26pt; height: 26pt; font-size: 12pt; }
+  .card, .term-card, .qa, .stage, .panel, .wstep, .myth, .sheet, .def-item, tr { break-inside: avoid; box-shadow: none !important; }
+  .acc-body, .qa-answer, .tab-panel { display: block !important; }
+  .tab-panel::before { content: attr(data-panel); display: block; font-weight: 800; text-transform: uppercase; margin: 8pt 0 4pt; }
+  .hero { background: none !important; color: #000 !important; padding: 0 0 8pt !important; border-bottom: 2pt solid #000; border-radius: 0; box-shadow: none !important; }
+  .hero::after { display: none; }
+  .hero *, .hero .chip { color: #000 !important; background: none !important; border-color: #999 !important; }
+  a { color: #000; text-decoration: none; }
+  pre, .calc { background: #f4f4f5 !important; color: #000 !important; border: 1px solid #ccc; white-space: pre-wrap; }
+  .diagram-wrap { background: none !important; border: 1px solid #ccc; }
+  .diagram-wrap svg { min-width: 0 !important; }
+  .vnode.dim, .vedge.dim { opacity: 1 !important; }
+  .terms { grid-template-columns: 1fr 1fr; }
+  .panels { grid-template-columns: 1fr 1fr; }
+  h2 { break-after: avoid; }
+  mark.kw { background: #ffef99 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-only { display: block !important; }
+}

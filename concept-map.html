@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Concept map — how every topic connects | VisualCS</title>
+  <meta name="description" content="Interactive map of how Kafka, Hadoop, Spark, data mining, machine learning, deep learning, AI engineering, SQL, software engineering, web, React and Python topics connect.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/concept-map.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    #map svg { width: 100%; height: auto; min-width: 1100px; }
+    .cm-node { cursor: pointer; }
+    .cm-node rect { transition: stroke-width .15s, filter .15s; }
+    .cm-node:hover rect, .cm-node:focus rect, .cm-node.hl rect { stroke-width: 3; filter: drop-shadow(0 4px 10px rgba(0,0,0,.15)); }
+    .cm-edge { fill: none; transition: opacity .2s; }
+    .cm-dim .cm-edge:not(.hl) { opacity: .06; }
+    .cm-dim .cm-node:not(.hl) { opacity: .25; }
+    .cm-edge.hl { stroke-width: 3 !important; opacity: 1 !important; }
+  </style>
+</head>
+<body data-page="map">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#312e81;--ts:#0891b2">
+        <h1>🗺️ Concept map</h1>
+        <p class="tagline">Solid arrows are <b>prerequisites</b> (learn this first); dashed lines are <b>related</b> topics. Hover a topic to see its connections, click to open it, or highlight a learning path.</p>
+      </header>
+      <div class="filters" id="paths"></div>
+      <div class="diagram-wrap" id="map"></div>
+      <div class="info-panel" id="info" aria-live="polite">Hover or focus a topic.</div>
+      <h2 class="sub-h mt-4">Read it as text</h2>
+      <div class="grid g-auto" id="textmap"></div>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script>
+  (function () {
+    const COLS = 5, CW = 268, GAP = 18, NH = 40, NG = 12, TOP = 54;
+    const rows = [VCS.categories.slice(0, 5), VCS.categories.slice(5)];
+    const pos = {}; let y = 20; const groups = [];
+    rows.forEach(row => {
+      const maxN = Math.max(...row.map(c => VCS.topics.filter(t => t.cat === c.id).length));
+      const hgt = TOP + maxN * (NH + NG) + 10;
+      row.forEach((c, i) => {
+        const x = 20 + i * (CW + GAP);
+        groups.push({ c, x, y, w: CW, h: hgt });
+        VCS.topics.filter(t => t.cat === c.id).forEach((t, k) => { pos[t.id] = { x: x + 14, y: y + TOP + k * (NH + NG), w: CW - 28, h: NH, t }; });
+      });
+      y += hgt + 30;
+    });
+    const W = 20 + COLS * (CW + GAP), H = y;
+    const edges = [];
+    const seen = new Set();
+    VCS.topics.forEach(t => {
+      (t.prereq || []).forEach(p => { if (pos[p]) { edges.push({ a: p, b: t.id, kind: 'pre' }); seen.add(p + '|' + t.id); seen.add(t.id + '|' + p); } });
+    });
+    VCS.topics.forEach(t => (t.related || []).forEach(r => { if (pos[r] && !seen.has(t.id + '|' + r)) { edges.push({ a: t.id, b: r, kind: 'rel' }); seen.add(t.id + '|' + r); seen.add(r + '|' + t.id); } }));
+
+    const ctr = p => [p.x + p.w / 2, p.y + p.h / 2];
+    function path(a, b) {
+      const A = pos[a], B = pos[b];
+      let [x1, y1] = ctr(A), [x2, y2] = ctr(B);
+      if (Math.abs(x1 - x2) < 5) { x1 = A.x + A.w; x2 = B.x + B.w; const bend = 40 + Math.abs(y2 - y1) * 0.12; return `M${x1},${y1} C${x1 + bend},${y1} ${x2 + bend},${y2} ${x2},${y2}`; }
+      x1 = x1 < x2 ? A.x + A.w : A.x; x2 = x1 < x2 ? B.x : B.x + B.w;
+      const mx = (x1 + x2) / 2;
+      return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+    }
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="cmt cmd"><title id="cmt">Concept map of all VisualCS topics</title><desc id="cmd">Topics grouped by category with arrows from prerequisites to the topics that need them.</desc>
+      <defs><marker id="cma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>`;
+    groups.forEach(g => { svg += `<g><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="16" fill="${g.c.color}0d" stroke="${g.c.color}" stroke-dasharray="6 5"/><text x="${g.x + 14}" y="${g.y + 30}" font-size="14" font-weight="800" fill="${g.c.color}">${g.c.icon} ${g.c.name}</text></g>`; });
+    svg += '<g id="edges">' + edges.map((e, i) => `<path class="cm-edge" data-a="${e.a}" data-b="${e.b}" d="${path(e.a, e.b)}" stroke="${e.kind === 'pre' ? VCS.topicById[e.b].tp : 'var(--border-strong)'}" stroke-width="${e.kind === 'pre' ? 2 : 1.4}" ${e.kind === 'pre' ? 'marker-end="url(#cma)"' : 'stroke-dasharray="5 5"'} opacity="${e.kind === 'pre' ? .75 : .6}"/>`).join('') + '</g>';
+    svg += '<g id="nodes">' + Object.values(pos).map(p => `<a class="cm-node" data-id="${p.t.id}" href="${VCS.url(p.t.path)}" aria-label="${p.t.title}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="var(--surface)" stroke="${p.t.tp}" stroke-width="1.6"/>
+      <rect x="${p.x}" y="${p.y}" width="6" height="${p.h}" rx="3" fill="${p.t.tp}"/><text x="${p.x + 16}" y="${p.y + 25}" font-size="13.5" font-weight="700" style="fill:var(--text)">${p.t.icon} ${p.t.title}${VCS.progress.isDone(p.t.id) ? ' ✔' : ''}</text></a>`).join('') + '</g></svg>';
+    const host = document.getElementById('map'); host.innerHTML = svg;
+    const root = host.querySelector('svg'), info = document.getElementById('info');
+
+    function highlight(ids, edgePairs) {
+      root.classList.toggle('cm-dim', !!ids);
+      root.querySelectorAll('.cm-node').forEach(n => n.classList.toggle('hl', !!ids && ids.has(n.dataset.id)));
+      root.querySelectorAll('.cm-edge').forEach(e => e.classList.toggle('hl', !!edgePairs && edgePairs.has(e.dataset.a + '|' + e.dataset.b)));
+    }
+    function focusTopic(id) {
+      const t = VCS.topicById[id];
+      const ids = new Set([id]), pairs = new Set();
+      edges.forEach(e => { if (e.a === id || e.b === id) { ids.add(e.a); ids.add(e.b); pairs.add(e.a + '|' + e.b); } });
+      highlight(ids, pairs);
+      const pre = (t.prereq || []).map(p => VCS.topicById[p].title), rel = (t.related || []).map(p => VCS.topicById[p].title);
+      const next = VCS.topics.filter(x => (x.prereq || []).includes(id)).map(x => x.title);
+      info.innerHTML = `<b>${t.icon} ${t.title}</b> — ${t.summary}<br><span class="faint">Learn first:</span> ${pre.join(', ') || '—'} · <span class="faint">Unlocks:</span> ${next.join(', ') || '—'} · <span class="faint">Related:</span> ${rel.join(', ') || '—'}`;
+    }
+    root.querySelectorAll('.cm-node').forEach(n => {
+      n.addEventListener('mouseenter', () => focusTopic(n.dataset.id));
+      n.addEventListener('focus', () => focusTopic(n.dataset.id));
+      n.addEventListener('mouseleave', () => { if (!activePath) highlight(null); });
+    });
+
+    // learning paths: draw extra path edges on demand
+    let activePath = null;
+    const pathBox = document.getElementById('paths');
+    pathBox.innerHTML = '<span class="lbl faint" style="font-weight:800;font-size:.78rem;align-self:center">HIGHLIGHT A PATH:</span>' + VCS.paths.map(p => `<button class="chip" data-p="${p.id}">${p.name}</button>`).join('');
+    pathBox.addEventListener('click', e => {
+      const b = e.target.closest('[data-p]'); if (!b) return;
+      root.querySelectorAll('.cm-path').forEach(x => x.remove());
+      if (activePath === b.dataset.p) { activePath = null; b.classList.remove('on'); highlight(null); info.textContent = 'Hover or focus a topic.'; return; }
+      activePath = b.dataset.p; pathBox.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+      const p = VCS.paths.find(x => x.id === activePath);
+      const g = root.querySelector('#edges'); const pairs = new Set();
+      p.steps.slice(1).forEach((s, i) => {
+        const a = p.steps[i]; pairs.add(a + '|' + s);
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        el.setAttribute('class', 'cm-edge cm-path hl'); el.dataset.a = a; el.dataset.b = s;
+        el.setAttribute('d', path(a, s)); el.setAttribute('stroke', 'var(--tp)'); el.setAttribute('marker-end', 'url(#cma)'); el.setAttribute('stroke-width', 3.5);
+        g.appendChild(el);
+      });
+      highlight(new Set(p.steps), pairs);
+      info.innerHTML = `<b>${p.name}:</b> ${p.desc}<br>${p.steps.map((s, i) => `${i + 1}. <a href="${VCS.url(VCS.topicById[s].path)}">${VCS.topicById[s].title}</a>`).join(' → ')}`;
+    });
+
+    // text alternative
+    document.getElementById('textmap').innerHTML = VCS.categories.map(c => `<div class="card"><div class="card-title">${c.icon} ${c.name}</div><ul class="mb-0">${VCS.topics.filter(t => t.cat === c.id).map(t => `<li><a href="${VCS.url(t.path)}">${t.title}</a>${t.prereq.length ? ` <span class="faint">← ${t.prereq.map(p => VCS.topicById[p].title).join(', ')}</span>` : ''}</li>`).join('')}</ul></div>`).join('');
+  })();
+  </script>
+</body>
+</html>

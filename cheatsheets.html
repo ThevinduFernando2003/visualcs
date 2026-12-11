@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Printable one-page cheat sheets for every topic | VisualCS</title>
+  <meta name="description" content="One-page revision cheat sheets for Kafka, Hadoop, Spark, data mining, machine learning, deep learning, SQL, React, Python and more: definitions, flows, formulas and must-use exam keywords.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/cheatsheets.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 1rem; }
+    @media (max-width: 560px) { .sheets { grid-template-columns: 1fr; } }
+    @media print { .sheets { grid-template-columns: 1fr 1fr; gap: 8pt; } .sheet { font-size: 9pt; } .hero, .filters { display: none !important; } h2.cat { break-before: auto; } }
+  </style>
+</head>
+<body data-page="cheats">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#b45309;--ts:#4f46e5">
+        <h1>🗒️ Cheat sheets</h1>
+        <p class="tagline">Every topic on one card: definition, the flow or formula, five key points and the keywords examiners look for. Filter, then print.</p>
+        <div class="topic-actions"><button class="btn" onclick="window.print()">🖨 Print the visible sheets</button></div>
+      </header>
+      <div class="filters" id="cf"></div>
+      <div id="sheets"><div class="empty">Loading…</div></div>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/topic.js"></script>
+  <script>
+  (function () {
+    let cat = 'all';
+    const cf = document.getElementById('cf');
+    cf.innerHTML = '<button class="chip on" data-c="all">All</button>' + VCS.categories.map(c => `<button class="chip" data-c="${c.id}">${c.icon} ${c.name}</button>`).join('');
+    cf.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; cf.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+    function draw() {
+      document.getElementById('sheets').innerHTML = VCS.categories.filter(c => cat === 'all' || cat === c.id).map(c => {
+        const ts = VCS.topics.filter(t => t.cat === c.id && VCS.content[t.id]);
+        if (!ts.length) return '';
+        return `<h2 class="sub-h cat">${c.icon} ${c.name}</h2><div class="sheets">${ts.map(t => `<div>${VCS.renderSheet(t, VCS.content[t.id])}<a class="faint no-print" style="font-size:.85rem" href="${VCS.url(t.path)}">Open full topic →</a></div>`).join('')}</div>`;
+      }).join('');
+    }
+    VCS.loadAllContent().then(draw);
+  })();
+  </script>
+</body>
+</html>

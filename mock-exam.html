@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timed mock exam with marking scheme | VisualCS</title>
+  <meta name="description" content="Build a timed mixed-topic mock exam: auto-marked objective questions plus 2, 5 and 10-mark written questions with model answers and marking schemes.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/mock-exam.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .timer { position: sticky; top: calc(var(--top) + 8px); z-index: 20; display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .7rem 1rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 1rem; }
+    .timer .t { font-family: var(--mono); font-size: 1.5rem; font-weight: 800; }
+    .timer.low .t { color: var(--bad); }
+    .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .3rem .8rem; }
+    .pick label { display: flex; gap: .5rem; align-items: center; font-size: .92rem; }
+    .written textarea { width: 100%; min-height: 120px; padding: .7rem .9rem; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); }
+  </style>
+</head>
+<body data-page="mock">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#be123c;--ts:#7c3aed">
+        <h1>📝 Mock exam</h1>
+        <p class="tagline">Choose topics and a duration. Part A (objective) is auto-marked with explanations; Part B (written) shows model answers and marking points after you submit, so you can self-mark honestly.</p>
+      </header>
+      <section class="card" id="setup">
+        <h2 class="sub-h mt-0">1. Choose topics</h2>
+        <div class="row mb-1"><button class="btn btn-sm" id="all">Select all</button><button class="btn btn-sm" id="none">Clear</button></div>
+        <div class="pick" id="pick"><div class="empty">Loading question bank…</div></div>
+        <h2 class="sub-h">2. Paper settings</h2>
+        <div class="row">
+          <label>Duration <select id="dur"><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">60 min</option><option value="120">2 hours</option></select></label>
+          <label>Objective questions <select id="nq"><option>10</option><option selected>20</option><option>30</option></select></label>
+          <label>Written questions <select id="nw"><option value="2">2 (2-mark + 5-mark)</option><option value="3" selected>3 (2 + 5 + 10-mark)</option><option value="5">5 (mixed)</option></select></label>
+        </div>
+        <div class="mt-2"><button class="btn btn-primary" id="start">Start exam ⏱</button></div>
+      </section>
+      <section id="paper" class="hidden">
+        <div class="timer" id="timer"><span><b>Time left</b></span><span class="t" id="clock">00:00</span><button class="btn btn-primary btn-sm" id="submit">Submit paper</button></div>
+        <h2 class="sub-h">Part A — objective (auto-marked)</h2><div id="partA"></div>
+        <h2 class="sub-h mt-4">Part B — written answers</h2><div id="partB" class="written"></div>
+        <div id="result" class="mt-3"></div>
+      </section>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/quiz.js"></script>
+  <script>
+  (function () {
+    const $ = s => document.querySelector(s);
+    let quiz, timer, end, written = [];
+    VCS.loadAllContent().then(() => {
+      const ready = VCS.topics.filter(t => VCS.content[t.id]);
+      $('#pick').innerHTML = VCS.categories.map(c => ready.filter(t => t.cat === c.id).map(t => `<label><input type="checkbox" value="${t.id}" checked> ${t.icon} ${t.title}</label>`).join('')).join('');
+    });
+    $('#all').onclick = () => document.querySelectorAll('#pick input').forEach(i => { i.checked = true; });
+    $('#none').onclick = () => document.querySelectorAll('#pick input').forEach(i => { i.checked = false; });
+
+    function shuffle(a, r) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+    $('#start').onclick = () => {
+      const ids = Array.from(document.querySelectorAll('#pick input:checked')).map(i => i.value);
+      if (!ids.length) { alert('Choose at least one topic.'); return; }
+      const r = VCS.rng(Date.now() % 100000);
+      const pool = []; ids.forEach(id => VCS.content[id].K.forEach(q => pool.push(Object.assign({}, q, { q: `<span class="chip" style="margin-right:.4rem">${VCS.topicById[id].title}</span>${q.q}` }))));
+      const qs = shuffle(pool, r).slice(0, +$('#nq').value);
+      const bank = { two: [], five: [], ten: [] };
+      ids.forEach(id => { const J = VCS.content[id].J; ['two', 'five', 'ten'].forEach(k => (J[k] || []).forEach(x => bank[k].push({ id, q: x[0], a: x[1] }))); });
+      const plan = { 2: ['two', 'five'], 3: ['two', 'five', 'ten'], 5: ['two', 'two', 'five', 'five', 'ten'] }[$('#nw').value];
+      const used = []; written = plan.map(k => { const list = shuffle(bank[k], r); const pick = list.find(x => !used.includes(x)) || list[0]; if (!pick) return null; used.push(pick); return Object.assign({ marks: k === 'two' ? 2 : k === 'five' ? 5 : 10 }, pick); }).filter(Boolean);
+      $('#setup').classList.add('hidden'); $('#paper').classList.remove('hidden');
+      quiz = VCS.quiz($('#partA'), null, qs, { deferred: true });
+      $('#partB').innerHTML = written.map((w, i) => `<div class="qa"><div class="qa-q"><span class="marks">${w.marks} marks</span><p>B${i + 1}. ${w.q} <span class="faint">(${VCS.topicById[w.id].title})</span></p></div>
+        <div style="padding:0 1rem 1rem"><textarea aria-label="Answer B${i + 1}" placeholder="Write your answer. Plan: definition → mechanism → diagram → example → conclusion."></textarea></div>
+        <div class="qa-answer"><h4>Model answer & marking points</h4>${w.a}<h4>Self-mark</h4><label>Marks you award yourself: <input type="number" min="0" max="${w.marks}" step="0.5" class="selfmark" data-max="${w.marks}" style="width:90px"></label></div></div>`).join('');
+      end = Date.now() + (+$('#dur').value) * 60000;
+      tick(); timer = setInterval(tick, 500);
+      window.scrollTo(0, 0);
+    };
+    function tick() {
+      const left = Math.max(0, end - Date.now()); const m = Math.floor(left / 60000), s = Math.floor(left / 1000) % 60;
+      $('#clock').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      $('#timer').classList.toggle('low', left < 60000);
+      if (!left) submit();
+    }
+    function submit() {
+      clearInterval(timer);
+      quiz.gradeAll();
+      document.querySelectorAll('#partB .qa').forEach(q => q.classList.add('open'));
+      document.querySelectorAll('#partB textarea').forEach(t => { t.readOnly = true; });
+      $('#submit').disabled = true;
+      const a = quiz.score(), at = quiz.total;
+      $('#result').innerHTML = `<div class="quiz-summary"><div style="font-size:1.8rem;font-weight:800;font-family:var(--mono)">Part A: ${a} / ${at} (${Math.round(a / at * 100)}%)</div>
+        <p>Now read each Part B model answer, compare it with yours point by point, and enter your self-mark. <b>Be strict:</b> award a mark only if the keyword or step is actually in your answer.</p><div id="total" class="mono"></div></div>`;
+      const upd = () => { let s = 0, m = 0; document.querySelectorAll('.selfmark').forEach(i => { s += Math.min(+i.value || 0, +i.dataset.max); m += +i.dataset.max; }); $('#total').textContent = `Part B self-mark: ${s} / ${m} · Overall: ${Math.round(((a / at) * 0.5 + (m ? s / m : 0) * 0.5) * 100)}%`; };
+      document.addEventListener('input', e => { if (e.target.classList.contains('selfmark')) upd(); }); upd();
+      $('#result').scrollIntoView({ behavior: 'smooth' });
+    }
+    $('#submit').onclick = () => { if (confirm('Submit your paper now?')) submit(); };
+  })();
+  </script>
+</body>
+</html>
