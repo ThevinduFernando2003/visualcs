@@ -334,12 +334,24 @@
       const n = this.nodes[id]; if (!n) return;
       n.cells.innerHTML = '';
       if (!arr || !arr.length) { n.note.setAttribute('y', n.y + n.h - 9); return; }
-      const pad = 12, gap = 3, max = Math.floor((n.w - pad * 2 + gap) / (24 + gap));
-      const list = arr.length > max ? arr.slice(arr.length - max) : arr;
-      const cw = Math.min(n.cellMax || 62, (n.w - pad * 2 - gap * (list.length - 1)) / list.length);
-      const totalW = list.length * cw + (list.length - 1) * gap;
-      let x = n.x + (n.w - totalW) / 2 + 2; const y = n.y + n.h - 28;
-      list.forEach(raw => {
+      const pad = 12, gap = 3, clean = arr.map(r => String(r).replace(/^[*~!^]/, ''));
+      const need = Math.max(24, Math.max(...clean.map(c => c.length)) * 5.9 + 10);
+      const perRow = Math.max(1, Math.floor((n.w - pad * 2 + gap) / (need + gap)));
+      const maxRows = Math.max(1, Math.floor((n.h - 46) / 24));
+      let list = arr;
+      if (arr.length > perRow * maxRows) {
+        const max = Math.floor((n.w - pad * 2 + gap) / (24 + gap));
+        list = arr.length > max ? arr.slice(arr.length - max) : arr;
+      }
+      const rows = list.length > perRow && list.length <= perRow * maxRows ? Math.ceil(list.length / perRow) : 1;
+      const inRow = rows > 1 ? perRow : list.length;
+      const cw = Math.min(n.cellMax || 62, Math.max(rows > 1 ? need : 0, (n.w - pad * 2 - gap * (inRow - 1)) / inRow), (n.w - pad * 2 - gap * (inRow - 1)) / inRow);
+      list.forEach((raw, k) => {
+        const r = rows > 1 ? Math.floor(k / perRow) : 0, cIdx = rows > 1 ? k % perRow : k;
+        const cnt = rows > 1 ? Math.min(perRow, list.length - r * perRow) : list.length;
+        const totalW = cnt * cw + (cnt - 1) * gap;
+        const x = n.x + (n.w - totalW) / 2 + 2 + cIdx * (cw + gap);
+        const y = n.y + n.h - 28 - (rows - 1 - r) * 24;
         let s = String(raw), cls = '';
         if ('*~!^'.includes(s[0])) { cls = { '*': 'new', '~': 'old', '!': 'alert', '^': 'ptr' }[s[0]]; s = s.slice(1); }
         const g = S('g', { class: 'cell ' + cls }, n.cells);
@@ -347,8 +359,9 @@
         S('rect', { x, y, width: cw, height: 20, rx: 4, fill, stroke: cls === 'alert' ? PAL.red : n.c, opacity: cls === 'old' ? 0.35 : 1 }, g);
         const t = S('text', { x: x + cw / 2, y: y + 14, 'text-anchor': 'middle', style: `fill:${cls === 'new' || cls === 'alert' ? '#fff' : 'var(--text)'}`, opacity: cls === 'old' ? 0.45 : 1 }, g);
         t.textContent = s;
-        x += cw + gap;
       });
+      n.note.setAttribute('y', n.y + n.h - 33 - (rows - 1) * 24);
+      return;
       n.note.setAttribute('y', n.y + n.h - 33);
     }
 
