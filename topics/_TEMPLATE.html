@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--
+  ================================================================
+  VisualCS topic template
+  ================================================================
+  You normally DO NOT copy this file by hand. Topic pages are generated:
+
+    1. Register the topic in js/registry.js
+         T('my-topic', 'My Topic', 'machine-learning', '🧪', 'tp', 'ts',
+           'One-line summary.', ['tag', 'tags'], ['prereq-id'], ['related-id'], 30)
+
+    2. Write the content as data in js/content/my-topic.js
+         VCS.defineTopic('my-topic', {
+           tagline: 'html',
+           A: { what, why, problem, where, happens, model, outcomes: [3–5] },          // overview
+           B: { title, story, life: [[icon,t,x]], tech: [[icon,t,x]], map: [[a,b,why]], reality }, // analogy
+           C: { intro, math?, diagram?: FlowSpec, legend?: [[colour,label]] },          // architecture
+           D: { intro, whatif?, reality? },                                             // text around the sim
+           E: [[title, what, why, who, input, output, next], ...],                      // mechanism stages
+           F: [{ term, alias?, def, purpose, how, example, related?, deep }],           // terminology
+           G: { intro, steps: [[title, html]], result, interpret?, tryit? } | () => {...}, // computed worked example
+           H: { tables: [{ title, head, rows }], choose?: { options, questions } },     // comparison
+           I: { adv, dis, lim, apps },                                                  // pros/cons
+           J: { defs, two, five, ten, compare?, numerical?, marks, keywords },          // exam prep
+           K: [ ≥ 10 quiz questions: mcq | scn | tf | fill | num | order | match ],     // practice
+           L: { scenario, model, checklist },                                           // explain it back
+           M: { myths: [[wrong,right,why]], sheet: { def, flow, points, keywords, formula? } } // summary
+         });
+
+    3. Write the simulation in js/viz/my-topic.js
+         VCS.defineSim('my-topic', kit => ({
+           frames: [{ t: 'title', x: 'narration', s: /* index into E */ 0, ... }],
+           render(frame, i) { /* draw the state for this frame — must be pure */ }
+         }));
+       or, for box-and-arrow mechanisms:  VCS.defineSim('my-topic', VCS.flowSim(spec, steps));
+
+    4. Generate the page:      node tools/build-pages.js
+    5. Check everything:       node tools/check-topics.js && node tools/check-links.js && node tools/verify-math.js
+
+  Rules: compute every number in G from code (never hand-type results); the simulation
+  must show the real internal mechanism; frames must be deterministic (use VCS.rng(seed)).
+  Full details: CONTRIBUTING.md
+  ================================================================
+  The markup below is exactly what build-pages.js produces (minus SEO meta) so you
+  can see how a page is assembled. Opening this template directly shows a short note.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Topic template | VisualCS</title>
+  <link rel="icon" href="../assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/animations.css">
+  <link rel="stylesheet" href="../css/print.css">
+  <script src="../js/registry.js"></script>
+  <script src="../js/core.js"></script>
+  <script src="../js/i18n.js"></script>
+</head>
+<!-- Generated pages use <body data-topic="my-topic">; topic.js boots from that attribute. -->
+<body>
+  <main class="vcs-main" id="main">
+    <div class="wrap">
+      <div id="topic">
+        <div class="card">
+          <h1>Topic template</h1>
+          <p>This file documents how a VisualCS topic page is built. View its source, or read
+            <a href="https://github.com/ThevinduFernando2003/visualcs/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+          <p><a href="../index.html">← Back to the library</a></p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="../js/search.js"></script>
+  <script src="../js/navigation.js"></script>
+  <script src="../js/interactions.js"></script>
+  <script src="../js/stepper.js"></script>
+  <script src="../js/plot.js"></script>
+  <script src="../js/algos.js"></script>
+  <script src="../js/quiz.js"></script>
+  <script src="../js/topic.js"></script>
+  <!-- Topic-specific (generated pages, depth topics/<category>/):
+  <script src="../../js/content/my-topic.js"></script>
+  <script src="../../js/viz/my-topic.js"></script>
+  -->
+</body>
+</html>

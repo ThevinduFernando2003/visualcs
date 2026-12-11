@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use VisualCS in teaching material, coursework or research, please cite it as below."
+title: "VisualCS: Interactive Visual Learning and Exam Resource Library"
+abstract: "A free, open-source, offline-first interactive visual textbook covering data engineering, data mining, machine learning, deep learning, AI engineering, SQL, software engineering, web technology, React and Python, with step-by-step simulations, worked examples, exam model answers and quizzes."
+type: software
+authors:
+  - family-names: Fernando
+    given-names: Thevindu
+repository-code: "https://github.com/ThevinduFernando2003/visualcs"
+url: "https://thevindufernando2003.github.io/visualcs/"
+license: MIT
+keywords:
+  - education
+  - visualization
+  - interactive learning
+  - machine learning
+  - data mining
+  - big data
+  - exam preparation
+version: "1.0.0"
+date-released: "2026-12-11"

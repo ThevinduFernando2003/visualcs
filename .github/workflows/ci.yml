@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generated pages are up to date
+        run: |
+          node tools/build-pages.js
+          git diff --exit-code -- topics || (echo "::error::Run 'node tools/build-pages.js' and commit the result." && exit 1)
+      - name: Every topic is complete (sections A–M, quiz, simulation)
+        run: node tools/check-topics.js
+      - name: All local links and assets resolve
+        run: node tools/check-links.js
+      - name: Worked-example maths re-derived
+        run: node tools/verify-math.js
+      - name: Browser smoke test (every page, every simulation frame)
+        run: node tools/smoke-test.js

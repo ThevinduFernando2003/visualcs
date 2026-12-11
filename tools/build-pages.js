@@ -54,11 +54,11 @@ function shell(t) {
   <meta property="og:title" content="${esc(t.title)} — see how it actually works">
   <meta property="og:description" content="${esc(t.summary)}">
   <meta property="og:url" content="${url}">
-  <meta property="og:image" content="${SITE}assets/og/${t.id}.png">
+  <meta property="og:image" content="${SITE}assets/og/${t.id}.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(t.title)} — see how it actually works">
   <meta name="twitter:description" content="${esc(t.summary)}">
-  <meta name="twitter:image" content="${SITE}assets/og/${t.id}.png">
+  <meta name="twitter:image" content="${SITE}assets/og/${t.id}.jpg">
   <link rel="icon" href="${up}assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="${up}css/style.css">
   <link rel="stylesheet" href="${up}css/components.css">
