@@ -14,6 +14,7 @@
      node tools/smoke-test.js --shots kafka   # also write screenshots to .shots/
    Env: CHROME=/path/to/chrome · SIM_STEPS=n (frames to advance before the sim shot, default 4)
         SIM_SCROLL=px (extra scroll after the sim is in view, default 0)
+        SIM_CLICK="label|label" (toolbar buttons to click, in order, before the sim shot)
    ========================================================= */
 'use strict';
 const fs = require('fs');
@@ -110,7 +111,8 @@ async function main() {
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(ROOT, '.shots', p.id + (DARK ? '-dark' : '') + '.png'), Buffer.from(shot.result.data, 'base64'));
       if (p.topic) {
-        await evalJS(`document.getElementById('d-simulation').scrollIntoView(); document.querySelector('[data-s=reset]').click();
+        await evalJS(`${JSON.stringify((process.env.SIM_CLICK || '').split('|').filter(Boolean))}.forEach(t => { const b = [...document.querySelectorAll('#sim button')].find(x => x.textContent.trim() === t); if (b) b.click(); });
+          document.getElementById('d-simulation').scrollIntoView(); document.querySelector('[data-s=reset]').click();
           for (let i = 0; i < ${+process.env.SIM_STEPS || 4}; i++) document.querySelector('[data-s=next]').click(); window.scrollBy(0, ${+process.env.SIM_SCROLL || 0});`);
         await sleep(1800);
         const s2 = await send('Page.captureScreenshot', { format: 'png' });

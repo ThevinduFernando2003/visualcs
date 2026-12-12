@@ -244,11 +244,27 @@
     T('cache-memory', 'Cache Memory', 'computer-systems', '🗄️', '#9d174d', '#0d9488',
       'Tag, index and offset; direct-mapped vs set-associative caches with LRU, hit/miss types and average memory access time.',
       ['cache', 'hit', 'miss', 'tag', 'index', 'offset', 'direct mapped', 'set associative', 'lru', 'locality', 'amat', 'write back', 'memory hierarchy'],
-      ['risc-v-isa'], ['pipelining', 'cpu-performance'], 40),
+      ['risc-v-isa'], ['pipelining', 'cpu-performance', 'virtual-memory'], 40),
     T('cpu-performance', 'CPU Performance & Benchmarking', 'computer-systems', '📊', '#4c1d95', '#16a34a',
       'CPU time = IC × CPI × clock period, Amdahl’s law, MIPS pitfalls and how benchmarks (SPEC, geometric mean) compare machines.',
       ['cpu time', 'cpi', 'clock rate', 'instruction count', 'amdahl law', 'speedup', 'benchmark', 'spec', 'geometric mean', 'mips', 'throughput', 'latency'],
-      ['risc-v-isa'], ['pipelining', 'cache-memory', 'branch-prediction'], 30)
+      ['risc-v-isa'], ['pipelining', 'cache-memory', 'branch-prediction'], 30),
+    T('cpu-scheduling', 'CPU Scheduling', 'computer-systems', '⏱️', '#0f766e', '#f59e0b',
+      'FCFS, SJF, SRTF, priority and round robin drawn as Gantt charts, with waiting, turnaround and response times.',
+      ['cpu scheduling', 'fcfs', 'sjf', 'srtf', 'round robin', 'time quantum', 'priority scheduling', 'gantt chart', 'waiting time', 'turnaround time', 'response time', 'convoy effect', 'starvation', 'aging', 'context switch', 'preemptive'],
+      [], ['process-synchronization', 'deadlocks'], 35),
+    T('process-synchronization', 'Process Synchronisation & Semaphores', 'computer-systems', '🚦', '#9a3412', '#2563eb',
+      'Race conditions, critical sections, mutexes and semaphores — with producer–consumer and readers–writers run instruction by instruction.',
+      ['race condition', 'critical section', 'mutual exclusion', 'semaphore', 'mutex', 'wait', 'signal', 'producer consumer', 'bounded buffer', 'readers writers', 'starvation', 'atomic', 'busy waiting', 'monitor'],
+      ['cpu-scheduling'], ['deadlocks', 'transactions'], 40),
+    T('deadlocks', 'Deadlocks & the Banker’s Algorithm', 'computer-systems', '🔒', '#7f1d1d', '#16a34a',
+      'The four Coffman conditions, resource-allocation graphs, Banker’s safety and request algorithms, and deadlock detection.',
+      ['deadlock', 'coffman conditions', 'mutual exclusion', 'hold and wait', 'no preemption', 'circular wait', 'resource allocation graph', 'bankers algorithm', 'safe state', 'safe sequence', 'need matrix', 'deadlock detection', 'deadlock avoidance', 'deadlock prevention'],
+      ['process-synchronization'], ['process-synchronization', 'transactions'], 35),
+    T('virtual-memory', 'Virtual Memory & Page Replacement', 'computer-systems', '📑', '#3730a3', '#db2777',
+      'Paging, page tables and the TLB, then FIFO, LRU, OPT and Clock replacement — including Belady’s anomaly.',
+      ['virtual memory', 'paging', 'page table', 'page fault', 'tlb', 'frame', 'page replacement', 'fifo', 'lru', 'optimal', 'clock', 'second chance', 'belady anomaly', 'thrashing', 'working set', 'effective access time', 'demand paging'],
+      ['cache-memory'], ['cache-memory', 'cpu-scheduling'], 40)
   ];
 
   VCS.paths = [
@@ -263,7 +279,8 @@
     { id: 'web', name: 'Full-stack web', desc: 'From a URL to a rendered React UI, shipped in a container.', steps: ['http-lifecycle', 'react-rendering', 'react-hooks', 'docker'] },
     { id: 'engineering', name: 'Shipping software', desc: 'Version control, process and packaging.', steps: ['git', 'sdlc', 'docker'] },
     { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] },
-    { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] }
+    { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] },
+    { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] }
   ];
 
   /* ---- Curriculum: semesters → modules → topics ----------------------------------------
@@ -275,7 +292,7 @@
       M('CS1050', 'Computer Organization & Digital Design', 'computer-systems', ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor'], 'complete'),
       M('CS2053', 'Computer Architecture', 'computer-systems', ['risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'], 'complete'),
       M('', 'Database Systems', 'sql', ['er-modeling', 'normalization', 'sql-joins', 'database-indexing', 'transactions'], 'complete'),
-      M('', 'Operating Systems', 'computer-systems', [], 'planned', ['CPU scheduling', 'Process synchronisation', 'Deadlocks', 'Virtual memory']),
+      M('', 'Operating Systems', 'computer-systems', ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'], 'complete'),
       M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', [], 'planned', ['Hypothesis testing', 'Laplace transform']),
       M('', 'Artificial Intelligence', 'artificial-intelligence', [], 'planned', ['Search algorithms', 'Planning (PDDL)', 'MDPs & value iteration'])
     ] },
@@ -322,7 +339,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

@@ -201,5 +201,33 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Deadlock victim', X.twoPL(X.parse(X.presets.dead.src).ops).aborted, [2]);
 }
 
+// --- Operating Systems: scheduling, synchronisation, Banker's, page replacement ---
+{
+  const S = VCS.sched, P = k => S.parse(S.presets[k].text).procs, wt = (k, a, q) => +S.schedule(P(k), a, q).avg.wt.toFixed(2);
+  eq('Sched classic SRTF / FCFS', [wt('classic', 'SRTF'), wt('classic', 'FCFS'), wt('classic', 'SJF')], [6.5, 8.75, 7.75]);
+  eq('Sched textbook priority set', [wt('prio', 'FCFS'), wt('prio', 'SJF'), wt('prio', 'PRI')], [9.6, 3.2, 8.2]);
+  eq('Sched convoy FCFS / RR4', [wt('convoy', 'FCFS'), wt('convoy', 'RR', 4)], [17, 5.67]);
+  const busy = r => r.segs.filter(g => g.p).reduce((s, g) => s + g.end - g.start, 0);
+  eq('Sched conserves CPU time', Object.keys(S.ALGS).every(a => busy(S.schedule(P('classic'), a, 3)) === 26), true);
+  const Y = VCS.sync;
+  let safe = true; for (let seed = 1; seed < 60; seed++) ['race', 'pc', 'rw'].forEach(k => { const r = Y.run(k, 'on', 'rand', seed); if (r.violations || r.deadlock) safe = false; });
+  eq('Semaphore solutions safe (59 seeds × 3)', safe, true);
+  eq('Unlocked count++ loses updates (RR)', Y.run('race', 'off', 'rr').final.vars.count, 2);
+  eq('Swapped waits deadlock (greedy)', Y.run('pc', 'swap', 'greedy').deadlock, true);
+  const B = VCS.bank, bank = B.parse(B.presets.bank.text).S;
+  eq('Banker safe sequence', B.safety(bank).seq, [1, 3, 4, 0, 2]);
+  const r1 = B.request(bank, 1, [1, 0, 2]);
+  eq('Banker requests', [r1.verdict, B.request(r1.trial, 4, [3, 3, 0]).verdict, B.request(r1.trial, 0, [0, 2, 0]).verdict], ['grant', 'wait', 'deny']);
+  eq('Detection', [B.detect(B.parse(B.presets.det.text, 'detect').S).finish.every(Boolean), B.detect(B.parse(B.presets.det2.text, 'detect').S).finish.map((f, i) => (f ? -1 : i)).filter(i => i >= 0)], [true, [1, 2, 3, 4]]);
+  const V = VCS.vm, f = (k, n, a) => V.replace(V.presets[k].refs, n, a).faults;
+  eq('Replacement classic', [f('text', 3, 'FIFO'), f('text', 3, 'LRU'), f('text', 3, 'OPT')], [15, 12, 9]);
+  eq('Belady anomaly', [f('belady', 3, 'FIFO'), f('belady', 4, 'FIFO')], [9, 10]);
+  eq('Stack algorithms monotone', ['LRU', 'OPT'].every(a => V.curve(V.presets.belady.refs, a, 7).every((x, i, arr) => !i || x <= arr[i - 1])), true);
+  eq('OPT is a lower bound', Object.values(V.presets).every(p => [1, 2, 3, 4, 5].every(n => ['FIFO', 'LRU', 'CLOCK'].every(a => V.replace(p.refs, n, 'OPT').faults <= V.replace(p.refs, n, a).faults))), true);
+  const mm = V.mmu(V.addrs).out;
+  eq('MMU translation', [mm[0].pa, mm[1].tlbHit, mm[3].fault, mm[8].victim], [0x2A2C, true, true, 0]);
+  close('EAT', V.eat(0.98, 20, 100), 122);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
