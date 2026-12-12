@@ -50,10 +50,11 @@ async function main() {
   const port = 9300 + Math.floor(Math.random() * 400);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vcs-chrome-'));
   const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files', '--window-size=1400,1000', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
+    '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files', '--window-size=1400,1000', ...(process.platform === 'linux' ? ['--no-sandbox'] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let chromeErr = ''; chrome.stderr.on('data', d => { chromeErr = (chromeErr + d).slice(-2000); });
   let ver;
-  for (let i = 0; i < 50 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { await sleep(200); } }
-  if (!ver) { console.error('Chrome did not start'); chrome.kill(); process.exit(2); }
+  for (let i = 0; i < 150 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { await sleep(200); } }
+  if (!ver) { console.error('Chrome did not start within 30 s\n' + chromeErr); chrome.kill(); process.exit(2); }
   const tgt = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
   const ws = new WebSocket(tgt.webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener('open', r));
