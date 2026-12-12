@@ -20,6 +20,7 @@
     { id: 'react', name: 'React', short: 'React', color: '#0e7490', icon: '⚛️', blurb: 'Rendering, reconciliation, state and hooks.' },
     { id: 'python', name: 'Python', short: 'Python', color: '#1d4ed8', icon: '🐍', blurb: 'What Python actually does with names, objects and iteration.' },
     { id: 'computer-systems', name: 'Computer Systems', short: 'Systems', color: '#9333ea', icon: '🖥️', blurb: 'Digital logic, processors, memory and operating systems — from gates to threads.' },
+    { id: 'iot', name: 'IoT & Embedded Systems', short: 'IoT', color: '#16a34a', icon: '📡', blurb: 'Microcontrollers meet the physical world: pins, timers, ADCs, buses, protocols, sensors and batteries.' },
     { id: 'mathematics', name: 'Mathematics & Statistics', short: 'Maths', color: '#c2410c', icon: '∑', blurb: 'The maths behind engineering and data: statistics, transforms, linear algebra, optimisation.' },
     { id: 'algorithms-theory', name: 'Algorithms & Theory', short: 'Theory', color: '#4d7c0f', icon: '🧩', blurb: 'Graphs, automata, complexity and the algorithms that run underneath everything.' },
     { id: 'artificial-intelligence', name: 'Artificial Intelligence', short: 'AI', color: '#be123c', icon: '🦾', blurb: 'Search, planning, decision making under uncertainty and language.' },
@@ -341,7 +342,39 @@
     T('data-ethics', 'Data Ethics, Bias & Fairness Metrics', 'data-science', '⚖️', '#be123c', '#4338ca',
       'Where bias enters a data pipeline, and how to measure it: demographic parity, disparate impact (the 80% rule), equal opportunity and equalised odds — plus why they conflict, and k-anonymity for privacy.',
       ['ethics', 'bias', 'fairness', 'demographic parity', 'statistical parity', 'disparate impact', 'equal opportunity', 'equalized odds', 'four fifths rule', 'privacy', 'k-anonymity', 'explainability', 'accountability', 'transparency', 'responsible ai'],
-      ['classification'], ['classification', 'logistic-regression'], 30)
+      ['classification'], ['classification', 'logistic-regression'], 30),
+    T('iot-architecture', 'IoT Architecture: Edge, Fog & Cloud', 'iot', '📡', '#16a34a', '#0284c7',
+      'What a “Thing” is made of, and where its data should be processed: compare raw streaming to the cloud with feature extraction and decisions at the edge or a fog gateway — bandwidth, latency, energy and offline behaviour.',
+      ['iot', 'internet of things', 'edge computing', 'fog computing', 'cloud', 'gateway', 'm2m', 'thing', 'sensor node', 'latency', 'bandwidth', 'data reduction', 'iot layers', 'microcontroller vs microprocessor'],
+      [], ['mqtt', 'iot-power'], 30),
+    T('gpio-debouncing', 'GPIO, Pull-ups & Switch Debouncing', 'iot', '🔘', '#16a34a', '#ca8a04',
+      'Configure a pin through its direction and output registers, see why a floating input reads garbage, then watch a bouncing switch fool a naive counter — and fix it with an RC + Schmitt trigger, a counter or a shift register.',
+      ['gpio', 'digital io', 'pull-up', 'pull-down', 'floating input', 'ddr', 'tris', 'port register', 'debounce', 'debouncing', 'switch bounce', 'schmitt trigger', 'open drain', 'push-pull', 'arduino'],
+      [], ['timers-pwm', 'sequential-logic'], 30),
+    T('timers-pwm', 'Timers, Interrupts & PWM', 'iot', '⏱️', '#16a34a', '#7c3aed',
+      'A free-running counter with a prescaler becomes a clock, a stopwatch and an analog output: compute tick, overflow and compare-match periods, see an ISR pre-empt the main loop, and set PWM duty cycle.',
+      ['timer', 'counter', 'prescaler', 'overflow', 'ctc', 'compare match', 'interrupt', 'isr', 'polling', 'pwm', 'pulse width modulation', 'duty cycle', 'millis', 'watchdog', 'input capture'],
+      ['gpio-debouncing'], ['adc-conversion', 'iot-power'], 35),
+    T('adc-conversion', 'Analog-to-Digital Conversion (ADC)', 'iot', '📶', '#16a34a', '#dc2626',
+      'Sample, hold, quantise, encode: compute resolution and codes, then race the flash, ramp, tracking, successive-approximation and dual-slope converters — and see aliasing when sampling too slowly.',
+      ['adc', 'analog to digital', 'dac', 'quantization', 'quantisation', 'resolution', 'lsb', 'sampling rate', 'nyquist', 'aliasing', 'successive approximation', 'sar', 'flash adc', 'dual slope', 'ramp converter', 'tracking converter'],
+      ['binary-adders'], ['timers-pwm', 'sensors-reliability'], 35),
+    T('serial-buses', 'Serial Buses: UART, I²C, SPI & CAN', 'iot', '🔌', '#16a34a', '#0891b2',
+      'Watch bytes become voltages: UART frames and baud-rate mismatch, I²C addressing and ACKs on an open-drain bus, SPI’s full-duplex shift registers, and CAN’s bitwise arbitration where the lowest ID wins.',
+      ['uart', 'serial', 'baud rate', 'parity', 'start bit', 'stop bit', 'i2c', 'iic', 'sda', 'scl', 'spi', 'mosi', 'miso', 'chip select', 'can bus', 'arbitration', 'bit stuffing', 'dominant', 'recessive'],
+      ['gpio-debouncing'], ['mqtt'], 40),
+    T('mqtt', 'MQTT: Publish/Subscribe for IoT', 'iot', '📨', '#16a34a', '#db2777',
+      'A broker routes messages by topic: match + and # wildcards, deliver retained messages and last wills, and step through QoS 0, 1 and 2 handshakes with lost packets to see at-most, at-least and exactly once.',
+      ['mqtt', 'publish subscribe', 'pub sub', 'broker', 'topic', 'wildcard', 'qos', 'quality of service', 'retained message', 'last will', 'lwt', 'puback', 'pubrec', 'pubrel', 'pubcomp', 'mosquitto', 'coap'],
+      ['iot-architecture'], ['kafka', 'http-lifecycle'], 35),
+    T('sensors-reliability', 'Sensors: Characteristics, Calibration & Reliability', 'iot', '🌡️', '#16a34a', '#ea580c',
+      'Real sensors have offset, gain error, non-linearity, dead-band, saturation, hysteresis and noise. Calibrate with two points, filter noise, separate accuracy from precision, and compute MTBF, availability and series/parallel reliability.',
+      ['sensor', 'transducer', 'actuator', 'calibration', 'sensitivity', 'linearity', 'hysteresis', 'dead band', 'saturation', 'accuracy', 'precision', 'noise', 'snr', 'moving average', 'mtbf', 'mttf', 'mttr', 'availability', 'redundancy', 'reliability'],
+      ['adc-conversion'], ['descriptive-statistics'], 35),
+    T('iot-power', 'Low-Power Design & Battery Life', 'iot', '🔋', '#16a34a', '#65a30d',
+      'Build a current profile — sleep, wake, sense, transmit — and compute average current and battery life. Compare always-on, sleep modes, batching and radio choices, and see why the radio dominates the budget.',
+      ['power management', 'low power', 'battery life', 'sleep mode', 'deep sleep', 'duty cycle', 'average current', 'mah', 'energy budget', 'dvfs', 'ble', 'lora', 'wifi', 'batching'],
+      ['timers-pwm'], ['iot-architecture'], 30)
   ];
 
   VCS.paths = [
@@ -359,6 +392,7 @@
     { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] },
     { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] },
     { id: 'datasci', name: 'Data science workflow', desc: 'Collect → clean → describe → relate → test → show → decide → do it fairly.', steps: ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'prescriptive-analytics', 'data-ethics'] },
+    { id: 'iot', name: 'Build an IoT device', desc: 'Architecture → pins → timers → ADC → buses → MQTT → sensors → battery.', steps: ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'] },
     { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] },
     { id: 'graphs', name: 'Graph theory', desc: 'From matrices and walks to routes, colourings and trees.', steps: ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'] }
   ];
@@ -378,7 +412,7 @@
     ] },
     { n: 4, modules: [
       M('', 'Data Science', 'data-science', ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'regression', 'classification', 'kmeans', 'hierarchical-clustering', 'prescriptive-analytics', 'hadoop', 'spark', 'data-ethics'], 'complete'), M('MA2054', 'Graph Theory', 'algorithms-theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'], 'complete'),
-      M('', 'IoT Devices', 'computer-systems', [], 'planned'), M('', 'Linear Algebra', 'mathematics', [], 'planned'),
+      M('', 'IoT Devices', 'iot', ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'], 'complete'), M('', 'Linear Algebra', 'mathematics', [], 'planned'),
       M('', 'Machine Learning', 'machine-learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes'], 'planned'),
       M('', 'Programming Languages', 'algorithms-theory', ['python-memory', 'python-generators'], 'planned'), M('', 'Software Engineering', 'software-engineering', ['git', 'sdlc'], 'planned'),
       M('', 'Statistics', 'mathematics', [], 'planned'), M('', 'Theory of Computing', 'algorithms-theory', [], 'planned'),
@@ -419,7 +453,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

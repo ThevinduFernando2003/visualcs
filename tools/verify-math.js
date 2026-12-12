@@ -338,6 +338,30 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('Disparate impact at t = 0.5', Fa.metrics(pop, 0.5, 0.5).di, 0.61940, 1e-4);
   eq('Parity / opportunity thresholds', [Fa.policy(pop, 'parity', 0.5).tB, Fa.policy(pop, 'opportunity', 0.5).tB], [0.31, 0.365]);
   eq('k-anonymity and l-diversity', [Fa.anonymise(0, 0), Fa.anonymise(1, 2), Fa.anonymise(2, 3)].map(k => [k.k, k.l]), [[1, 1], [3, 1], [6, 3]]);
+  // IoT Devices
+  const IA = VCS.iotarch;
+  close('LoRa, everything on device: battery days', IA.plan({ link: 'lora', n: 20, e: 3, f: 3 }).days, 108.2251, 1e-3);
+  eq('Best LoRa placement within 200 ms', IA.best({ link: 'lora', n: 20 }, 200).name, 'Decide on the device');
+  const GP = VCS.gpio, BB = GP.bounce({ seed: 5, bounces: 5, dur: 3 });
+  eq('Bounce edges; counter and shift-register debouncers', [GP.naive(BB).edges, GP.counter(BB, 1, 5).presses, GP.counter(BB, 1, 5).delay, GP.shift(BB, 1).presses], [11, 1, 6, 1]);
+  const TM = VCS.tmr;
+  eq('CTC design 500 Hz on 8-bit, 1 Hz on 16-bit', [TM.design(500, 8).best, TM.design(1, 16).best].map(b => [b.N, b.top, b.err]), [[256, 124, 0], [256, 62499, 0]]);
+  eq('Fast PWM N = 64, OCR = 191', TM.pwm(64, 191), { freq: 976.5625, duty: 0.75, vavg: 3.75 });
+  const AD = VCS.adc;
+  eq('ADC 3.3 V: 10-bit code, 8-bit SAR, ramp clocks, dual-slope cycles, alias', [AD.quantise(3.3, 10, 5).code, AD.sar(3.3, 8, 5).code, AD.ramp(3.3, 8, 5).path.length, AD.dualSlope(3.3, 8, 5).cycles, AD.alias(50, 60)], [675, 168, 169, 424, 10]);
+  const BU = VCS.bus, UF = BU.uart(0x4b, { parity: 'even' });
+  eq('UART 8E1 frame, 3% slow ok, 7% slow fails', [UF.length, BU.uartRx(UF, 9600, 9600 * 0.97, { parity: 'even' }).ok, BU.uartRx(UF, 9600, 9600 * 0.93, { parity: 'even' }).ok], [11, true, false]);
+  eq('I2C write bits, NACK, CAN winner, bit stuffing', [BU.i2c(0x76, 0, [0xf4, 0x27], [0x76, 0x3c]).bits, BU.i2c(0x77, 0, [1], [0x76]).seq.some(s => s.l === 'NACK'), BU.canArb([0x0a5, 0x0a3, 0x1f0]).winner, BU.stuff([0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0]).map(b => b.v).join('')], [29, true, 1, '00000111110110']);
+  const MQ = VCS.mqtt;
+  eq('MQTT wildcard matching', [['home/+/temp', 'home/kitchen/temp'], ['home/+/temp', 'home/kitchen/temp/raw'], ['home/#', 'home'], ['#', '$SYS/x']].map(([a, b]) => MQ.match(a, b)), [true, false, true, false]);
+  eq('QoS deliveries and packet size', [MQ.qosFlow(1, 'PUBACK').deliveries, MQ.qosFlow(2, 'PUBREC').deliveries, MQ.qosFlow(0, 'PUBLISH').deliveries, MQ.size('greenhouse/gh1/temp', '31.5', 1).total], [2, 1, 0, 29]);
+  const SN = VCS.sens, R1 = SN.R(8760, 109500);
+  close('Sensor reliability over 1 year', R1, 0.92311, 1e-4);
+  close('Redundant pair', SN.parallel([R1, R1]), 0.99409, 1e-4);
+  const PW = VCS.pwr;
+  eq('Battery days for the six power designs', PW.PRESETS.map(p => +PW.profile(p).days.toFixed(1)), [2.1, 58.2, 118.9, 765.2, 1534.7, 1318.9]);
+  close('Charge per cycle, deep sleep + Wi-Fi (mA·ms)', PW.profile(PW.PRESETS[2]).q, 214480, 1e-6);
+  close('DVFS 1.8 V half clock vs 3.3 V', PW.dvfs(1.8, 0.5, 3.3, 1), 0.148760, 1e-5);
 }
 
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
