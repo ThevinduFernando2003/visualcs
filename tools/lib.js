@@ -44,6 +44,7 @@ function loadAll(withViz) {
   const ctx = sandbox();
   run(ctx, 'js/registry.js');
   run(ctx, 'js/core.js');
+  run(ctx, 'js/algos.js');
   for (const t of ctx.VCS.topics) {
     const c = `js/content/${t.id}.js`;
     if (fs.existsSync(path.join(ROOT, c))) run(ctx, c);

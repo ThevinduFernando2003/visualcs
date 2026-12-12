@@ -264,7 +264,15 @@
     T('virtual-memory', 'Virtual Memory & Page Replacement', 'computer-systems', '📑', '#3730a3', '#db2777',
       'Paging, page tables and the TLB, then FIFO, LRU, OPT and Clock replacement — including Belady’s anomaly.',
       ['virtual memory', 'paging', 'page table', 'page fault', 'tlb', 'frame', 'page replacement', 'fifo', 'lru', 'optimal', 'clock', 'second chance', 'belady anomaly', 'thrashing', 'working set', 'effective access time', 'demand paging'],
-      ['cache-memory'], ['cache-memory', 'cpu-scheduling'], 40)
+      ['cache-memory'], ['cache-memory', 'cpu-scheduling'], 40),
+    T('hypothesis-testing', 'Hypothesis Testing (z, t, χ², F)', 'mathematics', '⚖️', '#c2410c', '#2563eb',
+      'H₀ vs H₁, test statistics, critical regions and p-values for means, proportions, paired data and variances — with Type I/II errors and power.',
+      ['hypothesis testing', 'null hypothesis', 'alternative hypothesis', 'p-value', 'significance level', 'type i error', 'type ii error', 'power', 'z test', 't test', 'paired t test', 'welch', 'pooled variance', 'proportion test', 'chi-square test', 'f test', 'critical region', 'one tailed', 'two tailed', 'degrees of freedom'],
+      [], ['laplace-transform', 'regression'], 40),
+    T('laplace-transform', 'Laplace Transform & ODEs', 'mathematics', '🌀', '#9a3412', '#0891b2',
+      'F(s) as an area under e^{-st}f(t), the transform table and shift theorems, partial fractions, and solving initial-value problems step by step.',
+      ['laplace transform', 'inverse laplace', 'partial fractions', 'shifting theorem', 'unit step', 'heaviside', 'convolution', 'transfer function', 'initial value problem', 'differential equation', 'poles', 'gamma function', 'periodic function'],
+      [], ['hypothesis-testing'], 40)
   ];
 
   VCS.paths = [
@@ -293,7 +301,7 @@
       M('CS2053', 'Computer Architecture', 'computer-systems', ['risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'], 'complete'),
       M('', 'Database Systems', 'sql', ['er-modeling', 'normalization', 'sql-joins', 'database-indexing', 'transactions'], 'complete'),
       M('', 'Operating Systems', 'computer-systems', ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'], 'complete'),
-      M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', [], 'planned', ['Hypothesis testing', 'Laplace transform']),
+      M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', ['hypothesis-testing', 'laplace-transform'], 'complete'),
       M('', 'Artificial Intelligence', 'artificial-intelligence', [], 'planned', ['Search algorithms', 'Planning (PDDL)', 'MDPs & value iteration'])
     ] },
     { n: 4, modules: [
@@ -339,7 +347,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

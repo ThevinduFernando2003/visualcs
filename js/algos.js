@@ -243,3 +243,66 @@
 
   VCS.algo = A;
 })();
+
+/* ---------------------------------------------------------
+   Probability distributions (shared by statistics topics):
+   pdf / cdf / inverse cdf for Normal, Student t, chi-square, F.
+   lgamma: Lanczos; incomplete beta: Lentz continued fraction;
+   incomplete gamma: series / continued fraction.
+   --------------------------------------------------------- */
+(function () {
+  const VCS = window.VCS;
+  const LG = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function lgamma(x) {
+    if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - lgamma(1 - x);
+    x -= 1; let a = 0.99999999999980993; const t = x + 7.5;
+    for (let i = 0; i < 8; i++) a += LG[i] / (x + i + 1);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function betacf(a, b, x) {
+    const FPMIN = 1e-300; let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; let h = d;
+    for (let m = 1; m <= 300; m++) {
+      const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d;
+      const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break;
+    }
+    return h;
+  }
+  /** Regularised incomplete beta I_x(a, b). */
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  /** Regularised lower incomplete gamma P(a, x). */
+  function igamma(a, x) {
+    if (x <= 0) return 0;
+    if (x < a + 1) { let sum = 1 / a, del = sum, ap = a; for (let n = 0; n < 500; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; } return sum * Math.exp(-x + a * Math.log(x) - lgamma(a)); }
+    let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+    for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+    return 1 - Math.exp(-x + a * Math.log(x) - lgamma(a)) * h;
+  }
+  function erf(x) { const s = Math.sign(x); return s * igamma(0.5, x * x); }
+  const D = {
+    lgamma, ibeta, igamma, erf,
+    norm: { pdf: (x, m = 0, s = 1) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI)), cdf: (x, m = 0, s = 1) => 0.5 * (1 + erf((x - m) / (s * Math.SQRT2))) },
+    t: { pdf: (x, v) => Math.exp(lgamma((v + 1) / 2) - lgamma(v / 2)) / Math.sqrt(v * Math.PI) * Math.pow(1 + x * x / v, -(v + 1) / 2), cdf: (x, v) => { const p = 0.5 * ibeta(v / (v + x * x), v / 2, 0.5); return x >= 0 ? 1 - p : p; } },
+    chi2: { pdf: (x, k) => (x <= 0 ? 0 : Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.log(2) - lgamma(k / 2))), cdf: (x, k) => igamma(k / 2, x / 2) },
+    f: { pdf: (x, a, b) => (x <= 0 ? 0 : Math.exp(0.5 * (a * Math.log(a * x) + b * Math.log(b) - (a + b) * Math.log(a * x + b)) - Math.log(x) - (lgamma(a / 2) + lgamma(b / 2) - lgamma((a + b) / 2)))), cdf: (x, a, b) => (x <= 0 ? 0 : ibeta(a * x / (a * x + b), a / 2, b / 2)) }
+  };
+  /** Inverse cdf by bracketing + bisection (monotone cdf). */
+  D.inv = function (cdf, p, lo, hi) {
+    while (cdf(lo) > p) lo = lo < 0 ? lo * 2 : lo - 1;
+    while (cdf(hi) < p) hi = hi > 0 ? hi * 2 : hi + 1;
+    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (cdf(m) < p) lo = m; else hi = m; if (hi - lo < 1e-12) break; }
+    return (lo + hi) / 2;
+  };
+  D.norm.inv = (p, m = 0, s = 1) => m + s * D.inv(x => D.norm.cdf(x), p, -10, 10);
+  D.t.inv = (p, v) => D.inv(x => D.t.cdf(x, v), p, -50, 50);
+  D.chi2.inv = (p, k) => D.inv(x => D.chi2.cdf(x, k), p, 0, Math.max(10, 4 * k));
+  D.f.inv = (p, a, b) => D.inv(x => D.f.cdf(x, a, b), p, 0, 20);
+  VCS.dist = D;
+})();

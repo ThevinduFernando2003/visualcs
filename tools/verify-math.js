@@ -229,5 +229,26 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('EAT', V.eat(0.98, 20, 100), 122);
 }
 
+{
+  // MA3014 — distributions, hypothesis tests, Laplace transform
+  const D = VCS.dist;
+  close('t 0.975, df 19', D.t.inv(0.975, 19), 2.093, 1e-3);
+  close('χ² 0.025, df 6', D.chi2.inv(0.025, 6), 1.237, 1e-3); close('χ² 0.975, df 6', D.chi2.inv(0.975, 6), 14.449, 1e-3);
+  close('F 0.95 (5, 10)', D.f.inv(0.95, 5, 10), 3.326, 1e-3);
+  close('Φ(1.96)', D.norm.cdf(1.96), 0.975, 1e-4);
+  const H = VCS.ht, P = H.presets, an = k => H.analyse(P[k].test, P[k].tail, P[k].alpha, P[k].v);
+  close('t test statistic', an('cafe').stat, 2.0); close('t test p', an('cafe').p, 0.032, 1e-3);
+  close('z test', an('fill').stat, -2.25); close('z test p', an('fill').p, 0.0244, 1e-4);
+  close('pooled t', an('fert').stat, 2.1521, 1e-4); close('paired t', an('diet').stat, 5.8566, 1e-4);
+  close('proportion z', an('home').stat, 1.8516, 1e-4); close('χ² variance', an('vari').stat, 9.6);
+  close('F ratio', an('ftest').stat, 3.0968, 1e-4);
+  eq('Decisions', ['cafe', 'fill', 'fert', 'home', 'vari', 'ftest'].map(k => an(k).reject), [true, true, true, false, false, true]);
+  close('Power at μ = 497', 1 - H.power(P.fill.v, 'two', 0.05, 497).beta, 0.963, 1e-3);
+  const Lp = VCS.lap;
+  eq('Laplace presets match RK4', Object.values(Lp.presets).every(p => Lp.solveODE(p.o).err < 1e-4), true);
+  eq('Laplace inverse strings', ['real', 'rep', 'res'].map(k => Lp.solveODE(Lp.presets[k].o).inv.str), ['−6·e^(−2t) + 4·e^(−3t) + 2', 't²·e^(−t)', 't·sin(2t)']);
+  eq('Numeric transform = table', Object.values(Lp.TABLE).every(T => [1, 2.5].every(ds => Math.abs(Lp.numericLT(T.f, T.s0 + ds, T.s0) - T.F(T.s0 + ds)) < 1e-3)), true);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

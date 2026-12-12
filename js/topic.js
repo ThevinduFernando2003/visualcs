@@ -245,7 +245,7 @@
         /** Add a labelled button to the sim toolbar. */
         button(label, fn, cls) { const b = VCS.h('button', { class: 'btn btn-sm ' + (cls || '') }, label); b.addEventListener('click', fn); kit.tools.appendChild(b); return b; },
         /** Add a toolbar caption. */
-        caption(text) { kit.tools.appendChild(VCS.h('span', { class: 'lbl' }, text)); },
+        caption(text) { const el = VCS.h('span', { class: 'lbl' }, text); kit.tools.appendChild(el); return el; },
         /** Add a slider row into a container; returns the input. */
         slider(host, name, min, max, step, val, fn, fmt) {
           const row = VCS.h('div', { class: 'slider-row' }, `<label>${name}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${VCS.esc(name.replace(/<[^>]+>/g, ''))}"><output>${fmt ? fmt(val) : val}</output>`);

@@ -201,7 +201,7 @@
     })), Promise.resolve([]));
   };
   /** Load every topic's content file (for glossary, cheat sheets, mock exam). */
-  VCS.loadAllContent = () => VCS.loadScripts(VCS.topics.map(t => 'js/content/' + t.id + '.js'));
+  VCS.loadAllContent = () => VCS.loadScripts((VCS.dist ? [] : ['js/algos.js']).concat(VCS.topics.map(t => 'js/content/' + t.id + '.js'))).then(r => (VCS.dist && r.length > VCS.topics.length ? r.slice(1) : r));
 
   /** Topics in registry order with their neighbours. */
   VCS.neighbours = function (id) {
