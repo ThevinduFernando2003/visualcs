@@ -157,5 +157,26 @@
     return out;
   };
 
+  /**
+   * Animate a canvas redraw: calls draw(t) with t eased from 0 to 1 over ms.
+   * Cancels any earlier animation on the same canvas; draws t = 1 at once when
+   * animate is false or the reader prefers reduced motion.
+   * @param {{cv:HTMLCanvasElement}} C canvas from plot.canvas
+   */
+  plot.animate = function (C, animate, ms, draw) {
+    if (C._raf) cancelAnimationFrame(C._raf);
+    C._raf = 0;
+    if (!animate || VCS.reducedMotion()) { draw(1); return; }
+    const t0 = performance.now();
+    const ease = k => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+    const step = now => {
+      const k = Math.min(1, (now - t0) / ms);
+      draw(ease(k));
+      C._raf = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    draw(0);
+    C._raf = requestAnimationFrame(step);
+  };
+
   VCS.plot = plot;
 })();

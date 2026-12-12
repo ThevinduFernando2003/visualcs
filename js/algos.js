@@ -486,3 +486,46 @@
   }
   VCS.la = { eig2, Q, fromNum, add, sub, mul, div, neg, isZ, val, str, parse, toQ, toN, fmtRow, rref, nullspace, det, inverse, T, mm, mv, dot, norm, gramSchmidt, eigSym, charPoly, svd };
 })();
+
+/* ---- Shared machine-learning helpers: dense solver, ridge polynomial fits, seeded data, k-fold splits, summary statistics ---- */
+(function () {
+  const VCS = window.VCS;
+  const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
+  /** Solve A x = b (dense, Gaussian elimination with partial pivoting). */
+  function solve(A, b) {
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = c + 1; r < n; r++) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    const x = Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) { let s = M[r][n]; for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k]; x[r] = s / M[r][r]; }
+    return x;
+  }
+  /** Degree-d polynomial on x rescaled to [−1, 1]; ridge penalty lam on every coefficient except the intercept. */
+  function polyFit(xs, ys, d, lam = 0, lo = 0, hi = 1) {
+    const u = x => 2 * (x - lo) / (hi - lo) - 1, feats = x => { const z = u(x); return [...Array(d + 1)].map((_, j) => z ** j); };
+    const X = xs.map(feats), p = d + 1, G = [...Array(p)].map(() => Array(p).fill(0)), v = Array(p).fill(0);
+    X.forEach((row, i) => { for (let a = 0; a < p; a++) { v[a] += row[a] * ys[i]; for (let b = 0; b < p; b++) G[a][b] += row[a] * row[b]; } });
+    for (let a = 1; a < p; a++) G[a][a] += lam;
+    const beta = solve(G, v), predict = x => feats(x).reduce((s, f, j) => s + f * beta[j], 0);
+    return { beta, predict, d, lam };
+  }
+  const mse = (f, xs, ys) => mean(xs.map((x, i) => (f(x) - ys[i]) ** 2));
+  const truth = x => Math.sin(2 * Math.PI * x);
+  /** n points, x uniform on [0, 1], y = f(x) + noise·N(0, 1). */
+  function makeData(n, seed, noise, f = truth) { const r = VCS.rng(seed), xs = [], ys = []; for (let i = 0; i < n; i++) { const x = r.next(); xs.push(x); ys.push(f(x) + noise * r.normal()); } return { xs, ys }; }
+  function shuffle(n, seed) { const r = VCS.rng(seed), a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(r.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  /** k folds of a shuffled index list, sizes differing by at most one. */
+  function folds(n, k, seed = 1) { const a = shuffle(n, seed), out = [...Array(k)].map(() => []); a.forEach((idx, p) => out[Math.floor(p * k / n)].push(idx)); return out; }
+  /** Stratified folds: deal each class's shuffled indices round-robin. */
+  function stratified(labels, k, seed = 1) { const out = [...Array(k)].map(() => []); let c = 0; [...new Set(labels)].sort().forEach(lab => { shuffle(labels.length, seed + 7).filter(i => labels[i] === lab).forEach(i => { out[c % k].push(i); c++; }); }); return out; }
+  /** k-fold cross-validation of a fitting function fit(xs, ys) → {predict}. */
+  function crossVal(xs, ys, k, fit, seed = 1) {
+    const F = folds(xs.length, k, seed), scores = F.map(val => { const tr = xs.map((_, i) => i).filter(i => !val.includes(i)), m = fit(tr.map(i => xs[i]), tr.map(i => ys[i])); return mse(m.predict, val.map(i => xs[i]), val.map(i => ys[i])); });
+    return { folds: F, scores, mean: mean(scores), se: sd(scores) / Math.sqrt(k) };
+  }
+  VCS.ml = { mean, sd, solve, polyFit, mse, truth, makeData, shuffle, folds, stratified, crossVal };
+})();

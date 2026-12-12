@@ -390,5 +390,27 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('Eckart–Young error equals Frobenius residual (k = 4)', LRk.fro(SV.image(), LRk.approx(4)), LRk.err(4), 1e-9);
 }
 
+// --- Machine Learning ---
+{
+  const BD = VCS.bdt, BB = BD.bayes(BD.DEF), TS = BD.test();
+  eq('Bayes cut and error; screening PPV', [BB.cuts, BB.error, TS.tp, TS.fp, TS.ppv], [[1.5889], 0.093565, 18, 98, 0.155172]);
+  const CV = VCS.cv, CS = CV.setup(), SEL = CV.select(CS), PT = CV.paired(CS, 3, 5);
+  eq('CV picks degree 3; paired t-test', [SEL.rows.reduce((a, b) => (b.cv < a.cv ? b : a)).d, PT.t, PT.p], [3, 0.8246, 0.4309]);
+  const BV = VCS.bv, SD = BV.sweepDegree(11);
+  eq('Bias–variance totals; L1 corner vs L2', [SD.find(q => q.d === 3).total, SD.find(q => q.d === 11).total, BV.constrained('l1', 1).b, BV.constrained('l2', 1).b], [0.1215, 2.8394, [1, 0], [0.8599, 0.5105]]);
+  const FE = VCS.fe, EN = FE.encode(2).stats;
+  eq('Smoothed target encoding and ring threshold', [EN.Web.smooth, EN.App.smooth, EN.Store.smooth, FE.rings().threshold], [0.4286, 0.8333, 0.2, 1.6113]);
+  const GD = VCS.gd, SC = GD.scaling();
+  eq('GD steps raw vs standardised; OLS line', [SC.raw.steps, SC.std.steps, GD.ols(GD.lineData())], [1177, 4, { w: 1.8972, b: 1.102 }]);
+  const GB = VCS.gb, BO = GB.boost(300, 0.3), AD = GB.ada(3).rounds;
+  eq('Boosting F0, best round; AdaBoost alphas', [BO.f0, BO.best.m, AD.map(q => q.alpha)], [-0.185, 50, [0.5493, 0.5816, 0.7862]]);
+  const IM = VCS.imb, CM = IM.compare();
+  eq('Imbalance: baseline, plain, weighted recall', [CM.res.majority.acc, CM.res.majority.rec, CM.res.plain.rec, CM.res.weighted.rec, IM.sweep(CM.models.plain, CM.Q).best.t], [0.9091, 0, 0.65, 0.915, 0.38]);
+  const SX = VCS.shapx, BG = SX.background(), SH = SX.shap(SX.APPLICANT, BG), LC = SX.linearCheck(SX.APPLICANT, BG);
+  close('SHAP efficiency: base + Σφ = f(x)', SH.base + SH.phi.reduce((a, b) => a + b, 0), SX.model(SX.APPLICANT), 1e-9);
+  eq('SHAP values; linear check φ = w(x − μ)', [SH.phi.map(SX.r4), LC.exact], [[0.7128, 1.1983, 1.479, 0.2521], LC.formula]);
+  eq('Shapley toy game', [SX.TOY.phiA + SX.TOY.phiB, SX.TOY.v.AB], [40, 40]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
