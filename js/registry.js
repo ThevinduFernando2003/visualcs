@@ -17,7 +17,12 @@
     { id: 'software-engineering', name: 'Software Engineering', short: 'SWE', color: '#0f766e', icon: '🛠️', blurb: 'Version control and how software teams deliver.' },
     { id: 'web-tech-stack', name: 'Web & Tech Stack', short: 'Web', color: '#0891b2', icon: '🌐', blurb: 'How a request travels the internet and how apps are packaged.' },
     { id: 'react', name: 'React', short: 'React', color: '#0e7490', icon: '⚛️', blurb: 'Rendering, reconciliation, state and hooks.' },
-    { id: 'python', name: 'Python', short: 'Python', color: '#1d4ed8', icon: '🐍', blurb: 'What Python actually does with names, objects and iteration.' }
+    { id: 'python', name: 'Python', short: 'Python', color: '#1d4ed8', icon: '🐍', blurb: 'What Python actually does with names, objects and iteration.' },
+    { id: 'computer-systems', name: 'Computer Systems', short: 'Systems', color: '#9333ea', icon: '🖥️', blurb: 'Digital logic, processors, memory and operating systems — from gates to threads.' },
+    { id: 'mathematics', name: 'Mathematics & Statistics', short: 'Maths', color: '#c2410c', icon: '∑', blurb: 'The maths behind engineering and data: statistics, transforms, linear algebra, optimisation.' },
+    { id: 'algorithms-theory', name: 'Algorithms & Theory', short: 'Theory', color: '#4d7c0f', icon: '🧩', blurb: 'Graphs, automata, complexity and the algorithms that run underneath everything.' },
+    { id: 'artificial-intelligence', name: 'Artificial Intelligence', short: 'AI', color: '#be123c', icon: '🦾', blurb: 'Search, planning, decision making under uncertainty and language.' },
+    { id: 'humanities-management', name: 'Management & Professional', short: 'Mgmt', color: '#a16207', icon: '💼', blurb: 'Economics, management, people and professional practice for engineers.' }
   ];
 
   // id, title, category, icon, primary, secondary, summary, tags, prereq[], related[], minutes
@@ -191,7 +196,25 @@
     T('python-generators', 'Python Iterators & Generators', 'python', '🔁', '#2563eb', '#ca8a04',
       'The iterator protocol, yield, suspended frames and lazy pipelines.',
       ['iterator', 'generator', 'yield', 'next', 'lazy evaluation', 'stopiteration', 'iterable'],
-      ['python-memory'], ['python-memory', 'spark'], 30)
+      ['python-memory'], ['python-memory', 'spark'], 30),
+
+    // ---- Computer Systems: CS1050 Computer Organization & Digital Design ----
+    T('combinational-logic', 'Combinational Logic & K-Maps', 'computer-systems', '🔣', '#9333ea', '#0891b2',
+      'Gates, Boolean algebra, Karnaugh maps, multiplexers and decoders — minimise a 7-segment decoder step by step.',
+      ['logic gates', 'boolean algebra', 'karnaugh map', 'k-map', 'minterm', 'prime implicant', 'dont care', 'multiplexer', 'decoder', 'quine mccluskey', 'sop'],
+      [], ['binary-adders', 'sequential-logic', 'nanoprocessor'], 35),
+    T('binary-adders', 'Binary Adders & 2’s Complement', 'computer-systems', '➕', '#7c3aed', '#ea580c',
+      'Half and full adders, ripple-carry vs carry-lookahead, signed add/subtract with 2’s complement and overflow detection.',
+      ['half adder', 'full adder', 'ripple carry adder', 'carry lookahead', 'twos complement', 'overflow', 'subtraction', 'propagation delay', 'alu'],
+      ['combinational-logic'], ['nanoprocessor', 'sequential-logic'], 35),
+    T('sequential-logic', 'Latches, Flip-Flops & Counters', 'computer-systems', '⏱️', '#6d28d9', '#0d9488',
+      'Memory from feedback: SR and D latches, edge-triggered D flip-flops, registers, counters, clock dividers and state machines.',
+      ['latch', 'flip-flop', 'd flip-flop', 'clock edge', 'register', 'counter', 'setup time', 'clock divider', 'finite state machine', 'timing diagram'],
+      ['combinational-logic'], ['nanoprocessor', 'binary-adders'], 35),
+    T('nanoprocessor', 'Build a 4-bit Nanoprocessor', 'computer-systems', '🔲', '#581c87', '#f59e0b',
+      'A complete 4-bit CPU — program counter, ROM, instruction decoder, register bank and add/sub unit — executing real programs cycle by cycle.',
+      ['processor', 'datapath', 'control unit', 'program counter', 'instruction decoder', 'register bank', 'rom', 'jump', 'vhdl', 'fetch decode execute'],
+      ['binary-adders', 'sequential-logic'], ['combinational-logic'], 40)
   ];
 
   VCS.paths = [
@@ -208,6 +231,51 @@
     { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] }
   ];
 
+  /* ---- Curriculum: semesters → modules → topics ----------------------------------------
+     A module lists the topic ids that cover it (new or shared). status: 'complete' when all of
+     its topics are built, 'planned' while it is still being written (plan = upcoming titles). */
+  const M = (code, name, cat, topics, status, plan) => ({ code, name, cat, topics: topics || [], status: status || 'planned', plan: plan || [] });
+  VCS.semesters = [
+    { n: 3, modules: [
+      M('CS1050', 'Computer Organization & Digital Design', 'computer-systems', ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor'], 'complete'),
+      M('CS2053', 'Computer Architecture', 'computer-systems', [], 'planned', ['RISC-V ISA', 'Pipelining & hazards', 'Branch prediction', 'Cache memory', 'CPU performance']),
+      M('', 'Database Systems', 'sql', ['sql-joins', 'database-indexing'], 'planned', ['ER modelling', 'Normalisation', 'Transactions & concurrency']),
+      M('', 'Operating Systems', 'computer-systems', [], 'planned', ['CPU scheduling', 'Process synchronisation', 'Deadlocks', 'Virtual memory']),
+      M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', [], 'planned', ['Hypothesis testing', 'Laplace transform']),
+      M('', 'Artificial Intelligence', 'artificial-intelligence', [], 'planned', ['Search algorithms', 'Planning (PDDL)', 'MDPs & value iteration'])
+    ] },
+    { n: 4, modules: [
+      M('', 'Data Science', 'data-mining', [], 'planned'), M('', 'Graph Theory', 'algorithms-theory', [], 'planned'),
+      M('', 'IoT Devices', 'computer-systems', [], 'planned'), M('', 'Linear Algebra', 'mathematics', [], 'planned'),
+      M('', 'Machine Learning', 'machine-learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes'], 'planned'),
+      M('', 'Programming Languages', 'algorithms-theory', ['python-memory', 'python-generators'], 'planned'), M('', 'Software Engineering', 'software-engineering', ['git', 'sdlc'], 'planned'),
+      M('', 'Statistics', 'mathematics', [], 'planned'), M('', 'Theory of Computing', 'algorithms-theory', [], 'planned'),
+      M('', 'Sport & Sustainability (HM)', 'humanities-management', [], 'planned')
+    ] },
+    { n: 5, modules: [
+      M('', 'Business Economics', 'humanities-management', [], 'planned'), M('', 'Calculus', 'mathematics', [], 'planned'),
+      M('', 'Data Science & Engineering Project', 'software-engineering', ['http-lifecycle', 'docker', 'react-rendering', 'react-hooks'], 'planned'),
+      M('', 'Data Mining', 'data-mining', ['data-mining', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'apriori', 'association-rules', 'time-series'], 'planned'),
+      M('CS3630', 'Deep Neural Networks', 'deep-learning', ['neural-networks', 'cnn', 'transformers'], 'planned'),
+      M('', 'Numerical Methods', 'mathematics', [], 'planned'), M('', 'Operations Research', 'mathematics', [], 'planned'),
+      M('', 'Professional English', 'humanities-management', [], 'planned')
+    ] },
+    { n: 6, modules: [
+      M('', 'Data Visualization', 'data-mining', [], 'planned'), M('', 'Engineer & Society', 'humanities-management', [], 'planned'),
+      M('', 'Human–Computer Interaction', 'software-engineering', [], 'planned'), M('', 'Humanities Electives', 'humanities-management', [], 'planned')
+    ] },
+    { n: 7, modules: [
+      M('CS4523', 'Advanced Algorithms', 'algorithms-theory', [], 'planned'), M('CS4533', 'Parallel & Concurrent Programming', 'computer-systems', [], 'planned'),
+      M('CS4661', 'Natural Language Processing', 'artificial-intelligence', ['embeddings', 'transformers', 'rag'], 'planned'), M('CS4681', 'Advanced Machine Learning', 'machine-learning', [], 'planned'),
+      M('MA4160', 'Advanced Operational Research', 'mathematics', [], 'planned'), M('MN4063', 'Organizational Behaviour & Management', 'humanities-management', [], 'planned')
+    ] },
+    { n: 8, modules: [
+      M('', 'Big Data Analytics', 'data-engineering', ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka', 'data-warehousing'], 'planned'), M('', 'Compiler Design', 'algorithms-theory', [], 'planned'),
+      M('', 'Distributed Systems', 'computer-systems', [], 'planned'), M('', 'Human Resource Management', 'humanities-management', [], 'planned'),
+      M('', 'Quality Engineering', 'software-engineering', [], 'planned')
+    ] }
+  ];
+
   // difficulty level (default Intermediate)
   const LEVEL = {
     kafka: 'Intermediate', hadoop: 'Beginner', hdfs: 'Intermediate', mapreduce: 'Intermediate', spark: 'Advanced',
@@ -217,7 +285,8 @@
     'random-forest': 'Intermediate', knn: 'Beginner', svm: 'Advanced', 'naive-bayes': 'Intermediate', 'neural-networks': 'Intermediate',
     cnn: 'Advanced', transformers: 'Advanced', embeddings: 'Intermediate', rag: 'Intermediate', 'sql-joins': 'Beginner',
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
-    'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate'
+    'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
+    'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

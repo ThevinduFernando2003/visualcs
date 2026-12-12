@@ -10,7 +10,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-37-6366f1)
+![Topics](https://img.shields.io/badge/topics-41-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -38,11 +38,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **37 topics, 10 categories** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python |
+| 🧠 **41 topics, 15 categories** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **375 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **419 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -52,18 +52,69 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 ## Topics
 
+<!-- topics:start -->
 | Category | Topics |
 |---|---|
-| 🛢️ Data Engineering & Big Data | [Apache Kafka](topics/data-engineering/kafka.html) · [Hadoop](topics/data-engineering/hadoop.html) · [HDFS](topics/data-engineering/hdfs.html) · [MapReduce](topics/data-engineering/mapreduce.html) · [Apache Spark](topics/data-engineering/spark.html) · [Data Warehousing](topics/data-engineering/data-warehousing.html) |
-| ⛏️ Data Mining | [KDD process](topics/data-mining/data-mining.html) · [Clustering](topics/data-mining/clustering.html) · [K-Means](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical](topics/data-mining/hierarchical-clustering.html) · [Apriori](topics/data-mining/apriori.html) · [Association Rules](topics/data-mining/association-rules.html) · [Time Series](topics/data-mining/time-series.html) |
-| 📈 Machine Learning | [Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & metrics](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [KNN](topics/machine-learning/knn.html) · [SVM](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) |
-| 🧠 Deep Learning | [Neural Networks](topics/deep-learning/neural-networks.html) · [CNNs](topics/deep-learning/cnn.html) · [Transformers & Attention](topics/deep-learning/transformers.html) |
-| 🤖 AI Engineering | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [RAG](topics/ai-engineering/rag.html) |
-| 🗄️ SQL & Databases | [SQL Joins](topics/sql/sql-joins.html) · [Indexing (B+ trees)](topics/sql/database-indexing.html) |
-| 🛠️ Software Engineering | [Git internals](topics/software-engineering/git.html) · [SDLC: Waterfall vs Scrum](topics/software-engineering/sdlc.html) |
-| 🌐 Web & Tech Stack | [How a web request works](topics/web-tech-stack/http-lifecycle.html) · [Docker](topics/web-tech-stack/docker.html) |
-| ⚛️ React | [Rendering & reconciliation](topics/react/react-rendering.html) · [State & hooks](topics/react/react-hooks.html) |
-| 🐍 Python | [Names, objects & memory](topics/python/python-memory.html) · [Iterators & generators](topics/python/python-generators.html) |
+| 🛢️ Data Engineering & Big Data | [Apache Kafka](topics/data-engineering/kafka.html) · [Hadoop Ecosystem](topics/data-engineering/hadoop.html) · [HDFS](topics/data-engineering/hdfs.html) · [MapReduce](topics/data-engineering/mapreduce.html) · [Apache Spark](topics/data-engineering/spark.html) · [Data Warehousing](topics/data-engineering/data-warehousing.html) |
+| ⛏️ Data Mining | [Data Mining & KDD](topics/data-mining/data-mining.html) · [Clustering Overview](topics/data-mining/clustering.html) · [K-Means Clustering](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical Clustering](topics/data-mining/hierarchical-clustering.html) · [Apriori Algorithm](topics/data-mining/apriori.html) · [Association Rules](topics/data-mining/association-rules.html) · [Time Series Analysis](topics/data-mining/time-series.html) |
+| 📈 Machine Learning | [Linear & Polynomial Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & Evaluation](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [K-Nearest Neighbours](topics/machine-learning/knn.html) · [Support Vector Machines](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) |
+| 🧠 Deep Learning | [Neural Networks](topics/deep-learning/neural-networks.html) · [Convolutional Neural Networks](topics/deep-learning/cnn.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) |
+| 🤖 AI Engineering | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [Retrieval-Augmented Generation](topics/ai-engineering/rag.html) |
+| 🗄️ SQL & Databases | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) |
+| 🛠️ Software Engineering | [Git Internals & Branching](topics/software-engineering/git.html) · [SDLC: Waterfall vs Agile/Scrum](topics/software-engineering/sdlc.html) |
+| 🌐 Web & Tech Stack | [How a Web Request Works](topics/web-tech-stack/http-lifecycle.html) · [Containers & Docker](topics/web-tech-stack/docker.html) |
+| ⚛️ React | [React Rendering & Reconciliation](topics/react/react-rendering.html) · [React State & Hooks](topics/react/react-hooks.html) |
+| 🐍 Python | [Python Names, Objects & Memory](topics/python/python-memory.html) · [Python Iterators & Generators](topics/python/python-generators.html) |
+| 🖥️ Computer Systems | [Combinational Logic & K-Maps](topics/computer-systems/combinational-logic.html) · [Binary Adders & 2’s Complement](topics/computer-systems/binary-adders.html) · [Latches, Flip-Flops & Counters](topics/computer-systems/sequential-logic.html) · [Build a 4-bit Nanoprocessor](topics/computer-systems/nanoprocessor.html) |
+<!-- topics:end -->
+
+## Study by semester
+
+Every module of a computer science & engineering degree, semester by semester — open [the Semesters page](https://thevindufernando2003.github.io/visualcs/semesters.html) to track your progress per module.
+
+<!-- semesters:start -->
+| Semester | Module | Topics | Status |
+|---|---|---|---|
+| 3 | `CS1050` Computer Organization & Digital Design | [Combinational Logic & K-Maps](topics/computer-systems/combinational-logic.html) · [Binary Adders & 2’s Complement](topics/computer-systems/binary-adders.html) · [Latches, Flip-Flops & Counters](topics/computer-systems/sequential-logic.html) · [Build a 4-bit Nanoprocessor](topics/computer-systems/nanoprocessor.html) | ✅ complete |
+| 3 | `CS2053` Computer Architecture | — | 🛠️ in progress |
+| 3 | Database Systems | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) | 🛠️ in progress |
+| 3 | Operating Systems | — | 🛠️ in progress |
+| 3 | `MA3014` Applied Statistics & Engineering Maths | — | 🛠️ in progress |
+| 3 | Artificial Intelligence | — | 🛠️ in progress |
+| 4 | Data Science | — | 🛠️ in progress |
+| 4 | Graph Theory | — | 🛠️ in progress |
+| 4 | IoT Devices | — | 🛠️ in progress |
+| 4 | Linear Algebra | — | 🛠️ in progress |
+| 4 | Machine Learning | [Linear & Polynomial Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & Evaluation](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [K-Nearest Neighbours](topics/machine-learning/knn.html) · [Support Vector Machines](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) | 🛠️ in progress |
+| 4 | Programming Languages | [Python Names, Objects & Memory](topics/python/python-memory.html) · [Python Iterators & Generators](topics/python/python-generators.html) | 🛠️ in progress |
+| 4 | Software Engineering | [Git Internals & Branching](topics/software-engineering/git.html) · [SDLC: Waterfall vs Agile/Scrum](topics/software-engineering/sdlc.html) | 🛠️ in progress |
+| 4 | Statistics | — | 🛠️ in progress |
+| 4 | Theory of Computing | — | 🛠️ in progress |
+| 4 | Sport & Sustainability (HM) | — | 🛠️ in progress |
+| 5 | Business Economics | — | 🛠️ in progress |
+| 5 | Calculus | — | 🛠️ in progress |
+| 5 | Data Science & Engineering Project | [How a Web Request Works](topics/web-tech-stack/http-lifecycle.html) · [Containers & Docker](topics/web-tech-stack/docker.html) · [React Rendering & Reconciliation](topics/react/react-rendering.html) · [React State & Hooks](topics/react/react-hooks.html) | 🛠️ in progress |
+| 5 | Data Mining | [Data Mining & KDD](topics/data-mining/data-mining.html) · [Clustering Overview](topics/data-mining/clustering.html) · [K-Means Clustering](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical Clustering](topics/data-mining/hierarchical-clustering.html) · [Apriori Algorithm](topics/data-mining/apriori.html) · [Association Rules](topics/data-mining/association-rules.html) · [Time Series Analysis](topics/data-mining/time-series.html) | 🛠️ in progress |
+| 5 | `CS3630` Deep Neural Networks | [Neural Networks](topics/deep-learning/neural-networks.html) · [Convolutional Neural Networks](topics/deep-learning/cnn.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) | 🛠️ in progress |
+| 5 | Numerical Methods | — | 🛠️ in progress |
+| 5 | Operations Research | — | 🛠️ in progress |
+| 5 | Professional English | — | 🛠️ in progress |
+| 6 | Data Visualization | — | 🛠️ in progress |
+| 6 | Engineer & Society | — | 🛠️ in progress |
+| 6 | Human–Computer Interaction | — | 🛠️ in progress |
+| 6 | Humanities Electives | — | 🛠️ in progress |
+| 7 | `CS4523` Advanced Algorithms | — | 🛠️ in progress |
+| 7 | `CS4533` Parallel & Concurrent Programming | — | 🛠️ in progress |
+| 7 | `CS4661` Natural Language Processing | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) · [Retrieval-Augmented Generation](topics/ai-engineering/rag.html) | 🛠️ in progress |
+| 7 | `CS4681` Advanced Machine Learning | — | 🛠️ in progress |
+| 7 | `MA4160` Advanced Operational Research | — | 🛠️ in progress |
+| 7 | `MN4063` Organizational Behaviour & Management | — | 🛠️ in progress |
+| 8 | Big Data Analytics | [Hadoop Ecosystem](topics/data-engineering/hadoop.html) · [HDFS](topics/data-engineering/hdfs.html) · [MapReduce](topics/data-engineering/mapreduce.html) · [Apache Spark](topics/data-engineering/spark.html) · [Apache Kafka](topics/data-engineering/kafka.html) · [Data Warehousing](topics/data-engineering/data-warehousing.html) | 🛠️ in progress |
+| 8 | Compiler Design | — | 🛠️ in progress |
+| 8 | Distributed Systems | — | 🛠️ in progress |
+| 8 | Human Resource Management | — | 🛠️ in progress |
+| 8 | Quality Engineering | — | 🛠️ in progress |
+<!-- semesters:end -->
 
 ## Screenshots
 

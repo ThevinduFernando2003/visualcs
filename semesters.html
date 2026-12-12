@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study by semester — every module of a CSE degree, visualised | VisualCS</title>
+  <meta name="description" content="Browse VisualCS by semester and module: computer architecture, operating systems, databases, statistics, AI, machine learning, data mining, deep learning, algorithms, NLP, big data and more — each topic with simulations, worked examples, exam answers and quizzes.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/semesters.html">
+  <meta property="og:title" content="VisualCS — study by semester and module">
+  <meta property="og:description" content="Every module of a computer science & engineering degree, explained visually with interactive simulations and exam prep.">
+  <meta property="og:image" content="https://thevindufernando2003.github.io/visualcs/assets/og/index.jpg">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .sem-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 1.2rem; }
+    .sem-tabs button { min-width: 120px; }
+    .mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1rem; }
+    .mod { border-top: 4px solid var(--mc, var(--tp)); display: flex; flex-direction: column; }
+    .mod .code { font: 700 .78rem/1 var(--mono, monospace); color: var(--muted); letter-spacing: .04em; }
+    .mod h3 { margin: .25rem 0 .5rem; font-size: 1.1rem; }
+    .mod ul { list-style: none; padding: 0; margin: 0 0 .6rem; }
+    .mod li { display: flex; align-items: center; gap: .5rem; padding: .28rem 0; border-bottom: 1px dashed var(--border); font-size: .93rem; }
+    .mod li:last-child { border-bottom: 0; }
+    .mod li .r { margin-left: auto; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .mod li.soon { color: var(--faint); }
+    .mod .foot { margin-top: auto; font-size: .82rem; color: var(--muted); }
+    .st-pill { display: inline-block; font-size: .72rem; font-weight: 750; padding: .12rem .5rem; border-radius: 999px; margin-left: .4rem; vertical-align: middle; }
+    .st-pill.complete { background: color-mix(in srgb, #16a34a 16%, transparent); color: #15803d; }
+    .st-pill.planned { background: var(--surface-3); color: var(--muted); }
+    .sem-sum { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-bottom: 1rem; color: var(--muted); }
+    .sem-sum b { color: var(--text); font-size: 1.15rem; margin-right: .25rem; }
+  </style>
+</head>
+<body data-page="semesters">
+  <main class="vcs-main" id="main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#4338ca;--ts:#0891b2">
+        <h1>🎓 Study by semester</h1>
+        <p class="tagline">Every module of a computer science &amp; engineering degree, semester by semester. Each topic has the same 13 sections: a plain-language overview, a live simulation of the real mechanism, a fully computed worked example, exam model answers and a quiz.</p>
+      </header>
+      <nav class="sem-tabs" id="tabs" aria-label="Semesters" role="tablist"></nav>
+      <div class="sem-sum" id="sum"></div>
+      <section class="mods" id="mods" aria-live="polite"></section>
+      <p class="muted mt-4">Modules marked <span class="st-pill planned">in progress</span> are being written now. Topics shared between modules (for example SQL joins in Database Systems) appear in each module that uses them.</p>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script>
+  (function () {
+    const tabs = document.getElementById('tabs'), mods = document.getElementById('mods'), sum = document.getElementById('sum');
+    const sems = VCS.semesters;
+    let cur = +(new URLSearchParams(location.search).get('s') || location.hash.replace('#s', '') || VCS.store.get('semester', sems[0].n));
+    if (!sems.some(s => s.n === cur)) cur = sems[0].n;
+    function render() {
+      VCS.store.set('semester', cur);
+      tabs.innerHTML = sems.map(s => `<button class="chip ${s.n === cur ? 'on' : ''}" role="tab" aria-selected="${s.n === cur}" data-s="${s.n}">Semester ${s.n}</button>`).join('');
+      const sem = sems.find(s => s.n === cur);
+      const ids = [...new Set(sem.modules.flatMap(m => m.topics))];
+      const done = ids.filter(id => VCS.progress.isDone(id)).length;
+      sum.innerHTML = `<span><b>${sem.modules.length}</b>modules</span><span><b>${ids.length}</b>topics</span><span><b>${sem.modules.filter(m => m.status === 'complete').length}</b>modules complete</span><span><b>${done}</b>topics you've finished</span>`;
+      mods.innerHTML = sem.modules.map(m => {
+        const c = VCS.catById[m.cat] || {};
+        const rows = m.topics.filter(id => VCS.topicById[id]).map(id => {
+          const t = VCS.topicById[id], r = VCS.progress.readiness ? VCS.progress.readiness(id) : 0;
+          return `<li>${VCS.progress.isDone(id) ? '✅' : `<span aria-hidden="true">${t.icon}</span>`}<a href="${VCS.url(t.path)}">${t.title}</a><span class="r" title="Exam readiness">${r}%</span></li>`;
+        }).join('');
+        const soon = m.status === 'planned' ? m.plan.map(p => `<li class="soon">⏳ ${p}</li>`).join('') : '';
+        return `<article class="card mod" style="--mc:${c.color || 'var(--tp)'}">
+          <div class="code">${m.code || c.short || ''}</div>
+          <h3>${m.name}<span class="st-pill ${m.status}">${m.status === 'complete' ? 'complete' : 'in progress'}</span></h3>
+          <ul>${rows}${soon}</ul>
+          <div class="foot">${c.icon || ''} ${c.name || ''} · ${m.topics.length} topic${m.topics.length === 1 ? '' : 's'}</div>
+        </article>`;
+      }).join('');
+    }
+    tabs.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { cur = +b.dataset.s; history.replaceState(null, '', '#s' + cur); render(); } });
+    render();
+  })();
+  </script>
+</body>
+</html>

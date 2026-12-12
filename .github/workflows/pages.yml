@@ -26,7 +26,7 @@ jobs:
       - name: Assemble site (exclude tooling)
         run: |
           mkdir _site
-          cp -r index.html dashboard.html concept-map.html glossary.html cheatsheets.html mock-exam.html about.html 404.html css js topics assets _site/
+          cp -r *.html css js topics assets _site/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

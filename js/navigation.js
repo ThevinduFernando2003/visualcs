@@ -21,6 +21,7 @@
       <a class="vcs-brand" href="${VCS.url('index.html')}" aria-label="VisualCS home"><span class="vcs-logo" aria-hidden="true">V</span><span>Visual<b>CS</b></span></a>
       <nav class="vcs-top-links" aria-label="Site">
         <a href="${VCS.url('index.html')}" class="${page === 'home' ? 'active' : ''}">${L('Library')}</a>
+        <a href="${VCS.url('semesters.html')}" class="${page === 'semesters' ? 'active' : ''}">${L('Semesters')}</a>
         <a href="${VCS.url('concept-map.html')}" class="${page === 'map' ? 'active' : ''}">${L('Concept Map')}</a>
         <a href="${VCS.url('glossary.html')}" class="${page === 'glossary' ? 'active' : ''}">${L('Glossary')}</a>
         <a href="${VCS.url('mock-exam.html')}" class="${page === 'mock' ? 'active' : ''}">${L('Mock Exam')}</a>

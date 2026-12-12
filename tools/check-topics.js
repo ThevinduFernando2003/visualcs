@@ -50,5 +50,10 @@ const pathIds = new Set(VCS.topics.map(t => t.id));
 VCS.paths.forEach(p => p.steps.forEach(s => need(pathIds.has(s), `path ${p.id}: unknown topic ${s}`)));
 VCS.topics.forEach(t => [...t.prereq, ...t.related].forEach(r => need(pathIds.has(r), `${t.id}: unknown linked topic ${r}`)));
 
+// curriculum: every module topic must exist; 'complete' modules need ≥ 1 topic and no plan left
+for (const sem of VCS.semesters || []) for (const m of sem.modules) {
+  for (const id of m.topics) need(VCS.topicById[id], `semester ${sem.n} / ${m.name}: unknown topic id ${id}`);
+  if (m.status === 'complete') need(m.topics.length > 0, `semester ${sem.n} / ${m.name}: complete but has no topics`);
+}
 if (errors.length) { console.error(errors.map(e => '✘ ' + e).join('\n')); console.error(`\n${errors.length} problem(s).`); process.exit(1); }
 console.log(`✔ All ${VCS.topics.length} topics have sections A–M, ≥ 10 quiz questions, pages and simulations.`);

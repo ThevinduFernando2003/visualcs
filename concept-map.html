@@ -45,10 +45,10 @@
   <script>
   (function () {
     const COLS = 5, CW = 268, GAP = 18, NH = 40, NG = 12, TOP = 54;
-    const rows = [VCS.categories.slice(0, 5), VCS.categories.slice(5)];
+    const rows = []; for (let i = 0; i < VCS.categories.length; i += COLS) rows.push(VCS.categories.slice(i, i + COLS));
     const pos = {}; let y = 20; const groups = [];
     rows.forEach(row => {
-      const maxN = Math.max(...row.map(c => VCS.topics.filter(t => t.cat === c.id).length));
+      const maxN = Math.max(1, ...row.map(c => VCS.topics.filter(t => t.cat === c.id).length));
       const hgt = TOP + maxN * (NH + NG) + 10;
       row.forEach((c, i) => {
         const x = 20 + i * (CW + GAP);

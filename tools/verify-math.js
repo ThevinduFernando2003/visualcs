@@ -79,5 +79,44 @@ close('Attention row sums', Math.max(...at.W.map(r => Math.abs(r.reduce((a, b) =
 const d = VCS.ts.decompose(VCS.ts.quarterly, 4);
 close('Seasonal indices sum', d.S.reduce((a, b) => a + b, 0), 0, 1e-9);
 
+// --- Digital logic: K-map minimisation must equal the truth table (every preset, every input) ---
+for (const [k, p] of Object.entries(VCS.logic.presets)) {
+  const r = VCS.logic.qm(p.ones, 4, p.dc);
+  let bad = 0;
+  for (let x = 0; x < 16; x++) if (!p.dc.includes(x) && VCS.logic.evalTerms(r.chosen, x, 4) !== (p.ones.includes(x) ? 1 : 0)) bad++;
+  eq(`QM ${k} matches truth table`, bad, 0);
+}
+eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.seg.ones, 4).chosen), 14);
+
+// --- Adder: exhaustive 4-bit add/sub against integer arithmetic; CLA carries = ripple carries ---
+{
+  let bad = 0;
+  for (let a = -8; a < 8; a++) for (let b = -8; b < 8; b++) for (const s of [false, true]) {
+    const r = VCS.adder.rca(a, b, s, 4), want = s ? a - b : a + b, ov = want < -8 || want > 7;
+    if (r.overflow !== (ov ? 1 : 0) || (!ov && r.ss !== want)) bad++;
+  }
+  for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) if (VCS.adder.cla(a, b, 0).C[4] !== VCS.adder.rca(a, b, false).cout) bad++;
+  eq('Adder exhaustive 4-bit', bad, 0);
+}
+
+// --- Sequential: counter bit k has period 2^(k+1) clock periods; latch/FF semantics ---
+{
+  const S = VCS.seq, clk = S.clockWave(32), c = S.counter(clk, 3);
+  eq('Counter final count', c.count[31], 0);
+  const F = S.dFlipFlop(S.defaultD, clk);
+  let bad = 0; for (let t = 1; t < 32; t++) if (F[t] !== F[t - 1] && !S.rising(clk, t)) bad++;
+  eq('Flip-flop changes only at rising edges', bad, 0);
+}
+
+// --- Nanoprocessor programs produce their documented results ---
+{
+  const N = VCS.nano, out = k => N.run(N.assemble(N.programs[k].src).words);
+  eq('Nano sum R7', out('sum').R[7], 6);
+  eq('Nano mul R7', out('mul').R[7], 6);
+  eq('Nano countdown R7', out('down').R[7], 0);
+  eq('Nano overflow flag', out('ovf').trace[2].V, 1);
+  eq('Nano encode ADD R3,R5', N.assemble('ADD R3, R5').words[0], 0b000111010000);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

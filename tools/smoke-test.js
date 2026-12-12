@@ -36,7 +36,7 @@ const candidates = [process.env.CHROME,
 const CHROME = candidates.find(p => fs.existsSync(p));
 if (!CHROME) { console.error('No Chrome found. Set CHROME=/path/to/chrome'); process.exit(2); }
 
-const SITE_PAGES = ['index', 'dashboard', 'concept-map', 'glossary', 'mock-exam', 'cheatsheets', 'about', '404'];
+const SITE_PAGES = ['index', 'dashboard', 'concept-map', 'glossary', 'mock-exam', 'cheatsheets', 'about', 'semesters', '404'];
 let pages = [
   ...SITE_PAGES.map(p => ({ id: p, file: p + '.html', topic: false })),
   ...VCS.topics.map(t => ({ id: t.id, file: t.path, topic: true }))
