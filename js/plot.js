@@ -53,7 +53,7 @@
    * @param {{x:number,y:number,w:number,h:number}} box plotting rectangle
    * @param {[number,number]} xr x range
    * @param {[number,number]} yr y range
-   * @param {Object} [o] {xlabel, ylabel, xticks, yticks, grid:true, fmt}
+   * @param {Object} [o] {xlabel, ylabel, xticks, yticks, grid:true, fmt, xfmt, yfmt}
    * @returns {{X:function(number):number, Y:function(number):number, ix:function(number):number, iy:function(number):number, box:Object}}
    */
   plot.axes = function (ctx, box, xr, yr, o = {}) {
@@ -64,18 +64,19 @@
     const iy = py => yr[0] + ((box.y + box.h - py) / box.h) * (yr[1] - yr[0]);
     const nx = o.xticks || 5, ny = o.yticks || 5;
     const fmt = o.fmt || (v => (Math.abs(v) >= 100 ? v.toFixed(0) : +v.toFixed(2)) + '');
+    const xfmt = o.xfmt || fmt, yfmt = o.yfmt || fmt;
     ctx.save();
     ctx.font = '11px ' + (VCS.cssVar('--mono') || 'monospace');
     ctx.lineWidth = 1;
     for (let i = 0; i <= nx; i++) {
       const v = xr[0] + ((xr[1] - xr[0]) * i) / nx, px = X(v);
       if (o.grid !== false) { ctx.strokeStyle = th.grid; ctx.beginPath(); ctx.moveTo(px, box.y); ctx.lineTo(px, box.y + box.h); ctx.stroke(); }
-      ctx.fillStyle = th.faint; ctx.textAlign = 'center'; ctx.fillText(fmt(v), px, box.y + box.h + 15);
+      ctx.fillStyle = th.faint; ctx.textAlign = 'center'; ctx.fillText(xfmt(v), px, box.y + box.h + 15);
     }
     for (let i = 0; i <= ny; i++) {
       const v = yr[0] + ((yr[1] - yr[0]) * i) / ny, py = Y(v);
       if (o.grid !== false) { ctx.strokeStyle = th.grid; ctx.beginPath(); ctx.moveTo(box.x, py); ctx.lineTo(box.x + box.w, py); ctx.stroke(); }
-      ctx.fillStyle = th.faint; ctx.textAlign = 'right'; ctx.fillText(fmt(v), box.x - 6, py + 4);
+      ctx.fillStyle = th.faint; ctx.textAlign = 'right'; ctx.fillText(yfmt(v), box.x - 6, py + 4);
     }
     ctx.strokeStyle = th.axis; ctx.lineWidth = 1.5;
     ctx.strokeRect(box.x, box.y, box.w, box.h);

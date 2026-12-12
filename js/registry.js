@@ -10,6 +10,7 @@
   VCS.categories = [
     { id: 'data-engineering', name: 'Data Engineering & Big Data', short: 'Data Eng', color: '#ea580c', icon: '🛢️', blurb: 'Event streaming, distributed storage and distributed compute.' },
     { id: 'data-mining', name: 'Data Mining', short: 'Mining', color: '#047857', icon: '⛏️', blurb: 'Knowledge discovery, clustering, frequent patterns and forecasting.' },
+    { id: 'data-science', name: 'Data Science & Analytics', short: 'Data Sci', color: '#0d9488', icon: '📊', blurb: 'Collect, clean, describe, relate and visualise data — then decide with it, fairly.' },
     { id: 'machine-learning', name: 'Machine Learning', short: 'ML', color: '#2563eb', icon: '📈', blurb: 'Supervised learning: regression and classification models.' },
     { id: 'deep-learning', name: 'Deep Learning', short: 'DL', color: '#db2777', icon: '🧠', blurb: 'Neural networks, convolutions and attention.' },
     { id: 'ai-engineering', name: 'AI Engineering', short: 'AI Eng', color: '#7c3aed', icon: '🤖', blurb: 'Building LLM applications: embeddings, vector search and RAG.' },
@@ -312,7 +313,35 @@
     T('binary-trees', 'Rooted Trees, BSTs & Traversals', 'algorithms-theory', '🌳', '#166534', '#7c3aed',
       'm-ary tree counting formulas, binary search tree insertion and search, expression trees, and preorder, inorder and postorder traversals with prefix and postfix notation.',
       ['rooted tree', 'binary tree', 'm-ary tree', 'full binary tree', 'height', 'level', 'binary search tree', 'bst', 'preorder', 'inorder', 'postorder', 'traversal', 'expression tree', 'prefix notation', 'postfix notation', 'polish notation', 'internal vertex', 'leaf'],
-      ['minimum-spanning-trees'], ['minimum-spanning-trees', 'database-indexing'], 35)
+      ['minimum-spanning-trees'], ['minimum-spanning-trees', 'database-indexing'], 35),
+    T('sampling', 'Data Collection & Sampling', 'data-science', '🎯', '#0d9488', '#2563eb',
+      'Attribute types, primary vs secondary data, and how simple random, stratified, systematic and cluster sampling compare — with sampling distributions, standard error and bias you can watch.',
+      ['sampling', 'simple random sampling', 'stratified sampling', 'systematic sampling', 'cluster sampling', 'with replacement', 'without replacement', 'srswor', 'srswr', 'sampling bias', 'standard error', 'sampling distribution', 'primary data', 'secondary data', 'data dictionary', 'nominal', 'ordinal', 'discrete', 'continuous'],
+      [], ['descriptive-statistics', 'hypothesis-testing'], 30),
+    T('data-preprocessing', 'Data Cleaning & Pre-processing', 'data-science', '🧹', '#0f766e', '#ca8a04',
+      'Missing-value imputation, smoothing by binning, IQR outlier detection, min–max, z-score and decimal scaling, discretisation and encoding — a step-by-step cleaning pipeline on a real-looking table.',
+      ['data cleaning', 'preprocessing', 'missing values', 'imputation', 'binning', 'smoothing', 'outlier', 'iqr', 'normalization', 'min max', 'z-score', 'standardization', 'decimal scaling', 'discretization', 'one hot encoding', 'binarization', 'data integration', 'data reduction'],
+      ['descriptive-statistics'], ['knn', 'kmeans', 'data-mining'], 35),
+    T('descriptive-statistics', 'Descriptive Statistics & Distributions', 'data-science', '📏', '#0e7490', '#c2410c',
+      'Frequency tables, mean, median and mode, range, variance and standard deviation, quartiles and the five-number summary, box plots, histograms and skewness — and which ones suit which data type.',
+      ['descriptive statistics', 'mean', 'median', 'mode', 'variance', 'standard deviation', 'range', 'quartile', 'iqr', 'five number summary', 'box plot', 'histogram', 'frequency', 'cumulative frequency', 'skewness', 'percentile'],
+      [], ['data-preprocessing', 'correlation', 'hypothesis-testing'], 30),
+    T('correlation', 'Correlation & Agreement (Pearson, Spearman, Kappa)', 'data-science', '🔗', '#0369a1', '#be185d',
+      'Scatter plots and contingency tables, Pearson’s r step by step, Spearman’s rank correlation for monotonic trends, how outliers and curves fool r, and Cohen’s kappa for chance-corrected agreement.',
+      ['correlation', 'pearson', 'spearman', 'rank correlation', 'covariance', 'scatter plot', 'association', 'contingency table', 'cohen kappa', 'kappa', 'agreement', 'exploratory data analysis', 'eda', 'causation'],
+      ['descriptive-statistics'], ['regression', 'hypothesis-testing'], 30),
+    T('data-visualization', 'Data Visualisation & Dashboards', 'data-science', '🖼️', '#7c3aed', '#0d9488',
+      'Marks and channels, why position and length beat angle and area, pre-attentive attributes, Anscombe’s quartet, choosing the right chart for the question, and dashboard design.',
+      ['visualization', 'visualisation', 'dashboard', 'marks', 'channels', 'pre-attentive', 'anscombe', 'bar chart', 'pie chart', 'scatter plot', 'line chart', 'histogram', 'box plot', 'chart choice', 'data ink', 'exploratory', 'explanatory'],
+      ['descriptive-statistics'], ['correlation'], 25),
+    T('prescriptive-analytics', 'Prescriptive Analytics & Linear Programming', 'data-science', '🧭', '#b45309', '#0d9488',
+      'From descriptive to prescriptive analytics: formulate a decision as a linear programme, draw the feasible region, slide the objective line to the optimal corner, and read shadow prices and what-if scenarios.',
+      ['prescriptive analytics', 'optimization', 'optimisation', 'linear programming', 'lp', 'feasible region', 'objective function', 'constraint', 'corner point', 'graphical method', 'shadow price', 'sensitivity analysis', 'what-if', 'decision analysis', 'predictive analytics', 'descriptive analytics'],
+      ['descriptive-statistics'], ['mdp-value-iteration'], 35),
+    T('data-ethics', 'Data Ethics, Bias & Fairness Metrics', 'data-science', '⚖️', '#be123c', '#4338ca',
+      'Where bias enters a data pipeline, and how to measure it: demographic parity, disparate impact (the 80% rule), equal opportunity and equalised odds — plus why they conflict, and k-anonymity for privacy.',
+      ['ethics', 'bias', 'fairness', 'demographic parity', 'statistical parity', 'disparate impact', 'equal opportunity', 'equalized odds', 'four fifths rule', 'privacy', 'k-anonymity', 'explainability', 'accountability', 'transparency', 'responsible ai'],
+      ['classification'], ['classification', 'logistic-regression'], 30)
   ];
 
   VCS.paths = [
@@ -329,6 +358,7 @@
     { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] },
     { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] },
     { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] },
+    { id: 'datasci', name: 'Data science workflow', desc: 'Collect → clean → describe → relate → test → show → decide → do it fairly.', steps: ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'prescriptive-analytics', 'data-ethics'] },
     { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] },
     { id: 'graphs', name: 'Graph theory', desc: 'From matrices and walks to routes, colourings and trees.', steps: ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'] }
   ];
@@ -347,7 +377,7 @@
       M('', 'Artificial Intelligence', 'artificial-intelligence', ['search-algorithms', 'ai-planning', 'mdp-value-iteration'], 'complete')
     ] },
     { n: 4, modules: [
-      M('', 'Data Science', 'data-mining', [], 'planned'), M('MA2054', 'Graph Theory', 'algorithms-theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'], 'complete'),
+      M('', 'Data Science', 'data-science', ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'regression', 'classification', 'kmeans', 'hierarchical-clustering', 'prescriptive-analytics', 'hadoop', 'spark', 'data-ethics'], 'complete'), M('MA2054', 'Graph Theory', 'algorithms-theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'], 'complete'),
       M('', 'IoT Devices', 'computer-systems', [], 'planned'), M('', 'Linear Algebra', 'mathematics', [], 'planned'),
       M('', 'Machine Learning', 'machine-learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes'], 'planned'),
       M('', 'Programming Languages', 'algorithms-theory', ['python-memory', 'python-generators'], 'planned'), M('', 'Software Engineering', 'software-engineering', ['git', 'sdlc'], 'planned'),
@@ -389,7 +419,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

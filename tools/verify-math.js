@@ -310,5 +310,35 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Postfix string', B.order(B.parseExpr('5 + (1 + 2) * 4 - 3'), 'post').map(v => v.label).join(' '), '5 1 2 + 4 × + 3 −');
 }
 
+{
+  // Data Science
+  const S = VCS.samp, y = S.population('strata', 7), th = S.theorySE(y, 20);
+  const mu = y.reduce((a, b) => a + b, 0) / y.length, S2 = y.reduce((a, v) => a + (v - mu) ** 2, 0) / (y.length - 1);
+  close('SRS standard error with fpc', th.srswor, Math.sqrt((1 - 20 / 200) * S2 / 20), 1e-9);
+  close('SRS SE (strata population)', th.srswor, 2.0056, 1e-3);
+  close('Stratified SE (strata population)', th.stratified, 0.6469, 1e-3);
+  eq('Proportional allocation', S.allocate(20), { sizes: [40, 80, 60, 20], alloc: [4, 8, 6, 2] });
+  close('Convenience sample bias', S.repeat(y, 'convenience', 20, 1000, 3).bias, -10.955, 1e-2);
+  const R = VCS.prep.pipeline({});
+  eq('IQR fences for age, median fill, duplicate', [R.fences.age.lo, R.fences.age.hi, R.fill.age, R.dup], [0.75, 78.75, 36.5, [{ id: 15, of: 5 }]]);
+  close('Min–max 68k in [20k, 180k]', VCS.prep.minmax(68000, 20000, 180000), 0.3, 1e-9);
+  const D = VCS.desc, st = D.stats(D.parse(D.presets.commute.text));
+  eq('Commute median, mean, IQR, outliers', [st.median, +st.mean.toFixed(2), st.iqr, st.outliers], [32, 39.56, 24, [90, 120]]);
+  const Co = VCS.corr, cars = Co.presets.cars.pts;
+  close('Pearson r (cars)', Co.pearson(cars.map(p => p[0]), cars.map(p => p[1])).r, -0.97775, 1e-4);
+  eq('Ranks with ties averaged', Co.ranks([3, 1, 3, 2, 5]), [3.5, 1, 3.5, 2, 5]);
+  close('Cohen kappa (yes/no)', Co.kappa(Co.kpresets.yesno.T).kappa, 0.69388, 1e-4);
+  close('Cohen kappa (chance)', Co.kappa(Co.kpresets.chance.T).kappa, 0, 1e-9);
+  close('Kappa 2×2 by hand', Co.kappa([[4, 1], [2, 3]]).kappa, (0.7 - 0.5) / (1 - 0.5), 1e-9);
+  eq('Anscombe: same r and line', VCS.vis.ANSCOMBE.map(d => { const s = VCS.vis.summary(d); return [+s.r.toFixed(2), +s.a.toFixed(1), +s.b.toFixed(2)]; }), [[0.82, 3, 0.5], [0.82, 3, 0.5], [0.82, 3, 0.5], [0.82, 3, 0.5]]);
+  const LP = VCS.lp, Pr = LP.presets;
+  eq('LP bakery optimum and shadow prices', [LP.solve(Pr.bakery.P).opt, LP.shadow(Pr.bakery.P)], [{ x: 10, y: 20, z: 700 }, [13.333333, 3.333333, 0]]);
+  eq('LP feed min, ties, unbounded, infeasible', [LP.solve(Pr.feed.P).opt.z, LP.solve(Pr.ties.P).multiple, LP.solve(Pr.unbounded.P).unbounded, LP.solve(Pr.infeasible.P).feasible], [22, true, true, false]);
+  const Fa = VCS.fair, pop = Fa.population(21);
+  close('Disparate impact at t = 0.5', Fa.metrics(pop, 0.5, 0.5).di, 0.61940, 1e-4);
+  eq('Parity / opportunity thresholds', [Fa.policy(pop, 'parity', 0.5).tB, Fa.policy(pop, 'opportunity', 0.5).tB], [0.31, 0.365]);
+  eq('k-anonymity and l-diversity', [Fa.anonymise(0, 0), Fa.anonymise(1, 2), Fa.anonymise(2, 3)].map(k => [k.k, k.l]), [[1, 1], [3, 1], [6, 3]]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

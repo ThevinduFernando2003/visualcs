@@ -10,7 +10,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-65-6366f1)
+![Topics](https://img.shields.io/badge/topics-72-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -38,11 +38,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **65 topics, 15 categories** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **72 topics, 16 categories** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **684 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **760 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -57,6 +57,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |---|---|
 | 🛢️ Data Engineering & Big Data | [Apache Kafka](topics/data-engineering/kafka.html) · [Hadoop Ecosystem](topics/data-engineering/hadoop.html) · [HDFS](topics/data-engineering/hdfs.html) · [MapReduce](topics/data-engineering/mapreduce.html) · [Apache Spark](topics/data-engineering/spark.html) · [Data Warehousing](topics/data-engineering/data-warehousing.html) |
 | ⛏️ Data Mining | [Data Mining & KDD](topics/data-mining/data-mining.html) · [Clustering Overview](topics/data-mining/clustering.html) · [K-Means Clustering](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical Clustering](topics/data-mining/hierarchical-clustering.html) · [Apriori Algorithm](topics/data-mining/apriori.html) · [Association Rules](topics/data-mining/association-rules.html) · [Time Series Analysis](topics/data-mining/time-series.html) |
+| 📊 Data Science & Analytics | [Data Collection & Sampling](topics/data-science/sampling.html) · [Data Cleaning & Pre-processing](topics/data-science/data-preprocessing.html) · [Descriptive Statistics & Distributions](topics/data-science/descriptive-statistics.html) · [Correlation & Agreement (Pearson, Spearman, Kappa)](topics/data-science/correlation.html) · [Data Visualisation & Dashboards](topics/data-science/data-visualization.html) · [Prescriptive Analytics & Linear Programming](topics/data-science/prescriptive-analytics.html) · [Data Ethics, Bias & Fairness Metrics](topics/data-science/data-ethics.html) |
 | 📈 Machine Learning | [Linear & Polynomial Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & Evaluation](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [K-Nearest Neighbours](topics/machine-learning/knn.html) · [Support Vector Machines](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) |
 | 🧠 Deep Learning | [Neural Networks](topics/deep-learning/neural-networks.html) · [Convolutional Neural Networks](topics/deep-learning/cnn.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) |
 | 🤖 AI Engineering | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [Retrieval-Augmented Generation](topics/ai-engineering/rag.html) |
