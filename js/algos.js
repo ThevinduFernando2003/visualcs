@@ -306,3 +306,88 @@
   D.f.inv = (p, a, b) => D.inv(x => D.f.cdf(x, a, b), p, 0, 20);
   VCS.dist = D;
 })();
+
+/* ---- Graph toolkit shared by the graph-theory topics: parse edge lists, adjacency, SVG drawing ---- */
+(function () {
+  const VCS = window.VCS;
+  /**
+   * Parse lines like "A B 4", "A-B 4", "A->B 3" (directed), "A" (isolated vertex) and "@A 120 80" (position).
+   * Returns {nodes, edges: [{u, v, w, id}], directed, pos}.
+   */
+  function parse(text, opts) {
+    const nodes = [], edges = [], pos = {}, seen = new Set();
+    let directed = !!(opts && opts.directed);
+    const addN = n => { if (!seen.has(n)) { seen.add(n); nodes.push(n); } };
+    text.split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(Boolean).forEach((line, li) => {
+      if (line.startsWith('@')) { const [n, x, y] = line.slice(1).trim().split(/[\s,]+/); if (!n || !isFinite(+x) || !isFinite(+y)) throw new Error(`line ${li + 1}: write positions as “@A 120 80”`); pos[n] = [+x, +y]; addN(n); return; }
+      let m = line.match(/^([\w']+)\s*(->|-|\s)\s*([\w']+)(?:\s+(-?[\d.]+))?$/);
+      if (!m) { if (/^[\w']+$/.test(line)) { addN(line); return; } throw new Error(`line ${li + 1}: “${line}” — write an edge as “A B 4” or “A->B 4”`); }
+      const [, u, op, v, w] = m;
+      if (op === '->') directed = true;
+      addN(u); addN(v);
+      edges.push({ u, v, w: w == null ? 1 : +w, id: edges.length, weighted: w != null });
+    });
+    if (!nodes.length) throw new Error('the graph is empty');
+    return { nodes, edges, directed, pos, weighted: edges.some(e => e.weighted) };
+  }
+  /** Fill missing positions on a circle inside a w × h box. */
+  function layout(G, w, h) {
+    const miss = G.nodes.filter(n => !G.pos[n]), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 40;
+    miss.forEach((n, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / miss.length; G.pos[n] = [Math.round(cx + r * Math.cos(a)), Math.round(cy + r * Math.sin(a))]; });
+    return G;
+  }
+  /** Adjacency lists: node → [{to, w, id}]. Undirected edges appear in both directions. */
+  function adj(G) {
+    const A = {}; G.nodes.forEach(n => { A[n] = []; });
+    G.edges.forEach(e => { A[e.u].push({ to: e.v, w: e.w, id: e.id }); if (!G.directed && e.u !== e.v) A[e.v].push({ to: e.u, w: e.w, id: e.id }); });
+    return A;
+  }
+  const deg = G => { const d = {}; G.nodes.forEach(n => { d[n] = 0; }); G.edges.forEach(e => { d[e.u]++; d[e.v]++; }); return d; };
+  function components(G) {
+    const A = adj(G), comp = {}; let k = 0;
+    G.nodes.forEach(s => { if (comp[s] != null) return; const st = [s]; comp[s] = k; while (st.length) { const x = st.pop(); A[x].forEach(({ to }) => { if (comp[to] == null) { comp[to] = k; st.push(to); } }); if (G.directed) G.edges.filter(e => e.v === x).forEach(e => { if (comp[e.u] == null) { comp[e.u] = k; st.push(e.u); } }); } k++; });
+    return { comp, count: k };
+  }
+  /**
+   * Draw a graph as SVG. o: {w, h, node(n) → {fill, stroke, label, sub, ring}, edge(e) → {color, width, dash, label, hide, arrow}}.
+   */
+  function svg(G, o) {
+    o = o || {};
+    const W = o.w || 600, H = o.h || 400, R = o.r || 20, P = G.pos;
+    const pairCount = {}, pairIdx = {};
+    G.edges.forEach(e => { const k = [e.u, e.v].sort().join('|'); pairCount[k] = (pairCount[k] || 0) + 1; });
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="${o.label || 'Graph'}"><defs><marker id="${o.id || 'g'}-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
+    let labels = '';
+    G.edges.forEach(e => {
+      const st = Object.assign({ color: 'var(--border-strong)', width: 2.2 }, o.edge ? o.edge(e) : {});
+      if (st.hide) return;
+      const [x1, y1] = P[e.u], [x2, y2] = P[e.v], k = [e.u, e.v].sort().join('|');
+      const idx = pairIdx[k] = (pairIdx[k] || 0) + 1, cnt = pairCount[k];
+      const arrow = G.directed || st.arrow ? ` marker-end="url(#${o.id || 'g'}-arr)"` : '';
+      const dash = st.dash ? ` stroke-dasharray="${st.dash}"` : '';
+      let lx, ly;
+      if (e.u === e.v) {
+        s += `<circle cx="${x1}" cy="${y1 - R - 14}" r="15" fill="none" stroke="${st.color}" stroke-width="${st.width}"${dash}/>`;
+        lx = x1; ly = y1 - R - 36;
+      } else {
+        const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+        const off = cnt > 1 ? (idx - (cnt + 1) / 2) * 34 : (G.directed && G.edges.some(f => f.u === e.v && f.v === e.u) ? 16 : 0);
+        const sx = x1 + ux * R, sy = y1 + uy * R, ex = x2 - ux * (R + (arrow ? 2 : 0)), ey = y2 - uy * (R + (arrow ? 2 : 0));
+        if (off) { const mx = (x1 + x2) / 2 - uy * off, my = (y1 + y2) / 2 + ux * off; s += `<path d="M${sx},${sy} Q${mx},${my} ${ex},${ey}" fill="none" stroke="${st.color}" stroke-width="${st.width}"${dash}${arrow}/>`; lx = (x1 + x2) / 4 + mx / 2; ly = (y1 + y2) / 4 + my / 2; }
+        else { s += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${st.color}" stroke-width="${st.width}"${dash}${arrow}/>`; lx = (x1 + x2) / 2; ly = (y1 + y2) / 2; }
+      }
+      const lab = st.label != null ? st.label : (G.weighted ? e.w : null);
+      if (lab != null && lab !== '') labels += `<g pointer-events="none"><rect x="${lx - 13}" y="${ly - 10}" width="26" height="19" rx="5" fill="var(--surface)" stroke="${st.color}" stroke-width="1"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">${lab}</text></g>`;
+    });
+    s += labels;
+    G.nodes.forEach(n => {
+      const st = Object.assign({ fill: 'var(--surface)', stroke: 'var(--tp, #2563eb)', label: n, text: 'var(--text)' }, o.node ? o.node(n) : {});
+      const [x, y] = P[n];
+      if (st.ring) s += `<circle cx="${x}" cy="${y}" r="${R + 6}" fill="none" stroke="${st.ring}" stroke-width="3"/>`;
+      s += `<circle class="g-node" data-n="${n}" cx="${x}" cy="${y}" r="${R}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2.5"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="16" font-weight="800" fill="${st.text}" pointer-events="none">${st.label}</text>`;
+      if (st.sub != null) s += `<text x="${x}" y="${y + R + 16}" text-anchor="middle" font-size="12" font-weight="700" fill="${st.subColor || 'var(--muted)'}" pointer-events="none">${st.sub}</text>`;
+    });
+    return s + '</svg>';
+  }
+  VCS.G = { parse, layout, adj, deg, components, svg };
+})();

@@ -273,5 +273,42 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Harsh living reward dives into −1', (() => { const ww = M.parseWorld(cl.rows, -2); return M.ARROW[M.valueIteration(ww, { ...cl.o, living: -2 }).policy[6]]; })(), '→');
 }
 
+{
+  // MA2054 Graph Theory
+  const GK = VCS.G, GR = VCS.grep, P = t => GK.parse(t);
+  const house = P(GR.presets.house.text);
+  eq('(A³)_AB = walks of length 3', [GR.pow(GR.adjMatrix(house), 3)[0][1], GR.walks(house, 'A', 'B', 3, 50).length], [4, 4]);
+  eq('Isomorphism pairs', Object.values(GR.isoPairs).map(p => GR.isomorphic(P(p.a), P(p.b)).iso), [true, false, false]);
+  const E = VCS.euler, pm = E.postman(P(E.presets.streets.text));
+  eq('Postman streets', [pm.base, pm.best.cost, pm.total, pm.tour.complete], [47, 9, 56, true]);
+  eq('Postman bridges', E.postman(P(E.presets.bridges.text)).total, 9);
+  eq('Euler trail must start at an odd vertex', E.fleury(P(E.presets.envelope.text), 'E').complete, false);
+  const T = VCS.tsp;
+  eq('TSP brute = Held–Karp', Object.values(T.presets).map(p => { const D = T.matrix(P(p.text)); return [T.brute(D).best.len, T.heldKarp(D).len]; }), [[32, 32], [40, 40], [22, 22]]);
+  eq('Nearest neighbour from A (five)', T.nearest(T.matrix(P(T.presets.five.text)), 0).len, 38);
+  eq('Dirac / Ore', Object.values(T.hamPresets).map(p => { const h = T.hamilton(P(p.text)); return [h.dirac, h.ore, !!h.cycle]; }), [[true, true, true], [false, false, true], [false, false, false]]);
+  const C = VCS.colour;
+  eq('Chromatic numbers', Object.values(C.presets).map(p => C.chromatic(P(p.text)).k), [3, 4, 2, 3]);
+  eq('Crown greedy trap', C.greedy(P(C.presets.crown.text), ['u1', 'v1', 'u2', 'v2', 'u3', 'v3', 'u4', 'v4']).k, 4);
+  eq('P(C5, 3) and P(W5, 4)', [C.pval(C.polyOf(P(C.presets.cycle.text)), 3), C.pval(C.polyOf(P(C.presets.wheel.text)), 4)], [30, 120]);
+  eq('P(K4) = k(k−1)(k−2)(k−3)', [2, 3, 4, 5].map(k => C.pval(C.polyOf(P('A B\nA C\nA D\nB C\nB D\nC D')), k)), [0, 0, 24, 120]);
+  const S = VCS.sp, spr = S.presets;
+  eq('Dijkstra city', S.dijkstra(P(spr.city.text), spr.city.src).dist, { A: 0, B: 4, C: 2, D: 9, E: 5, F: 14 });
+  eq('Bellman–Ford with negative edge', S.bellmanFord(P(spr.neg.text), spr.neg.src).dist, { S: 0, A: 2, B: 5, C: 5, T: 7 });
+  eq('Negative cycle found', S.bellmanFord(P(spr.cycle.text), spr.cycle.src).negCycle.join(''), 'CABC');
+  const M = VCS.mst;
+  eq('MST totals', Object.values(M.presets).map(p => M.kruskal(P(p.text)).total), [25, 6, 39]);
+  eq('Prim = Kruskal from every start', Object.values(M.presets).every(p => { const G = P(p.text), k = M.kruskal(G).total; return G.nodes.every(s => M.prim(G, s).total === k); }), true);
+  eq('Matrix-tree: K4, K5', [M.countSpanning(P('A B\nA C\nA D\nB C\nB D\nC D')), M.countSpanning(P('A B\nA C\nA D\nA E\nB C\nB D\nB E\nC D\nC E\nD E'))], [16, 125]);
+  const B = VCS.btree;
+  eq('Full m-ary counts', [B.mary(3, 'i', 13), B.mary(2, 'n', 21), B.mary(4, 'l', 100)].map(r => [r.n, r.i, r.l]), [[40, 13, 27], [21, 10, 11], [133, 33, 100]]);
+  eq('Growing a full m-ary tree obeys n = mi + 1', [2, 3, 4].every(m => B.growMary(m, 6).steps.every(s => s.n === m * s.i + 1 && s.l === (m - 1) * s.i + 1 && s.l <= Math.pow(m, s.h))), true);
+  const bt = B.bstBuild(B.parseKeys(B.presets.nums.text).keys);
+  eq('BST inorder sorted, height, search', [B.order(bt.root, 'in').map(v => v.key).join(' '), bt.height, B.bstSearch(bt.root, 65).path.length], ['20 30 35 40 50 60 65 70 80 90', 3, 4]);
+  eq('Sorted keys make a path', B.bstBuild([1, 2, 3, 4, 5, 6, 7]).height, 6);
+  eq('Expression values (postfix = prefix)', Object.values(B.exprs).map(e => { const r = B.parseExpr(e.text); return [B.evalStack(B.order(r, 'post'), 'post', e.vals).value, B.evalStack(B.order(r, 'pre'), 'pre', e.vals).value]; }), [[35, 35], [492, 492], [32, 32]]);
+  eq('Postfix string', B.order(B.parseExpr('5 + (1 + 2) * 4 - 3'), 'post').map(v => v.label).join(' '), '5 1 2 + 4 × + 3 −');
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

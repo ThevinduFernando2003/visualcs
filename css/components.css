@@ -1152,3 +1152,12 @@ table.data tr.sa-on td { background: rgba(124,58,237,.1); font-weight: 700; }
 /* MDP value iteration */
 .sim-stage .md-grid svg { min-width: 0; width: 100%; max-width: 440px; height: auto; display: block; margin: 0 auto; }
 .md-grid .md-cell { cursor: pointer; }
+/* Graph-theory topics */
+.sim-stage .gt-g svg { min-width: 0; width: 100%; max-width: 620px; height: auto; display: block; margin: 0 auto; }
+.gt-g .g-node { cursor: pointer; }
+.gt-ta { width: 100%; min-height: 120px; font-family: var(--mono, monospace); font-size: .8rem; padding: .45rem; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); }
+.gt-side { font-size: .85rem; }
+.gt-side table.data td, .gt-side table.data th { padding: .2rem .45rem; text-align: center; }
+table.data td.hl { background: rgba(124,58,237,.16); font-weight: 800; }
+table.data td.ok { background: rgba(22,163,74,.16); }
+table.data td.bad { background: rgba(220,38,38,.14); }

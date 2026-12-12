@@ -284,7 +284,35 @@
     T('mdp-value-iteration', 'MDPs & Value Iteration', 'artificial-intelligence', '🎲', '#7c2d12', '#be123c',
       'Markov decision processes on a grid world: stochastic transitions, rewards, discount, Bellman updates sweep by sweep, policy extraction and policy iteration.',
       ['markov decision process', 'mdp', 'value iteration', 'policy iteration', 'bellman equation', 'utility', 'discount factor', 'gamma', 'reward', 'policy', 'transition model', 'q value', 'grid world', 'stochastic', 'convergence', 'epsilon', 'reinforcement learning', 'living reward'],
-      ['search-algorithms'], ['ai-planning', 'search-algorithms'], 40)
+      ['search-algorithms'], ['ai-planning', 'search-algorithms'], 40),
+    T('graph-representations', 'Graphs: Matrices, Walks & Isomorphism', 'algorithms-theory', '🕸️', '#0f766e', '#7c3aed',
+      'Degrees and the handshaking lemma, adjacency and incidence matrices, counting walks with Aᵏ, testing connectivity, and deciding whether two graphs are isomorphic.',
+      ['graph', 'vertex', 'edge', 'degree', 'handshaking lemma', 'adjacency matrix', 'incidence matrix', 'walk', 'trail', 'path', 'cycle', 'connected', 'component', 'isomorphism', 'invariant', 'simple graph', 'multigraph', 'loop', 'bipartite', 'complete graph', 'digraph', 'in-degree', 'out-degree'],
+      [], ['euler-paths', 'shortest-paths', 'graph-coloring'], 35),
+    T('euler-paths', 'Euler Circuits & the Chinese Postman', 'algorithms-theory', '🚶', '#0e7490', '#ca8a04',
+      'When can you trace every edge exactly once? Euler’s degree conditions, Fleury’s and Hierholzer’s algorithms, and the Chinese postman route that repeats the cheapest pairing of odd vertices.',
+      ['euler circuit', 'euler path', 'eulerian graph', 'semi eulerian', 'fleury algorithm', 'hierholzer', 'bridge', 'odd vertices', 'chinese postman', 'route inspection', 'konigsberg', 'pairing'],
+      ['graph-representations'], ['hamiltonian-tsp', 'shortest-paths'], 35),
+    T('hamiltonian-tsp', 'Hamiltonian Cycles & the Travelling Salesman', 'algorithms-theory', '🧳', '#9333ea', '#0891b2',
+      'Visit every vertex once: Dirac’s and Ore’s conditions, then the TSP by brute force, nearest neighbour and the Bellman–Held–Karp dynamic program, compared on the same map.',
+      ['hamiltonian cycle', 'hamiltonian path', 'dirac theorem', 'ore theorem', 'travelling salesman', 'tsp', 'brute force', 'nearest neighbour', 'held karp', 'dynamic programming', 'np hard', 'tour', 'heuristic'],
+      ['graph-representations'], ['euler-paths', 'minimum-spanning-trees'], 35),
+    T('graph-coloring', 'Graph Colouring & Chromatic Polynomials', 'algorithms-theory', '🎨', '#db2777', '#2563eb',
+      'Colour vertices so neighbours differ: greedy, Welsh–Powell and DSatur, the exact chromatic number by backtracking, the chromatic polynomial by deletion–contraction, and timetabling applications.',
+      ['graph coloring', 'graph colouring', 'chromatic number', 'proper colouring', 'greedy colouring', 'welsh powell', 'dsatur', 'backtracking', 'chromatic polynomial', 'deletion contraction', 'four colour theorem', 'edge colouring', 'chromatic index', 'scheduling', 'timetable', 'clique'],
+      ['graph-representations'], ['graph-representations'], 35),
+    T('shortest-paths', 'Shortest Paths: Dijkstra & Bellman–Ford', 'algorithms-theory', '📍', '#1d4ed8', '#16a34a',
+      'Single-source shortest paths with Dijkstra’s label-setting table and Bellman–Ford’s repeated relaxation, negative edges, negative-cycle detection and the shortest-path tree.',
+      ['shortest path', 'dijkstra', 'bellman ford', 'relaxation', 'negative weight', 'negative cycle', 'shortest path tree', 'single source', 'weighted graph', 'priority queue', 'label setting', 'label correcting'],
+      ['graph-representations'], ['search-algorithms', 'minimum-spanning-trees'], 35),
+    T('minimum-spanning-trees', 'Trees & Minimum Spanning Trees', 'algorithms-theory', '🌲', '#15803d', '#a16207',
+      'Tree properties (n − 1 edges, unique paths), spanning trees, and building a minimum spanning tree with Kruskal’s algorithm (sorted edges + union–find) and Prim’s algorithm (growing a tree).',
+      ['tree', 'forest', 'spanning tree', 'minimum spanning tree', 'mst', 'kruskal', 'prim', 'union find', 'disjoint set', 'cut property', 'cycle property', 'leaf', 'weighted graph'],
+      ['graph-representations'], ['shortest-paths', 'binary-trees'], 35),
+    T('binary-trees', 'Rooted Trees, BSTs & Traversals', 'algorithms-theory', '🌳', '#166534', '#7c3aed',
+      'm-ary tree counting formulas, binary search tree insertion and search, expression trees, and preorder, inorder and postorder traversals with prefix and postfix notation.',
+      ['rooted tree', 'binary tree', 'm-ary tree', 'full binary tree', 'height', 'level', 'binary search tree', 'bst', 'preorder', 'inorder', 'postorder', 'traversal', 'expression tree', 'prefix notation', 'postfix notation', 'polish notation', 'internal vertex', 'leaf'],
+      ['minimum-spanning-trees'], ['minimum-spanning-trees', 'database-indexing'], 35)
   ];
 
   VCS.paths = [
@@ -301,7 +329,8 @@
     { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] },
     { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] },
     { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] },
-    { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] }
+    { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] },
+    { id: 'graphs', name: 'Graph theory', desc: 'From matrices and walks to routes, colourings and trees.', steps: ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'] }
   ];
 
   /* ---- Curriculum: semesters → modules → topics ----------------------------------------
@@ -318,7 +347,7 @@
       M('', 'Artificial Intelligence', 'artificial-intelligence', ['search-algorithms', 'ai-planning', 'mdp-value-iteration'], 'complete')
     ] },
     { n: 4, modules: [
-      M('', 'Data Science', 'data-mining', [], 'planned'), M('', 'Graph Theory', 'algorithms-theory', [], 'planned'),
+      M('', 'Data Science', 'data-mining', [], 'planned'), M('MA2054', 'Graph Theory', 'algorithms-theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'], 'complete'),
       M('', 'IoT Devices', 'computer-systems', [], 'planned'), M('', 'Linear Algebra', 'mathematics', [], 'planned'),
       M('', 'Machine Learning', 'machine-learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes'], 'planned'),
       M('', 'Programming Languages', 'algorithms-theory', ['python-memory', 'python-generators'], 'planned'), M('', 'Software Engineering', 'software-engineering', ['git', 'sdlc'], 'planned'),
@@ -360,7 +389,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 
