@@ -364,5 +364,31 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('DVFS 1.8 V half clock vs 3.3 V', PW.dvfs(1.8, 0.5, 3.3, 1), 0.148760, 1e-5);
 }
 
+// --- Linear Algebra ---
+{
+  // Linear Algebra
+  const LQ = VCS.la, s = LQ.str;
+  eq('Exact determinant and inverse', [s(LQ.det([[2, 1, 3], [0, -1, 4], [1, 2, 0]])), LQ.inverse([[2, 1], [5, 3]]).inv.map(r => r.map(s))], ['−9', [['3', '−1'], ['−5', '2']]]);
+  const GF = VCS.gf;
+  eq('Fields: Z6 no, Z7 yes; 3⁻¹ mod 13; 7⁻¹ mod 26', [GF.field(6).isField, GF.field(7).isField, GF.egcd(3, 13).inv, GF.egcd(7, 26).inv, GF.check(GF.structure('d3')).abelian], [false, true, 9, 15, false]);
+  const VS = VCS.vsp, I3 = VS.independence(VS.PRESETS.three.vs);
+  eq('Span/independence/coordinates', [I3.rank, I3.relation.map(s), VS.coords(VS.PRESETS.indep.vs, [5, 5]).c.map(s)], [2, ['−1', '−2', '1'], ['2', '1']]);
+  const GE = VCS.ge, SU = GE.solve(GE.PRESETS.unique.A, GE.PRESETS.unique.b), SM = GE.solve(GE.PRESETS.many.A, GE.PRESETS.many.b), SN0 = GE.solve(GE.PRESETS.none.A, GE.PRESETS.none.b);
+  eq('Gauss–Jordan: unique, line, none', [SU.particular.map(s), SM.particular.map(s), SM.nullBasis[0].map(s), SN0.kind], [['1', '2', '3'], ['4', '0', '1'], ['−2', '1', '0'], 'none']);
+  const LM = VCS.lmap, an = LM.analyse(LM.PRESETS.rank1.M);
+  eq('Rank-1 map: det, rank, kernel; reflection in basis', [an.det, an.rank, an.ker[0], LM.inBasis(LM.PRESETS.reflect.M).T], [0, 1, [-2, 1], [[1, 0], [0, -1]]]);
+  const GSo = VCS.gs, LS = GSo.leastSquares(GSo.POINTS);
+  eq('Least squares line and Legendre P2', [LS.c.map(s), GSo.polyStr(GSo.legendre(3).polys[2])], [['13/10', '9/10'], 'x² − 1/3']);
+  const EG = VCS.eig;
+  eq('Eigen: [[4,1],[2,3]] → 5, 2; A³; Markov steady state', [EG.eig2(EG.PRESETS.gen.M).values, EG.diagonalise(EG.PRESETS.gen.M).pow(3), EG.markov(EG.PRESETS.markov.M).steady], [[5, 2], [[86, 39], [78, 47]], [0.666667, 0.333333]]);
+  eq('Defective shear and quadratic form', [EG.eig2(EG.PRESETS.shear.M).diagonalisable, EG.quadForm(EG.QF).values], [false, [6, 1]]);
+  const OD = VCS.ode, xs = OD.solve(OD.PRESETS.saddle.A, [1, 0], 1);
+  close('x′ = Ax saddle solution at t = 1', xs[0], 0.5 * Math.exp(3) + 0.5 * Math.exp(-1), 1e-5);
+  eq('Classification and minimal polynomials', [OD.classify(OD.PRESETS.spiral.A).type, OD.classify(OD.PRESETS.saddle.A).type, OD.minimal(OD.M3.diag, [2, 3]).length, OD.minimal(OD.M3.def, [2, 3]).length], ['spiral', 'saddle', 2, 3]);
+  const SV = VCS.svdp, S2 = SV.svd2(SV.PRESETS.a.A), LRk = SV.lowRank(SV.image());
+  eq('SVD of [[3,0],[4,5]]', [S2.s, S2.rec], [[6.7082, 2.2361], [[3, 0], [4, 5]]]);
+  close('Eckart–Young error equals Frobenius residual (k = 4)', LRk.fro(SV.image(), LRk.approx(4)), LRk.err(4), 1e-9);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

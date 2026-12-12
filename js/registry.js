@@ -374,7 +374,39 @@
     T('iot-power', 'Low-Power Design & Battery Life', 'iot', '🔋', '#16a34a', '#65a30d',
       'Build a current profile — sleep, wake, sense, transmit — and compute average current and battery life. Compare always-on, sleep modes, batching and radio choices, and see why the radio dominates the budget.',
       ['power management', 'low power', 'battery life', 'sleep mode', 'deep sleep', 'duty cycle', 'average current', 'mah', 'energy budget', 'dvfs', 'ble', 'lora', 'wifi', 'batching'],
-      ['timers-pwm'], ['iot-architecture'], 30)
+      ['timers-pwm'], ['iot-architecture'], 30),
+    T('groups-fields', 'Groups, Fields & Modular Arithmetic', 'mathematics', '🔢', '#c2410c', '#7c3aed',
+      'Check the group and field axioms on real examples: integers mod n under + and ×, why ℤ_p is a field only when p is prime, inverses by the extended Euclidean algorithm, and the Cayley table of a small group.',
+      ['group', 'abelian group', 'field', 'finite field', 'galois field', 'modular arithmetic', 'mod p', 'multiplicative inverse', 'extended euclidean', 'cayley table', 'axioms', 'zn'],
+      [], ['vector-spaces'], 30),
+    T('vector-spaces', 'Vector Spaces, Span & Basis', 'mathematics', '🧭', '#c2410c', '#0891b2',
+      'Subspaces, linear combinations and span drawn in the plane and in space; test linear independence by row reduction, find a basis and the dimension, and compute coordinates of a vector in a new basis.',
+      ['vector space', 'subspace', 'linear combination', 'span', 'linear independence', 'linearly dependent', 'basis', 'dimension', 'coordinates', 'change of basis', 'standard basis'],
+      ['groups-fields'], ['linear-transformations', 'gaussian-elimination'], 35),
+    T('gaussian-elimination', 'Gaussian Elimination, RREF & Rank', 'mathematics', '🧮', '#c2410c', '#2563eb',
+      'Row-reduce a matrix one elementary operation at a time to reduced row echelon form; read off rank, pivots, free variables and the four fundamental subspaces, solve Ax = b, and find an inverse with Gauss–Jordan.',
+      ['gaussian elimination', 'row reduction', 'rref', 'row echelon form', 'rank', 'pivot', 'free variable', 'null space', 'column space', 'row space', 'gauss jordan', 'matrix inverse', 'system of linear equations', 'consistent'],
+      ['vector-spaces'], ['linear-transformations', 'eigenvalues'], 35),
+    T('linear-transformations', 'Linear Maps, Kernel & Rank–Nullity', 'mathematics', '🔀', '#c2410c', '#db2777',
+      'Watch a 2×2 matrix bend the grid: where the basis vectors land, the determinant as area scale, kernel and image, rank–nullity, composition as matrix product, and the matrix of a map in another basis.',
+      ['linear transformation', 'linear map', 'kernel', 'null space', 'image', 'range', 'rank nullity', 'determinant', 'matrix of a linear transformation', 'composition', 'similar matrices', 'rotation', 'shear', 'projection'],
+      ['vector-spaces'], ['eigenvalues', 'gaussian-elimination'], 35),
+    T('gram-schmidt', 'Inner Products, Gram–Schmidt & Least Squares', 'mathematics', '📐', '#c2410c', '#16a34a',
+      'Inner products, norms and angles; orthogonal projection as best approximation; Gram–Schmidt step by step to an orthonormal basis and QR; and least squares as projecting b onto the column space.',
+      ['inner product', 'dot product', 'norm', 'orthogonal', 'orthonormal', 'projection', 'gram schmidt', 'qr decomposition', 'least squares', 'normal equations', 'best approximation', 'orthogonal complement', 'cauchy schwarz'],
+      ['vector-spaces'], ['svd-pca', 'regression'], 35),
+    T('eigenvalues', 'Eigenvalues & Diagonalisation', 'mathematics', '🌪️', '#c2410c', '#9333ea',
+      'Find the directions a matrix only stretches: characteristic polynomial, eigenvectors, algebraic vs geometric multiplicity, diagonalisation A = PDP⁻¹, powers Aᵏ, power iteration, and the spectral theorem for symmetric matrices and quadratic forms.',
+      ['eigenvalue', 'eigenvector', 'characteristic polynomial', 'diagonalisation', 'diagonalization', 'algebraic multiplicity', 'geometric multiplicity', 'power iteration', 'spectral theorem', 'symmetric matrix', 'quadratic form', 'principal axes', 'markov chain'],
+      ['linear-transformations'], ['linear-odes', 'svd-pca'], 40),
+    T('linear-odes', 'Jordan Form & Systems of Linear ODEs', 'mathematics', '🌊', '#c2410c', '#0d9488',
+      'Solve x′ = Ax by changing to the eigenbasis: phase portraits for real, repeated and complex eigenvalues, stability from the eigenvalues, the matrix exponential, minimal polynomial and Jordan chains when a matrix is not diagonalisable.',
+      ['system of differential equations', 'linear ode', 'phase portrait', 'matrix exponential', 'jordan form', 'jordan block', 'generalised eigenvector', 'minimal polynomial', 'stability', 'node', 'saddle', 'spiral', 'centre'],
+      ['eigenvalues', 'laplace-transform'], ['eigenvalues'], 40),
+    T('svd-pca', 'SVD & Principal Component Analysis', 'mathematics', '🎯', '#c2410c', '#ea580c',
+      'Every matrix is rotate–stretch–rotate: build the SVD from AᵀA, see the unit circle become an ellipse, compress an image with a low-rank approximation, and run PCA on a point cloud to find the directions of greatest variance.',
+      ['svd', 'singular value decomposition', 'singular values', 'pca', 'principal component analysis', 'low rank approximation', 'eckart young', 'covariance matrix', 'explained variance', 'dimensionality reduction', 'pseudoinverse'],
+      ['eigenvalues', 'gram-schmidt'], ['embeddings', 'clustering'], 40)
   ];
 
   VCS.paths = [
@@ -392,6 +424,7 @@
     { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] },
     { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] },
     { id: 'datasci', name: 'Data science workflow', desc: 'Collect → clean → describe → relate → test → show → decide → do it fairly.', steps: ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'prescriptive-analytics', 'data-ethics'] },
+    { id: 'linalg', name: 'Linear algebra from axioms to PCA', desc: 'Fields → spaces → elimination → maps → orthogonality → eigenvalues → ODEs → SVD and PCA.', steps: ['groups-fields', 'vector-spaces', 'gaussian-elimination', 'linear-transformations', 'gram-schmidt', 'eigenvalues', 'linear-odes', 'svd-pca'] },
     { id: 'iot', name: 'Build an IoT device', desc: 'Architecture → pins → timers → ADC → buses → MQTT → sensors → battery.', steps: ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'] },
     { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] },
     { id: 'graphs', name: 'Graph theory', desc: 'From matrices and walks to routes, colourings and trees.', steps: ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'] }
@@ -412,7 +445,7 @@
     ] },
     { n: 4, modules: [
       M('', 'Data Science', 'data-science', ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'regression', 'classification', 'kmeans', 'hierarchical-clustering', 'prescriptive-analytics', 'hadoop', 'spark', 'data-ethics'], 'complete'), M('MA2054', 'Graph Theory', 'algorithms-theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'], 'complete'),
-      M('', 'IoT Devices', 'iot', ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'], 'complete'), M('', 'Linear Algebra', 'mathematics', [], 'planned'),
+      M('', 'IoT Devices', 'iot', ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'], 'complete'), M('', 'Linear Algebra', 'mathematics', ['groups-fields', 'vector-spaces', 'gaussian-elimination', 'linear-transformations', 'gram-schmidt', 'eigenvalues', 'linear-odes', 'svd-pca'], 'complete'),
       M('', 'Machine Learning', 'machine-learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes'], 'planned'),
       M('', 'Programming Languages', 'algorithms-theory', ['python-memory', 'python-generators'], 'planned'), M('', 'Software Engineering', 'software-engineering', ['git', 'sdlc'], 'planned'),
       M('', 'Statistics', 'mathematics', [], 'planned'), M('', 'Theory of Computing', 'algorithms-theory', [], 'planned'),
@@ -453,7 +486,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner', 'groups-fields': 'Beginner', 'vector-spaces': 'Beginner', 'gaussian-elimination': 'Beginner', 'linear-transformations': 'Intermediate', 'gram-schmidt': 'Intermediate', eigenvalues: 'Intermediate', 'linear-odes': 'Advanced', 'svd-pca': 'Advanced'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

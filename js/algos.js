@@ -391,3 +391,98 @@
   }
   VCS.G = { parse, layout, adj, deg, components, svg };
 })();
+
+/* ---------- Linear algebra: exact fractions, row reduction with a step log, and numeric routines ---------- */
+(function () {
+  const VCS = window.VCS;
+  const g = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
+  /** Exact rational p/q with q > 0, kept in lowest terms. */
+  const Q = (p, q = 1) => { if (q < 0) { p = -p; q = -q; } const d = g(p, q); return { p: p / d, q: q / d }; };
+  const fromNum = x => { if (typeof x === 'object') return x; if (Number.isInteger(x)) return Q(x, 1); let q = 1; while (!Number.isInteger(+(x * q).toFixed(9)) && q < 1e6) q *= 10; return Q(Math.round(x * q), q); };
+  const add = (a, b) => Q(a.p * b.q + b.p * a.q, a.q * b.q), sub = (a, b) => Q(a.p * b.q - b.p * a.q, a.q * b.q);
+  const mul = (a, b) => Q(a.p * b.p, a.q * b.q), div = (a, b) => Q(a.p * b.q, a.q * b.p), neg = a => Q(-a.p, a.q);
+  const isZ = a => a.p === 0, val = a => a.p / a.q;
+  const str = a => (a.q === 1 ? String(a.p) : `${a.p}/${a.q}`).replace('-', '−');
+  const parse = s => { s = String(s).trim().replace('−', '-'); if (s.includes('/')) { const [p, q] = s.split('/').map(Number); return Q(p, q); } return fromNum(Number(s)); };
+  const toQ = M => M.map(r => r.map(fromNum)), toN = M => M.map(r => r.map(val));
+  const fmtRow = r => r.map(str);
+  /**
+   * Reduced row echelon form by Gauss–Jordan elimination, logging every elementary row operation.
+   * cols = number of coefficient columns to pivot on (default: all; pass n for an augmented [A | b]).
+   */
+  function rref(A, cols) {
+    let M = toQ(A).map(r => r.slice()); const m = M.length, n = cols == null ? M[0].length : cols, steps = [], pivots = [];
+    const snap = () => M.map(r => r.slice());
+    let row = 0;
+    for (let c = 0; c < n && row < m; c++) {
+      let p = row; while (p < m && isZ(M[p][c])) p++;
+      if (p === m) continue;
+      if (p !== row) { [M[p], M[row]] = [M[row], M[p]]; steps.push({ op: 'swap', i: row, j: p, c, text: `R${row + 1} ↔ R${p + 1}`, M: snap() }); }
+      const pv = M[row][c];
+      if (!(pv.p === 1 && pv.q === 1)) { M[row] = M[row].map(x => div(x, pv)); steps.push({ op: 'scale', i: row, k: Q(pv.q, pv.p), c, text: `R${row + 1} ← (${str(Q(pv.q, pv.p))})·R${row + 1}`, M: snap() }); }
+      for (let r = 0; r < m; r++) if (r !== row && !isZ(M[r][c])) { const f = M[r][c]; M[r] = M[r].map((x, j) => sub(x, mul(f, M[row][j]))); steps.push({ op: 'add', i: r, j: row, k: neg(f), c, text: `R${r + 1} ← R${r + 1} ${f.p > 0 ? '−' : '+'} ${str(Q(Math.abs(f.p), f.q))}·R${row + 1}`, M: snap() }); }
+      pivots.push(c); row++;
+    }
+    return { R: M, steps, pivots, rank: pivots.length, free: [...Array(n).keys()].filter(c => !pivots.includes(c)) };
+  }
+  /** Basis of the null space of A (exact), from its RREF: one vector per free column. */
+  function nullspace(A) {
+    const n = A[0].length, r = rref(A);
+    return r.free.map(f => { const v = Array(n).fill(Q(0)); v[f] = Q(1); r.pivots.forEach((pc, i) => { v[pc] = neg(r.R[i][f]); }); return v; });
+  }
+  /** Exact determinant by elimination (tracks swaps and pivots). */
+  function det(A) {
+    let M = toQ(A).map(r => r.slice()), n = M.length, d = Q(1);
+    for (let c = 0; c < n; c++) { let p = c; while (p < n && isZ(M[p][c])) p++; if (p === n) return Q(0); if (p !== c) { [M[p], M[c]] = [M[c], M[p]]; d = neg(d); } d = mul(d, M[c][c]); for (let r = c + 1; r < n; r++) { const f = div(M[r][c], M[c][c]); M[r] = M[r].map((x, j) => sub(x, mul(f, M[c][j]))); } }
+    return d;
+  }
+  /** Exact inverse via RREF of [A | I]; null if singular. */
+  function inverse(A) { const n = A.length, aug = A.map((r, i) => [...r.map(fromNum), ...Array(n).fill(0).map((_, j) => Q(i === j ? 1 : 0))]), R = rref(aug, n); return R.rank < n ? null : { inv: R.R.map(r => r.slice(n)), steps: R.steps }; }
+  // numeric helpers
+  const T = A => A[0].map((_, j) => A.map(r => r[j]));
+  const mm = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, x, k) => s + x * B[k][j], 0)));
+  const mv = (A, v) => A.map(r => r.reduce((s, x, k) => s + x * v[k], 0));
+  const dot = (u, v) => u.reduce((s, x, i) => s + x * v[i], 0), norm = u => Math.sqrt(dot(u, u));
+  /** Classical Gram–Schmidt with a log of projections; returns orthogonal u, orthonormal e, and R for A = QR. */
+  function gramSchmidt(vs) {
+    const u = [], e = [], log = [];
+    vs.forEach((v, k) => { let w = v.slice(); const pr = []; for (let j = 0; j < u.length; j++) { const c = dot(v, u[j]) / dot(u[j], u[j]); pr.push({ j, c, proj: u[j].map(x => x * c) }); w = w.map((x, i) => x - c * u[j][i]); } const nz = norm(w) > 1e-10; log.push({ k, v, pr, w, dependent: !nz }); if (nz) { u.push(w); e.push(w.map(x => x / norm(w))); } });
+    const R = e.map((q, i) => vs.map((v, j) => (j >= i ? dot(q, v) : 0)));
+    return { u, e, log, R };
+  }
+  /** Symmetric eigen-decomposition by cyclic Jacobi rotations: values sorted descending, vectors as columns. */
+  function eigSym(S) {
+    const n = S.length; let A = S.map(r => r.slice()), V = A.map((_, i) => A.map((__, j) => (i === j ? 1 : 0)));
+    for (let sweep = 0; sweep < 100; sweep++) {
+      let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2;
+      if (off < 1e-22) break;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-15) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    const idx = [...Array(n).keys()].sort((a, b) => A[b][b] - A[a][a]);
+    const vec = idx.map(i => { const v = V.map(r => r[i]); const k = v.findIndex(x => Math.abs(x) > 1e-9); return k >= 0 && v[k] < 0 ? v.map(x => -x) : v; });
+    return { values: idx.map(i => A[i][i]), vectors: vec };
+  }
+  /** Characteristic polynomial coefficients [1, c1, …, cn] of det(λI − A) by Faddeev–LeVerrier. */
+  function charPoly(A) { const n = A.length; let M = A.map(r => r.map(() => 0)); const c = [1]; for (let k = 1; k <= n; k++) { M = mm(A, M).map((r, i) => r.map((x, j) => x + (i === j ? c[k - 1] : 0))); const AM = mm(A, M); c.push(-AM.reduce((s, r, i) => s + r[i], 0) / k); } return c; }
+  /** Thin SVD from the eigen-decomposition of AᵀA: A = U Σ Vᵀ. */
+  function svd(A) { const E = eigSym(mm(T(A), A)), s = E.values.map(l => Math.sqrt(Math.max(0, l))), V = E.vectors, U = V.map((v, i) => (s[i] > 1e-12 ? mv(A, v).map(x => x / s[i]) : null)); return { s, V, U }; }
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  /** Full eigen-analysis of a real 2×2 matrix. */
+  function eig2(M) {
+    const [[a, b], [c, d]] = M, tr = a + d, det = a * d - b * c, disc = tr * tr - 4 * det;
+    if (disc < -1e-12) { const re = tr / 2, im = Math.sqrt(-disc) / 2; return { tr, det, disc, complex: true, values: [{ re, im }, { re, im: -im }], diagonalisable: 'over ℂ only', vectors: [] }; }
+    const s = Math.sqrt(Math.max(0, disc)), l1 = r6((tr + s) / 2), l2 = r6((tr - s) / 2), vals = Math.abs(l1 - l2) < 1e-9 ? [l1] : [l1, l2];
+    const vecFor = l => { const A = [[a - l, b], [c, d - l]].map(row => row.map(r6)); const ns = nullspace(A).map(v => v.map(val)); return ns.map(v => { const n = Math.hypot(...v); return v.map(x => x / n); }); };
+    const spaces = vals.map(l => ({ l, alg: vals.length === 1 ? 2 : 1, vecs: vecFor(l) }));
+    spaces.forEach(sp => { sp.geo = sp.vecs.length; });
+    const diag = spaces.every(sp => sp.geo === sp.alg);
+    return { tr, det, disc, complex: false, values: vals, spaces, diagonalisable: diag, vectors: spaces.flatMap(sp => sp.vecs.map(v => ({ l: sp.l, v }))) };
+  }
+  VCS.la = { eig2, Q, fromNum, add, sub, mul, div, neg, isZ, val, str, parse, toQ, toN, fmtRow, rref, nullspace, det, inverse, T, mm, mv, dot, norm, gramSchmidt, eigSym, charPoly, svd };
+})();
