@@ -170,5 +170,36 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('GM reference independence', P.normalise('A').C.gm / P.normalise('A').B.gm, P.normalise('B').C.gm / P.normalise('B').B.gm, 1e-12);
 }
 
+// --- Database Systems: ER mapping, normalisation, transactions ---
+{
+  const E = VCS.er, M = E.map(E.presets.company.S), cols = n => M.rels.find(r => r.n === n).cols.map(c => c.n);
+  eq('ER company tables', M.rels.map(r => r.n), ['Employee', 'Department', 'Project', 'Dependent', 'works_on', 'Department_Locations']);
+  eq('ER 1:N FK on N side', cols('Employee'), ['SSN', 'FName', 'LName', 'Salary', 'DNumber']);
+  eq('ER weak entity PK', M.rels.find(r => r.n === 'Dependent').cols.filter(c => c.pk).map(c => c.n), ['SSN', 'DepName']);
+  const S2 = E.clone(E.presets.company.S); E.cycle(S2.rels[0]); E.cycle(S2.rels[0]); // works_for → M:N
+  eq('ER M:N makes a table', E.map(S2).rels.some(r => r.n === 'works_for') && !E.map(S2).rels[0].cols.some(c => c.n === 'DNumber'), true);
+  const F = VCS.fd, abc = F.load('abc'), A = F.analyse(abc.R, abc.F);
+  eq('FD keys ABCDE', A.keys.map(k => k.join('')), ['ACD', 'BCD', 'CDE']);
+  eq('FD normal forms', ['enrol', 'emp', 'sci', 'abc', 'appt'].map(k => { const P = F.load(k); return F.analyse(P.R, P.F).nf; }), ['1NF', '2NF', '3NF', '3NF', '1NF']);
+  eq('FD closure', F.closure(['CourseID'], F.load('enrol').F).set, ['CourseID', 'CourseTitle', 'Lecturer', 'Room']);
+  ['enrol', 'emp', 'sci', 'abc', 'appt'].forEach(k => {
+    const P = F.load(k), B = F.bcnf(P.R, P.F), S = F.synth3NF(P.R, P.F);
+    eq(`BCNF parts are BCNF + lossless (${k})`, B.rels.every(r => F.analyse(r, F.project(r, P.F)).bcnf) && F.chase(P.R, B.rels, P.F).lossless, true);
+    eq(`3NF synthesis lossless + preserving (${k})`, F.chase(P.R, S.rels.map(r => r.attrs), P.F).lossless && F.preserves(S.rels.map(r => r.attrs), P.F).every(x => x.ok), true);
+  });
+  eq('BCNF loses SC→I', F.preserves(F.bcnf(F.load('sci').R, F.load('sci').F).rels, F.load('sci').F).filter(x => !x.ok).length, 1);
+  eq('Chase detects lossy split', F.chase(['A', 'B', 'C'], [['A', 'B'], ['A', 'C']], F.parseFDs('B -> C').fds).lossless, false);
+  const X = VCS.txn, pre = k => X.precedence(X.parse(X.presets[k].src).ops);
+  eq('Txn serializability', ['lost', 'ok', 'dirty', 'unrep', 'dead', 'three'].map(k => pre(k).serializable), [false, true, true, false, false, false]);
+  eq('Txn serial order', pre('ok').order, [1, 2]);
+  eq('Txn recoverability', ['ok', 'dirty', 'three', 'dead'].map(k => X.recoverability(X.parse(X.presets[k].src).ops).cls), ['recoverable', 'not recoverable', 'not recoverable', 'strict']);
+  let all2PL = true;
+  Object.values(X.presets).forEach(p => [true, false].forEach(strict => { const out = X.twoPL(X.parse(p.src).ops, { strict }).out; if (!X.precedence(out).serializable) all2PL = false; }));
+  eq('2PL output always serializable', all2PL, true);
+  const strictDirty = X.twoPL(X.parse(X.presets.dirty.src).ops, { strict: true }).out;
+  eq('Strict 2PL output is strict', X.recoverability(strictDirty.map((o, i) => Object.assign({}, o, { i }))).strict, true);
+  eq('Deadlock victim', X.twoPL(X.parse(X.presets.dead.src).ops).aborted, [2]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

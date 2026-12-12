@@ -10,7 +10,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-46-6366f1)
+![Topics](https://img.shields.io/badge/topics-49-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -38,11 +38,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **46 topics, 15 categories** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **49 topics, 15 categories** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **474 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **507 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -60,7 +60,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 📈 Machine Learning | [Linear & Polynomial Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & Evaluation](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [K-Nearest Neighbours](topics/machine-learning/knn.html) · [Support Vector Machines](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) |
 | 🧠 Deep Learning | [Neural Networks](topics/deep-learning/neural-networks.html) · [Convolutional Neural Networks](topics/deep-learning/cnn.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) |
 | 🤖 AI Engineering | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [Retrieval-Augmented Generation](topics/ai-engineering/rag.html) |
-| 🗄️ SQL & Databases | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) |
+| 🗄️ SQL & Databases | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) · [ER Modelling & Relational Mapping](topics/sql/er-modeling.html) · [Functional Dependencies & Normalisation](topics/sql/normalization.html) · [Transactions, Serializability & 2PL](topics/sql/transactions.html) |
 | 🛠️ Software Engineering | [Git Internals & Branching](topics/software-engineering/git.html) · [SDLC: Waterfall vs Agile/Scrum](topics/software-engineering/sdlc.html) |
 | 🌐 Web & Tech Stack | [How a Web Request Works](topics/web-tech-stack/http-lifecycle.html) · [Containers & Docker](topics/web-tech-stack/docker.html) |
 | ⚛️ React | [React Rendering & Reconciliation](topics/react/react-rendering.html) · [React State & Hooks](topics/react/react-hooks.html) |
@@ -77,7 +77,7 @@ Every module of a computer science & engineering degree, semester by semester �
 |---|---|---|---|
 | 3 | `CS1050` Computer Organization & Digital Design | [Combinational Logic & K-Maps](topics/computer-systems/combinational-logic.html) · [Binary Adders & 2’s Complement](topics/computer-systems/binary-adders.html) · [Latches, Flip-Flops & Counters](topics/computer-systems/sequential-logic.html) · [Build a 4-bit Nanoprocessor](topics/computer-systems/nanoprocessor.html) | ✅ complete |
 | 3 | `CS2053` Computer Architecture | [RISC-V Instruction Set & Addressing](topics/computer-systems/risc-v-isa.html) · [Pipelining & Hazards](topics/computer-systems/pipelining.html) · [Branch Prediction (2-bit & gshare)](topics/computer-systems/branch-prediction.html) · [Cache Memory](topics/computer-systems/cache-memory.html) · [CPU Performance & Benchmarking](topics/computer-systems/cpu-performance.html) | ✅ complete |
-| 3 | Database Systems | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) | 🛠️ in progress |
+| 3 | Database Systems | [ER Modelling & Relational Mapping](topics/sql/er-modeling.html) · [Functional Dependencies & Normalisation](topics/sql/normalization.html) · [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) · [Transactions, Serializability & 2PL](topics/sql/transactions.html) | ✅ complete |
 | 3 | Operating Systems | — | 🛠️ in progress |
 | 3 | `MA3014` Applied Statistics & Engineering Maths | — | 🛠️ in progress |
 | 3 | Artificial Intelligence | — | 🛠️ in progress |
