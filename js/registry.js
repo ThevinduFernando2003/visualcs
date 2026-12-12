@@ -214,7 +214,29 @@
     T('nanoprocessor', 'Build a 4-bit Nanoprocessor', 'computer-systems', '🔲', '#581c87', '#f59e0b',
       'A complete 4-bit CPU — program counter, ROM, instruction decoder, register bank and add/sub unit — executing real programs cycle by cycle.',
       ['processor', 'datapath', 'control unit', 'program counter', 'instruction decoder', 'register bank', 'rom', 'jump', 'vhdl', 'fetch decode execute'],
-      ['binary-adders', 'sequential-logic'], ['combinational-logic'], 40)
+      ['binary-adders', 'sequential-logic'], ['combinational-logic'], 40),
+
+    // ---- Computer Systems: CS2053 Computer Architecture ----
+    T('risc-v-isa', 'RISC-V Instruction Set & Addressing', 'computer-systems', '🧬', '#7e22ce', '#2563eb',
+      'How RISC-V encodes instructions (R/I/S/B/U/J formats), its addressing modes, and a single-cycle machine running real code.',
+      ['risc-v', 'isa', 'instruction format', 'opcode', 'funct3', 'immediate', 'addressing mode', 'pc-relative', 'load store', 'assembly', 'machine code'],
+      ['nanoprocessor'], ['pipelining', 'cpu-performance'], 40),
+    T('pipelining', 'Pipelining & Hazards', 'computer-systems', '🏭', '#6b21a8', '#f97316',
+      'The 5-stage RISC pipeline cycle by cycle: data hazards, forwarding, load-use stalls and control hazards.',
+      ['pipeline', 'if id ex mem wb', 'data hazard', 'forwarding', 'bypassing', 'stall', 'bubble', 'control hazard', 'flush', 'cpi', 'structural hazard'],
+      ['risc-v-isa'], ['branch-prediction', 'cpu-performance', 'cache-memory'], 40),
+    T('branch-prediction', 'Branch Prediction (2-bit & gshare)', 'computer-systems', '🔮', '#86198f', '#0ea5e9',
+      'Static, 1-bit, 2-bit saturating and gshare predictors raced on real branch patterns — with BHT, GHR and BTB explained.',
+      ['branch prediction', 'gshare', 'global history register', 'pattern history table', 'bht', 'btb', 'saturating counter', 'misprediction penalty', 'control hazard'],
+      ['pipelining'], ['cpu-performance'], 35),
+    T('cache-memory', 'Cache Memory', 'computer-systems', '🗄️', '#9d174d', '#0d9488',
+      'Tag, index and offset; direct-mapped vs set-associative caches with LRU, hit/miss types and average memory access time.',
+      ['cache', 'hit', 'miss', 'tag', 'index', 'offset', 'direct mapped', 'set associative', 'lru', 'locality', 'amat', 'write back', 'memory hierarchy'],
+      ['risc-v-isa'], ['pipelining', 'cpu-performance'], 40),
+    T('cpu-performance', 'CPU Performance & Benchmarking', 'computer-systems', '📊', '#4c1d95', '#16a34a',
+      'CPU time = IC × CPI × clock period, Amdahl’s law, MIPS pitfalls and how benchmarks (SPEC, geometric mean) compare machines.',
+      ['cpu time', 'cpi', 'clock rate', 'instruction count', 'amdahl law', 'speedup', 'benchmark', 'spec', 'geometric mean', 'mips', 'throughput', 'latency'],
+      ['risc-v-isa'], ['pipelining', 'cache-memory', 'branch-prediction'], 30)
   ];
 
   VCS.paths = [
@@ -228,7 +250,8 @@
     { id: 'databases', name: 'Databases & analytics', desc: 'Query relational data fast, then warehouse it.', steps: ['sql-joins', 'database-indexing', 'data-warehousing'] },
     { id: 'web', name: 'Full-stack web', desc: 'From a URL to a rendered React UI, shipped in a container.', steps: ['http-lifecycle', 'react-rendering', 'react-hooks', 'docker'] },
     { id: 'engineering', name: 'Shipping software', desc: 'Version control, process and packaging.', steps: ['git', 'sdlc', 'docker'] },
-    { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] }
+    { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] },
+    { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] }
   ];
 
   /* ---- Curriculum: semesters → modules → topics ----------------------------------------
@@ -238,7 +261,7 @@
   VCS.semesters = [
     { n: 3, modules: [
       M('CS1050', 'Computer Organization & Digital Design', 'computer-systems', ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor'], 'complete'),
-      M('CS2053', 'Computer Architecture', 'computer-systems', [], 'planned', ['RISC-V ISA', 'Pipelining & hazards', 'Branch prediction', 'Cache memory', 'CPU performance']),
+      M('CS2053', 'Computer Architecture', 'computer-systems', ['risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'], 'complete'),
       M('', 'Database Systems', 'sql', ['sql-joins', 'database-indexing'], 'planned', ['ER modelling', 'Normalisation', 'Transactions & concurrency']),
       M('', 'Operating Systems', 'computer-systems', [], 'planned', ['CPU scheduling', 'Process synchronisation', 'Deadlocks', 'Virtual memory']),
       M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', [], 'planned', ['Hypothesis testing', 'Laplace transform']),
@@ -286,7 +309,8 @@
     cnn: 'Advanced', transformers: 'Advanced', embeddings: 'Intermediate', rag: 'Intermediate', 'sql-joins': 'Beginner',
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
-    'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate'
+    'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

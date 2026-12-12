@@ -118,5 +118,57 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Nano encode ADD R3,R5', N.assemble('ADD R3, R5').words[0], 0b000111010000);
 }
 
+// --- RISC-V encodings match the GNU assembler; programs give documented results ---
+{
+  const R = VCS.rv, enc = src => R.assemble(src).prog.slice(-1)[0].word;
+  eq('RV add', enc('add a0, a0, t2'), 0x00750533);
+  eq('RV addi -1', enc('addi t1, t1, -1'), 0xfff30313);
+  eq('RV lw', enc('lw t2, 0(t0)'), 0x0002a383);
+  eq('RV sw', enc('sw a0, 0(t0)'), 0x00a2a023);
+  eq('RV lui', enc('lui t0, 0x12345'), 0x123452b7);
+  eq('RV sub', enc('sub t0, t1, t2'), 0x407302b3);
+  eq('RV bne -4', enc('loop: addi x0, x0, 0\nbne t1, zero, loop'), 0xfe031ee3);
+  eq('RV jal +8', R.assemble('jal ra, f\naddi x0, x0, 0\nf: addi x0, x0, 0').prog[0].word, 0x008000ef);
+  const sum = R.run(R.assemble(R.programs.sum.src).prog, R.programs.sum.mem);
+  eq('RV array sum', [sum.x[10], sum.mem[0x110]], [22, 22]);
+  eq('RV call doubles', R.run(R.assemble(R.programs.call.src).prog).x[11], 14);
+}
+
+// --- Pipeline scheduler: textbook stall counts ---
+{
+  const P = VCS.pipe, run = (k, o) => P.schedule(P.parse(P.programs[k].src), o);
+  eq('Pipe data no-fwd', [run('data', { forward: false }).cycles, run('data', { forward: false }).stalls], [12, 3]);
+  eq('Pipe data fwd', run('data', { forward: true }).stalls, 0);
+  eq('Pipe load-use fwd', run('load', { forward: true }).stalls, 1);
+  eq('Pipe branch flush', run('branch', { forward: true, policy: 'predict' }).flushes, 2);
+  eq('Pipe ideal', run('none', { forward: true }).cycles, 9);
+}
+
+// --- Branch predictors: loop accuracy ordering and 2-bit loop behaviour ---
+{
+  const B = VCS.bp, r = B.simulate(B.traces().loop.ev), s = r[r.length - 1].score;
+  eq('BP loop scores', [s.nt, s.one, s.two], [8, 16, 23]);
+  const corr = B.simulate(B.traces().corr.ev).filter(e => e.pc === 0x14).slice(-16);
+  eq('gshare learns correlation', corr.filter(e => e.p.gs === e.t).length, 16);
+}
+
+// --- Cache: 3C classification ---
+{
+  const C = VCS.cache, st = (k, w) => C.simulate(C.presets[k].addrs, { ways: w }).stats;
+  eq('Cache ping-pong DM', [st('pingpong', 1).misses, st('pingpong', 1).conflict], [16, 12]);
+  eq('Cache ping-pong 2-way', st('pingpong', 2).misses, 4);
+  eq('Cache thrash FA', [st('thrash', 8).hits, st('thrash', 8).capacity], [0, 20]);
+  eq('Cache sequential', st('seq', 1).misses, 4);
+}
+
+// --- Performance: MIPS trap and Amdahl ---
+{
+  const P = VCS.perf, a = P.mix(P.compilers.c1.classes, P.CLOCK), b = P.mix(P.compilers.c2.classes, P.CLOCK);
+  close('Perf c1 time', a.time, 2.5); close('Perf c2 time', b.time, 3.75);
+  eq('Perf MIPS trap', [Math.round(a.mips), Math.round(b.mips)], [2800, 3200]);
+  close('Amdahl 0.8 x4', P.amdahl(0.8, 4), 2.5);
+  close('GM reference independence', P.normalise('A').C.gm / P.normalise('A').B.gm, P.normalise('B').C.gm / P.normalise('B').B.gm, 1e-12);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
