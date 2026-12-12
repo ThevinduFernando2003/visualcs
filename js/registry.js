@@ -272,7 +272,19 @@
     T('laplace-transform', 'Laplace Transform & ODEs', 'mathematics', '🌀', '#9a3412', '#0891b2',
       'F(s) as an area under e^{-st}f(t), the transform table and shift theorems, partial fractions, and solving initial-value problems step by step.',
       ['laplace transform', 'inverse laplace', 'partial fractions', 'shifting theorem', 'unit step', 'heaviside', 'convolution', 'transfer function', 'initial value problem', 'differential equation', 'poles', 'gamma function', 'periodic function'],
-      [], ['hypothesis-testing'], 40)
+      [], ['hypothesis-testing'], 40),
+    T('search-algorithms', 'Search Algorithms (BFS, UCS, A*)', 'artificial-intelligence', '🧭', '#be123c', '#7c3aed',
+      'State-space search on a grid: frontier and explored set for BFS, DFS, uniform-cost, greedy best-first and A*, with admissible and consistent heuristics.',
+      ['search', 'state space', 'bfs', 'breadth first search', 'dfs', 'depth first search', 'uniform cost search', 'ucs', 'dijkstra', 'greedy best first', 'a star', 'a*', 'heuristic', 'admissible', 'consistent', 'manhattan distance', 'frontier', 'open list', 'closed list', 'completeness', 'optimality', 'branching factor', 'iterative deepening'],
+      [], ['ai-planning', 'mdp-value-iteration'], 40),
+    T('ai-planning', 'Automated Planning (STRIPS & PDDL)', 'artificial-intelligence', '🗺️', '#9f1239', '#0d9488',
+      'Write a domain and problem in PDDL, ground the actions, and watch a forward state-space planner apply preconditions, add and delete lists until the goal holds.',
+      ['planning', 'automated planning', 'pddl', 'strips', 'domain file', 'problem file', 'precondition', 'effect', 'add list', 'delete list', 'grounding', 'forward search', 'state space planning', 'wumpus world', 'goal state', 'plan', 'frame problem', 'contingent planning', 'partial observability'],
+      ['search-algorithms'], ['search-algorithms', 'mdp-value-iteration'], 40),
+    T('mdp-value-iteration', 'MDPs & Value Iteration', 'artificial-intelligence', '🎲', '#7c2d12', '#be123c',
+      'Markov decision processes on a grid world: stochastic transitions, rewards, discount, Bellman updates sweep by sweep, policy extraction and policy iteration.',
+      ['markov decision process', 'mdp', 'value iteration', 'policy iteration', 'bellman equation', 'utility', 'discount factor', 'gamma', 'reward', 'policy', 'transition model', 'q value', 'grid world', 'stochastic', 'convergence', 'epsilon', 'reinforcement learning', 'living reward'],
+      ['search-algorithms'], ['ai-planning', 'search-algorithms'], 40)
   ];
 
   VCS.paths = [
@@ -288,7 +300,8 @@
     { id: 'engineering', name: 'Shipping software', desc: 'Version control, process and packaging.', steps: ['git', 'sdlc', 'docker'] },
     { id: 'python', name: 'Python under the hood', desc: 'The object model and lazy iteration.', steps: ['python-memory', 'python-generators'] },
     { id: 'hardware', name: 'From gates to a CPU', desc: 'Build a processor from logic gates, then make it fast.', steps: ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor', 'risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'] },
-    { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] }
+    { id: 'os', name: 'Operating systems', desc: 'Share one CPU and one memory safely among many programs.', steps: ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'] },
+    { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] }
   ];
 
   /* ---- Curriculum: semesters → modules → topics ----------------------------------------
@@ -302,7 +315,7 @@
       M('', 'Database Systems', 'sql', ['er-modeling', 'normalization', 'sql-joins', 'database-indexing', 'transactions'], 'complete'),
       M('', 'Operating Systems', 'computer-systems', ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'], 'complete'),
       M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', ['hypothesis-testing', 'laplace-transform'], 'complete'),
-      M('', 'Artificial Intelligence', 'artificial-intelligence', [], 'planned', ['Search algorithms', 'Planning (PDDL)', 'MDPs & value iteration'])
+      M('', 'Artificial Intelligence', 'artificial-intelligence', ['search-algorithms', 'ai-planning', 'mdp-value-iteration'], 'complete')
     ] },
     { n: 4, modules: [
       M('', 'Data Science', 'data-mining', [], 'planned'), M('', 'Graph Theory', 'algorithms-theory', [], 'planned'),
@@ -347,7 +360,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

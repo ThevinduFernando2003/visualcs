@@ -250,5 +250,28 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Numeric transform = table', Object.values(Lp.TABLE).every(T => [1, 2.5].every(ds => Math.abs(Lp.numericLT(T.f, T.s0 + ds, T.s0) - T.F(T.s0 + ds)) < 1e-3)), true);
 }
 
+{
+  // Artificial Intelligence — search, planning, MDPs
+  const S = VCS.search, gs = a => S.graphSearch(a);
+  eq('Graph search paths', ['bfs', 'ucs', 'astar', 'greedy'].map(a => [gs(a).path.join(''), gs(a).cost]), [['SACG', 9], ['SABCG', 7], ['SABCG', 7], ['SBDG', 11]]);
+  eq('A* expands no more than UCS', gs('astar').expanded <= gs('ucs').expanded, true);
+  const grids = Object.values(S.presets).map(p => S.parseGrid(p.text));
+  eq('A* (admissible h) optimal on every map', grids.every(G => ['manhattan', 'euclid', 'zero'].every(h => S.gridSearch(G, 'astar', h).cost === S.gridSearch(G, 'ucs', 'zero').cost)), true);
+  eq('Mud: BFS cheap in steps, not cost', (() => { const G = S.parseGrid(S.presets.mud.text), b = S.gridSearch(G, 'bfs'), u = S.gridSearch(G, 'ucs', 'zero'); return [b.path.length - 1, b.cost, u.cost]; })(), [13, 53, 19]);
+  eq('Greedy trap is suboptimal', S.gridSearch(S.parseGrid(S.presets.trap.text), 'greedy', 'manhattan').cost, 19);
+  const Pl = VCS.plan, pl = k => Pl.plan(Pl.presets[k].d, Pl.presets[k].p);
+  eq('Plan lengths', ['move', 'square', 'fetch', 'blocks', 'cave'].map(k => pl(k).steps.length), [1, 2, 6, 6, 7]);
+  eq('Sussman plan', pl('blocks').steps.map(a => a.name).join(' '), '(unstack c a) (put-down c) (pick-up b) (stack b c) (pick-up a) (stack a b)');
+  eq('Grounding with static pruning', [pl('square').acts.length, pl('cave').acts.length], [8, 52]);
+  eq('Plans replay to the goal', ['fetch', 'blocks', 'cave'].every(k => { const r = pl(k), last = new Set(r.states[r.states.length - 1]); return r.goal.pos.every(f => last.has(f)); }), true);
+  eq('Unsolvable cave detected', Pl.plan(Pl.presets.cave.d, Pl.presets.cave.p.replace('(wumpus c13)', '(wumpus c13) (pit c22) (pit c14)')).found, false);
+  const M = VCS.mdp, cl = M.presets.classic, w = M.parseWorld(cl.rows, cl.o.living), V = M.valueIteration(w, cl.o);
+  close('Classic 4×3 U(start)', V.U[8], 0.7053, 2e-3); close('Classic 4×3 U next to +1', V.U[2], 0.9178, 2e-3);
+  close('Second Bellman update', V.hist[2][2], 0.752, 1e-9);
+  eq('Classic policy avoids −1', M.ARROW[V.policy[6]], '↑');
+  eq('Value = policy iteration on all worlds', Object.values(M.presets).every(p => { const ww = M.parseWorld(p.rows, p.o.living); const a = M.valueIteration(ww, p.o), b = M.policyIteration(ww, p.o); return a.policy.every((x, s) => x === b.policy[s]); }), true);
+  eq('Harsh living reward dives into −1', (() => { const ww = M.parseWorld(cl.rows, -2); return M.ARROW[M.valueIteration(ww, { ...cl.o, living: -2 }).policy[6]]; })(), '→');
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

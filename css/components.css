@@ -1129,3 +1129,26 @@ table.pipe tr.flushed .ps { opacity: .4; text-decoration: line-through; }
 .lp-panel { margin: .5rem 0; }
 .lp-row { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin-bottom: .4rem; }
 .lp-row .btn.on { background: var(--accent, #2563eb); color: #fff; }
+/* Search algorithms */
+.sim-stage .sa-grid svg { min-width: 0; width: min(100%, 660px); height: auto; display: block; margin: 0 auto; }
+.sa-grid .sa-cell { cursor: pointer; }
+.sa-grid .sa-cell:hover { stroke: #7c3aed; stroke-width: 2; }
+table.data tr.sa-on td { background: rgba(124,58,237,.1); font-weight: 700; }
+/* Automated planning */
+.pl-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: .8rem; align-items: start; }
+@media (max-width: 760px) { .pl-split { grid-template-columns: 1fr; } }
+.sim-stage .pl-pic svg { min-width: 0; width: 100%; max-width: 440px; height: auto; display: block; margin: 0 auto; }
+.pl-facts { display: flex; flex-wrap: wrap; gap: .3rem; align-content: flex-start; }
+.pl-facts .sim-cap { width: 100%; }
+.pl-f { font-family: var(--mono, monospace); font-size: .78rem; padding: .15rem .45rem; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); }
+.pl-f.goal { border-color: #16a34a; }
+.pl-f.add { background: #dcfce7; color: #166534; font-weight: 700; }
+.pl-f.del { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
+.pl-note { width: 100%; font-size: .78rem; color: var(--muted); margin-top: .3rem; }
+.pl-ed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+@media (max-width: 760px) { .pl-ed-grid { grid-template-columns: 1fr; } }
+.pl-ed-grid label { display: flex; flex-direction: column; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.pl-ta { min-height: 230px; font-family: var(--mono, monospace); font-size: .78rem; padding: .5rem; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); resize: vertical; white-space: pre; }
+/* MDP value iteration */
+.sim-stage .md-grid svg { min-width: 0; width: 100%; max-width: 440px; height: auto; display: block; margin: 0 auto; }
+.md-grid .md-cell { cursor: pointer; }
