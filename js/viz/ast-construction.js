@@ -82,7 +82,7 @@
         return;
       }
       // eval
-      const ord = Ev.order, k = Math.ceil(t * ord.length), done = new Map(ord.slice(0, k).map(o => [o.n, o.v])), cur = ord[k - 1];
+      const ord = Ev.order, k = Math.max(1, Math.ceil(t * ord.length)), done = new Map(ord.slice(0, k).map(o => [o.n, o.v])), cur = ord[k - 1];
       plot.tree(ctx, R.ast, { x: 60, y: 20, w: 600, h: 310 }, { r: 18, color: ncol, maxDy: 70, hl: n => cur && n === cur.n, sub: n => (done.has(n) ? '= ' + +done.get(n).toFixed(4) : '') });
       const x0 = 700; plot.label(ctx, 'post-order', x0, 40, { size: 13, weight: 800 });
       ord.slice(0, k).filter(o => o.n.kids.length).forEach((o, j) => plot.label(ctx, `${o.n.label}(${o.n.kids.map(c => +Ev.order.find(q => q.n === c).v.toFixed(4)).join(', ')}) = ${+o.v.toFixed(4)}`, x0, 66 + j * 22, { size: 12, mono: true, color: o === cur ? AMBER : th.text, weight: o === cur ? 800 : 500 }));

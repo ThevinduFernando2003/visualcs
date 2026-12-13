@@ -72,7 +72,7 @@
         return;
       }
       if (fr.ph === 'table') {
-        const cols = [...g.terms.filter(x => x !== 'ε'), '$'], x0 = 90, y0 = 50, cw = Math.min(150, 880 / cols.length), rh = Math.min(52, 300 / g.nts.length), n = Math.ceil(t * g.rules.length);
+        const cols = [...g.terms.filter(x => x !== 'ε'), '$'], x0 = 90, y0 = 50, cw = Math.min(150, 880 / cols.length), rh = Math.min(52, 300 / g.nts.length), n = Math.max(1, Math.ceil(t * g.rules.length));
         cols.forEach((c, k) => plot.label(ctx, c, x0 + k * cw + cw / 2, y0 - 10, { size: 14, weight: 800, mono: true, align: 'center', color: BLUE }));
         g.nts.forEach((A, r) => {
           plot.label(ctx, A, 30, y0 + r * rh + rh / 2 + 5, { size: 15, weight: 800, mono: true, color: PURPLE });
