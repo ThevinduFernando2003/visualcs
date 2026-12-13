@@ -166,6 +166,7 @@
   plot.animate = function (C, animate, ms, draw) {
     if (C._raf) cancelAnimationFrame(C._raf);
     C._raf = 0;
+    if (window.__vcsDrawT0) draw(0); // test hook: every simulation must also draw its first animation frame
     if (!animate || VCS.reducedMotion()) { draw(1); return; }
     const t0 = performance.now();
     const ease = k => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);

@@ -63,7 +63,7 @@
         return;
       }
       if (fr.ph === 'seq') {
-        const L = U.SEQ.lifelines, xs = L.map((_, k) => 90 + k * 205), n = Math.ceil(t * U.SEQ.msgs.length);
+        const L = U.SEQ.lifelines, xs = L.map((_, k) => 90 + k * 205), n = Math.max(1, Math.ceil(t * U.SEQ.msgs.length));
         L.forEach((l, k) => { box(ctx, xs[k] - 75, 10, 150, 30, BLUE, 0.1, 4); plot.label(ctx, l, xs[k], 30, { size: 12, weight: 800, align: 'center' }); plot.line(ctx, [[xs[k], 40], [xs[k], 392]], GREY, 1, [5, 5]); });
         const active = new Set();
         U.SEQ.msgs.slice(0, n).forEach((m, k) => {

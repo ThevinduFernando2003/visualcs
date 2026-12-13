@@ -83,6 +83,7 @@ async function main() {
     let info = {};
     if (p.topic) {
       info = await evalJS(`(async () => {
+        window.__vcsDrawT0 = true;
         const out = { sections: document.querySelectorAll('.section').length, quiz: document.querySelectorAll('.qq').length,
           terms: document.querySelectorAll('.term-card').length, stages: document.querySelectorAll('.stage').length };
         const next = document.querySelector('[data-s=next]');
