@@ -10,7 +10,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-111-6366f1)
+![Topics](https://img.shields.io/badge/topics-116-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -38,11 +38,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **111 topics, 8 subjects, 31 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **116 topics, 8 subjects, 31 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1189 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1246 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -55,7 +55,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 <!-- topics:start -->
 | Subject | Area | Topics |
 |---|---|---|
-| 🧮 Mathematics | Statistics & Probability | [Descriptive Statistics & Distributions](topics/data-science/descriptive-statistics.html) · [Data Collection & Sampling](topics/data-science/sampling.html) · [Correlation & Agreement (Pearson, Spearman, Kappa)](topics/data-science/correlation.html) · [Hypothesis Testing (z, t, χ², F)](topics/mathematics/hypothesis-testing.html) |
+| 🧮 Mathematics | Statistics & Probability | [Descriptive Statistics & Distributions](topics/data-science/descriptive-statistics.html) · [Data Collection & Sampling](topics/data-science/sampling.html) · [Discrete Distributions: Geometric, Negative Binomial, Hypergeometric](topics/mathematics/discrete-distributions.html) · [Continuous Distributions: Exponential, Gamma, χ² and F](topics/mathematics/continuous-distributions.html) · [Confidence Intervals: Means, Proportions, Variances](topics/mathematics/confidence-intervals.html) · [Correlation & Agreement (Pearson, Spearman, Kappa)](topics/data-science/correlation.html) · [Hypothesis Testing (z, t, χ², F)](topics/mathematics/hypothesis-testing.html) · [Chi-Square Tests: Association & Goodness of Fit](topics/mathematics/chi-square-tests.html) · [Simple Linear Regression: Inference & Prediction](topics/mathematics/regression-inference.html) |
 |  | Linear Algebra | [Groups, Fields & Modular Arithmetic](topics/mathematics/groups-fields.html) · [Vector Spaces, Span & Basis](topics/mathematics/vector-spaces.html) · [Gaussian Elimination, RREF & Rank](topics/mathematics/gaussian-elimination.html) · [Linear Maps, Kernel & Rank–Nullity](topics/mathematics/linear-transformations.html) · [Inner Products, Gram–Schmidt & Least Squares](topics/mathematics/gram-schmidt.html) · [Eigenvalues & Diagonalisation](topics/mathematics/eigenvalues.html) · [SVD & Principal Component Analysis](topics/mathematics/svd-pca.html) |
 |  | Calculus & Differential Equations | [Laplace Transform & ODEs](topics/mathematics/laplace-transform.html) · [Jordan Form & Systems of Linear ODEs](topics/mathematics/linear-odes.html) |
 |  | Graph Theory | [Graphs: Matrices, Walks & Isomorphism](topics/algorithms-theory/graph-representations.html) · [Euler Circuits & the Chinese Postman](topics/algorithms-theory/euler-paths.html) · [Hamiltonian Cycles & the Travelling Salesman](topics/algorithms-theory/hamiltonian-tsp.html) · [Graph Colouring & Chromatic Polynomials](topics/algorithms-theory/graph-coloring.html) · [Shortest Paths: Dijkstra & Bellman–Ford](topics/algorithms-theory/shortest-paths.html) · [Trees & Minimum Spanning Trees](topics/algorithms-theory/minimum-spanning-trees.html) · [Rooted Trees, BSTs & Traversals](topics/algorithms-theory/binary-trees.html) |

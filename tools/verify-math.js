@@ -452,5 +452,20 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('CPM: 18 weeks, critical ABDFGH, float C3 E3 I10', [SC.T, SC.crit.join(''), SC.R.C.float, SC.R.E.float, SC.R.I.float], [18, 'ABDFGH', 3, 3, 10]);
 }
 
+// --- Statistics ---
+{
+  const DD = VCS.ddist;
+  close('geometric pmf, negbin pmf, hypergeometric P(0)', DD.PMF.geom(3, 0.1) + DD.PMF.negbin(20, 3, 0.1) + DD.PMF.hyper(0, 50, 6, 10), 0.081 + 0.028512 + 0.241474, 1e-3);
+  close('hypergeometric variance with FPC', DD.MOM.hyper(50, 6, 10)[1], 1.056 * 40 / 49, 1e-9);
+  close('Gamma(3,2) P(T ≤ 1)', VCS.cdist.CDF.gamma(1, 3, 2), 1 - Math.exp(-2) * (1 + 2 + 2), 1e-9);
+  const CI = VCS.ci.meanCI(VCS.ci.SAMPLE), VI = VCS.ci.varCI(VCS.ci.SAMPLE);
+  eq('t interval and variance interval', [+CI.lo.toFixed(2), +CI.hi.toFixed(2), +VI.lo.toFixed(2), +VI.hi.toFixed(2)], [22.46, 27.51, 7.92, 45.51]);
+  const CX = VCS.chisq.independence();
+  eq('chi-square association: X², df, V', [+CX.X2.toFixed(3), CX.df, +CX.V.toFixed(3)], [21.506, 4, 0.189]);
+  eq('GOF uniform X² and Poisson df', [+VCS.chisq.gofUniform().X2.toFixed(2), VCS.chisq.gofPoisson().df], [10.87, 4]);
+  const RF = VCS.reginf.fit();
+  eq('regression: b1, b0, R², F = t²', [+RF.b1.toFixed(4), +RF.b0.toFixed(4), +RF.R2.toFixed(4), Math.abs(RF.F - RF.t * RF.t) < 1e-6], [2.5819, 3.8931, 0.9808, true]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
