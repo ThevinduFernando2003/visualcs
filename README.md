@@ -10,7 +10,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-116-6366f1)
+![Topics](https://img.shields.io/badge/topics-121-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -38,11 +38,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **116 topics, 8 subjects, 31 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **121 topics, 9 subjects, 32 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1246 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1301 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -59,6 +59,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Linear Algebra | [Groups, Fields & Modular Arithmetic](topics/mathematics/groups-fields.html) · [Vector Spaces, Span & Basis](topics/mathematics/vector-spaces.html) · [Gaussian Elimination, RREF & Rank](topics/mathematics/gaussian-elimination.html) · [Linear Maps, Kernel & Rank–Nullity](topics/mathematics/linear-transformations.html) · [Inner Products, Gram–Schmidt & Least Squares](topics/mathematics/gram-schmidt.html) · [Eigenvalues & Diagonalisation](topics/mathematics/eigenvalues.html) · [SVD & Principal Component Analysis](topics/mathematics/svd-pca.html) |
 |  | Calculus & Differential Equations | [Laplace Transform & ODEs](topics/mathematics/laplace-transform.html) · [Jordan Form & Systems of Linear ODEs](topics/mathematics/linear-odes.html) |
 |  | Graph Theory | [Graphs: Matrices, Walks & Isomorphism](topics/algorithms-theory/graph-representations.html) · [Euler Circuits & the Chinese Postman](topics/algorithms-theory/euler-paths.html) · [Hamiltonian Cycles & the Travelling Salesman](topics/algorithms-theory/hamiltonian-tsp.html) · [Graph Colouring & Chromatic Polynomials](topics/algorithms-theory/graph-coloring.html) · [Shortest Paths: Dijkstra & Bellman–Ford](topics/algorithms-theory/shortest-paths.html) · [Trees & Minimum Spanning Trees](topics/algorithms-theory/minimum-spanning-trees.html) · [Rooted Trees, BSTs & Traversals](topics/algorithms-theory/binary-trees.html) |
+| 🧭 Algorithms & Data Structures | Theory of Computation | [Finite Automata: Products, Minimisation & Myhill–Nerode](topics/algorithms-theory/finite-automata-theory.html) · [Pushdown Automata: Stacks, Nondeterminism & CFG → PDA](topics/algorithms-theory/pushdown-automata.html) · [Chomsky Normal Form & the CYK Algorithm](topics/algorithms-theory/cnf-cyk.html) · [Turing Machines: Tapes, Runs & Universality](topics/algorithms-theory/turing-machines.html) · [Decidability: The Halting Problem, Reductions & Rice](topics/algorithms-theory/decidability.html) |
 | 📊 Data Science | Data Preparation | [Data Cleaning & Pre-processing](topics/data-science/data-preprocessing.html) |
 |  | Exploration & Visualisation | [Data Visualisation & Dashboards](topics/data-science/data-visualization.html) |
 |  | Data Mining | [Data Mining & KDD](topics/data-mining/data-mining.html) · [Clustering Overview](topics/data-mining/clustering.html) · [K-Means Clustering](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical Clustering](topics/data-mining/hierarchical-clustering.html) · [Apriori Algorithm](topics/data-mining/apriori.html) · [Association Rules](topics/data-mining/association-rules.html) · [Time Series Analysis](topics/data-mining/time-series.html) |

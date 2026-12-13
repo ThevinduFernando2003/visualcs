@@ -467,5 +467,19 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('regression: b1, b0, R², F = t²', [+RF.b1.toFixed(4), +RF.b0.toFixed(4), +RF.R2.toFixed(4), Math.abs(RF.F - RF.t * RF.t) < 1e-6], [2.5819, 3.8931, 0.9808, true]);
 }
 
+// --- Theory of Computing ---
+{
+  const FA = VCS.fa, MN = FA.minimise(FA.RED);
+  eq('product 6 states; RED minimises to 3 in 2 rounds', [FA.product(FA.EVEN0, FA.END01).states.length, MN.min.states.length, MN.rounds.length, FA.run(MN.min, '1001').accept], [6, 3, 2, true]);
+  const PD = VCS.pda;
+  eq('PDA: aⁿbⁿ, palindromes, grammar PDA', [PD.search(PD.PDAS.anbn, 'aaabbb').accepted, PD.search(PD.PDAS.anbn, 'aabbb').accepted, PD.search(PD.PDAS.pal, 'abba').accepted, PD.search(PD.PDAS.pal, 'aba').accepted, PD.search(PD.cfgToPda(), 'abbba', 3000).accepted], [true, false, true, false, true]);
+  const CF = VCS.cnf, CE = CF.toCNF(CF.GRAMMARS.expr);
+  eq('CNF 26 rules; CYK a+a*a yes, a+*a no', [CE.rules.length, CF.cyk(CE, 'a+a*a').ok, CF.cyk(CE, 'a+*a').ok, CF.cyk(CE, '(a+a)*a').ok], [26, true, false, true]);
+  const TM = VCS.tm;
+  eq('TM: 1011+1, 3+2, aabbcc in 23 steps', [TM.run(TM.TMS.inc).out, TM.run(TM.TMS.add).out, TM.run(TM.TMS.abc).steps, TM.run(TM.TMS.abc, 'aabbbcc').accepted], ['1100', '11111', 23, false]);
+  const CN = VCS.decide.census(60);
+  eq('2-state TM census and BB(2)', [CN.total, CN.halt, CN.loop, CN.unknown, CN.best.steps, CN.bestOnes.ones], [20736, 9784, 430, 10522, 6, 4]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
