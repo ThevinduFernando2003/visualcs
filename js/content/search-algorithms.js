@@ -126,7 +126,7 @@ S.#.....#......
     Object.values(adj).forEach(l => l.sort((x, y) => (x[0] < y[0] ? -1 : 1)));
     return search(alg, 'S', n => n === 'G', n => adj[n], n => GRAPH.h[n]);
   }
-  VCS.search = { ALGS, search, parseGrid, gridSearch, HEUR, presets, GRAPH, graphSearch, COST };
+  VCS.searchAlg = { ALGS, search, parseGrid, gridSearch, HEUR, presets, GRAPH, graphSearch, COST };
 
   VCS.defineTopic('search-algorithms', {
     tagline: 'Every search algorithm is the same loop — take a node off the <b>frontier</b>, test it, expand its neighbours — and the only difference is <b>which node you take next</b>. That one choice decides completeness, optimality and how much work you do.',
@@ -182,7 +182,7 @@ S.#.....#......
       { term: 'A* search', alias: ['a*', 'a star', 'astar', 'f(n)'], def: 'Expands the node with the lowest f(n) = g(n) + h(n).', purpose: 'Optimal and efficient.', how: 'Priority queue on f.', example: 'Game path-finding.', related: 'Heuristic', deep: '<p>Optimal with admissible h (tree search) or consistent h (graph search); expands every node with f < C*.</p>' }
     ],
     G: function () {
-      const S = VCS.search, u = S.graphSearch('ucs'), a = S.graphSearch('astar'), b = S.graphSearch('bfs'), gr = S.graphSearch('greedy');
+      const S = VCS.searchAlg, u = S.graphSearch('ucs'), a = S.graphSearch('astar'), b = S.graphSearch('bfs'), gr = S.graphSearch('greedy');
       const row = st => `${st.cur} (g=${st.g}${a.steps.includes(st) ? `, f=${st.g + st.h}` : ''})  frontier → ${st.frontier.map(e => `${e.n}:${a.steps.includes(st) ? e.f : e.g}`).join(' ') || '∅'}`;
       return {
         intro: 'Graph: S–A 1, S–B 4, A–B 2, A–C 5, B–C 1, B–D 5, C–G 3, D–G 2. Heuristic h: S 6, A 5, B 3, C 2, D 1, G 0. Find a path from S to G.',

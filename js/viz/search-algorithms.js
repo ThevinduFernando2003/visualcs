@@ -2,7 +2,7 @@
 (function () {
   const VCS = window.VCS;
   VCS.defineSim('search-algorithms', function (kit) {
-    const S = VCS.search;
+    const S = VCS.searchAlg;
     const head = kit.h('div', { class: 'ht-head' }); kit.stage.appendChild(head);
     const wrap = kit.h('div', { class: 'sa-grid' }); kit.stage.appendChild(wrap);
     const info = kit.h('div', { class: 'calc ht-calc' }); kit.stage.appendChild(info);

@@ -252,7 +252,7 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
 
 {
   // Artificial Intelligence — search, planning, MDPs
-  const S = VCS.search, gs = a => S.graphSearch(a);
+  const S = VCS.searchAlg, gs = a => S.graphSearch(a);
   eq('Graph search paths', ['bfs', 'ucs', 'astar', 'greedy'].map(a => [gs(a).path.join(''), gs(a).cost]), [['SACG', 9], ['SABCG', 7], ['SABCG', 7], ['SBDG', 11]]);
   eq('A* expands no more than UCS', gs('astar').expanded <= gs('ucs').expanded, true);
   const grids = Object.values(S.presets).map(p => S.parseGrid(p.text));
@@ -429,6 +429,27 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const RP = VCS.rpal, FP = RP.pipeline(RP.PROGRAMS.fact);
   eq('RPAL factorial: rewrites, 6 δ, prints 120, 14 environments', [FP.steps.map(s => s.rule), FP.deltas.length, FP.run.out, FP.run.envs], [['function_form', 'rec', 'let'], 6, ['120'], 14]);
   eq('RPAL and/within/@/tuple programs', ['and', 'within', 'at', 'where', 'tuple'].map(k => RP.show(RP.pipeline(RP.PROGRAMS[k]).run.result)), ['25', '50', '6', '25', '8']);
+}
+
+// --- Software Engineering ---
+{
+  const Q = VCS.reqe, RP = Q.plan(40);
+  eq('requirements: Musts 21 pts; greedy 59 vs optimal 60; untested R3 R8 R9 R12', [RP.mustPts, RP.gVal, RP.oVal, Q.trace().uncovered], [21, 59, 60, ['R3', 'R8', 'R9', 'R12']]);
+  const U = VCS.uml, FS = U.runFSM(U.EVENTS);
+  eq('UML ticket state machine ends Expired with 2 rejections; activity 11 ticks', [FS.final, FS.rejected, U.runActivity().steps], ['Expired', 2, 11]);
+  const Ar = VCS.arch;
+  close('architecture: monolith 78.15 ms, micro 87 ms', Ar.latency('mono').total + Ar.latency('micro').total, 165.15, 1e-9);
+  close('availability: micro series, 2 replicas', Ar.availability('micro').A + Ar.availability('micro', 2).A, 0.992520474514497 + 0.9994850075629684, 1e-12);
+  eq('scaling 400 req/s: monolith 24 GB vs micro 5.5 GB; cycle found', [Ar.scaling(400).monoMem, Ar.scaling(400).microMem, Ar.coupling().cycle.length], [24, 5.5, 5]);
+  const ST = VCS.stest, B = ST.evaluate('Boundaries'), Pt = ST.evaluate('Partitions');
+  eq('testing: V(G)=6; boundary suite 100%/100%/100%; partitions 90% branches', [ST.vg(), B.stmt, B.branch, B.score, Pt.branch], [6, 1, 1, 1, 0.9]);
+  const DV = VCS.devops, DM = DV.dora();
+  eq('DevOps: 26-min pipeline; impacts big-bang/rolling/blue-green/canary', [DV.STAGES.reduce((a, s) => a + s[1], 0), ['Big-bang', 'Rolling', 'Blue-green', 'Canary'].map(n => DV.release(n).impact), DM.cd.deploys, DV.plan().destroy], [26, [6240, 48, 240, 16], 80, 1]);
+  const CE = VCS.cost.pipelineEst();
+  eq('cost: UFP 205, FP 221.4, 11.73 KLOC, combined 33.9 PM', [CE.F.ufp, CE.F.fp, CE.kloc, CE.Cb.E], [205, 221.4, 11.73, 33.9]);
+  close('basic COCOMO organic 10 KLOC', VCS.cost.cocomo(10).E, 26.9, 1e-9);
+  const SC = VCS.pmsched.cpm();
+  eq('CPM: 18 weeks, critical ABDFGH, float C3 E3 I10', [SC.T, SC.crit.join(''), SC.R.C.float, SC.R.E.float, SC.R.I.float], [18, 'ABDFGH', 3, 3, 10]);
 }
 
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }

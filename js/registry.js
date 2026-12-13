@@ -471,7 +471,35 @@
     T('cse-machine', 'The CSE Machine: Control, Stack, Environments', 'languages-compilers', '⚙️', '#a21caf', '#16a34a',
       'Execute functional programs on an abstract machine: flatten the standardized tree into control structures, then step through the 13 rules — closures, environments, conditionals, tuples and Y*/η recursion — until 5! = 120 is printed.',
       ['cse machine', 'control stack environment', 'abstract machine', 'closure', 'environment', 'lexical scoping', 'control structure', 'eta closure', 'y star', 'operational semantics', 'interpreter'],
-      ['rpal-standardization'], ['rpal-standardization', 'python-memory'], 45)
+      ['rpal-standardization'], ['rpal-standardization', 'python-memory'], 45),
+    T('requirements-engineering', 'Requirements Engineering', 'software-engineering', '📋', '#475569', '#2563eb',
+      'Turn stakeholder wishes into functional, non-functional and domain requirements, make them testable, prioritise with MoSCoW, plan a release as a knapsack and prove coverage with a traceability matrix.',
+      ['requirements engineering', 'functional requirement', 'non-functional requirement', 'domain requirement', 'srs', 'elicitation', 'moscow', 'traceability matrix', 'user story', 'validation', 'stakeholder'],
+      ['sdlc'], ['sdlc', 'git'], 35),
+    T('uml-modeling', 'System Modelling with UML', 'software-engineering', '📐', '#475569', '#7c3aed',
+      'Model one system five ways — use cases, classes, sequences, state machines and activities — then run the ticket state machine on your events, watch tokens split and join in an activity, and generate code from the class diagram.',
+      ['uml', 'use case diagram', 'class diagram', 'sequence diagram', 'state machine', 'activity diagram', 'fork join', 'multiplicity', 'include extend', 'system modelling', 'model driven engineering'],
+      ['requirements-engineering'], ['requirements-engineering', 'er-modeling'], 40),
+    T('software-architecture', 'Software Architecture & Patterns', 'software-engineering', '🏛️', '#475569', '#ea580c',
+      'Compare layered, MVC, client–server, pipe-and-filter and microservice architectures with real numbers — request latency, availability in series and with replicas, scaling cost — and catch a layering violation with coupling metrics.',
+      ['software architecture', 'architectural pattern', 'layered architecture', 'mvc', 'client server', 'pipe and filter', 'microservices', 'soa', 'web services', 'availability', 'coupling', 'instability'],
+      ['uml-modeling'], ['uml-modeling', 'docker', 'http-lifecycle'], 40),
+    T('software-testing', 'Software Testing: Design, Coverage & Mutation', 'software-engineering', '🧪', '#475569', '#16a34a',
+      'Test a real fare function properly: equivalence partitions and boundary values, the control-flow graph and cyclomatic complexity, measured statement and branch coverage, mutation testing with an equivalent mutant, and the unit-to-acceptance testing levels.',
+      ['software testing', 'unit testing', 'equivalence partitioning', 'boundary value analysis', 'statement coverage', 'branch coverage', 'cyclomatic complexity', 'mutation testing', 'verification', 'validation', 'acceptance testing', 'uat', 'tdd'],
+      ['requirements-engineering'], ['requirements-engineering', 'git'], 40),
+    T('devops-cicd', 'DevOps & CI/CD Pipelines', 'software-engineering', '🚀', '#475569', '#0891b2',
+      'Run commits through a CI/CD pipeline, compare DORA metrics for continuous delivery vs weekly releases, release a buggy version with big-bang, rolling, blue-green and canary deployments and count the damage, and read an Infrastructure-as-Code plan.',
+      ['devops', 'continuous integration', 'continuous delivery', 'continuous deployment', 'ci cd pipeline', 'blue green deployment', 'canary release', 'rolling update', 'infrastructure as code', 'dora metrics', 'rollback'],
+      ['git', 'software-testing'], ['git', 'docker', 'software-testing'], 40),
+    T('cost-estimation', 'Software Cost Estimation: FP, COCOMO & Experts', 'software-engineering', '💰', '#475569', '#d97706',
+      'Estimate effort, schedule and price: count function points, convert to KLOC, run basic and intermediate COCOMO, gather PERT three-point expert estimates with Delphi rounds, and combine both methods by inverse-variance weighting.',
+      ['cost estimation', 'function points', 'cocomo', 'effort estimation', 'kloc', 'cost drivers', 'pert', 'three point estimate', 'delphi', 'expert judgement', 'algorithmic cost modelling'],
+      ['requirements-engineering'], ['requirements-engineering', 'sdlc'], 40),
+    T('project-scheduling', 'Project Scheduling, Risk & People', 'software-engineering', '📅', '#475569', '#dc2626',
+      'Schedule a project with the critical path method (forward/backward passes, float, Gantt chart), quantify deadline risk with PERT and Monte Carlo, rank risks by probability × impact with response strategies, and motivate a team with Maslow’s hierarchy.',
+      ['project management', 'critical path', 'cpm', 'float', 'gantt chart', 'pert', 'monte carlo', 'risk management', 'risk exposure', 'maslow', 'people management', 'project planning'],
+      ['cost-estimation'], ['cost-estimation', 'sdlc', 'hypothesis-testing'], 40)
   ];
 
   VCS.paths = [
@@ -492,6 +520,7 @@
     { id: 'linalg', name: 'Linear algebra from axioms to PCA', desc: 'Fields → spaces → elimination → maps → orthogonality → eigenvalues → ODEs → SVD and PCA.', steps: ['groups-fields', 'vector-spaces', 'gaussian-elimination', 'linear-transformations', 'gram-schmidt', 'eigenvalues', 'linear-odes', 'svd-pca'] },
     { id: 'mlexp', name: 'Machine learning done properly', desc: 'Bayes limit → honest evaluation → bias–variance → features → optimisers → boosting → imbalance → explanations.', steps: ['bayes-optimal', 'cross-validation', 'bias-variance', 'feature-engineering', 'gradient-descent', 'gradient-boosting', 'imbalanced-data', 'shap-explainability'] },
     { id: 'compiler', name: 'From source text to a running program', desc: 'Scanner → grammar → LL(1) → recursive descent → AST → attributes → standardization → CSE machine.', steps: ['lexical-analysis', 'cfg-derivations', 'll1-parsing', 'recursive-descent', 'ast-construction', 'attribute-grammars', 'rpal-standardization', 'cse-machine'] },
+    { id: 'se', name: 'Engineering software with a team', desc: 'Requirements → models → architecture → testing → DevOps → estimation → scheduling and risk.', steps: ['requirements-engineering', 'uml-modeling', 'software-architecture', 'software-testing', 'devops-cicd', 'cost-estimation', 'project-scheduling'] },
     { id: 'iot', name: 'Build an IoT device', desc: 'Architecture → pins → timers → ADC → buses → MQTT → sensors → battery.', steps: ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'] },
     { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] },
     { id: 'graphs', name: 'Graph theory', desc: 'From matrices and walks to routes, colourings and trees.', steps: ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'] }
@@ -549,10 +578,13 @@
       A('engine', 'Querying, Indexing & Transactions', ['sql-joins', 'database-indexing', 'transactions'], ['data-warehousing'])
     ], plan: [] },
     { id: 'software', name: 'Software Engineering & Web', icon: '🛠️', color: '#475569', blurb: 'Building software with others: process, version control, the web stack and front-end frameworks.', areas: [
-      A('process', 'Process & Tools', ['sdlc', 'git']),
+      A('requirements', 'Requirements & Design', ['requirements-engineering', 'uml-modeling', 'software-architecture']),
+      A('quality', 'Testing & Quality', ['software-testing']),
+      A('process', 'Process & DevOps', ['sdlc', 'git', 'devops-cicd']),
+      A('management', 'Project Management', ['cost-estimation', 'project-scheduling']),
       A('web', 'Web & Deployment', ['http-lifecycle', 'docker']),
       A('frontend', 'Front-end with React', ['react-rendering', 'react-hooks'])
-    ], plan: ['Requirements & design', 'Testing & quality', 'Human–computer interaction'] },
+    ], plan: ['Human–computer interaction', 'Quality engineering'] },
     { id: 'management', name: 'Management & Professional', icon: '💼', color: '#b45309', blurb: 'Economics, organisations, people and the engineer in society.', areas: [], plan: ['Business economics', 'Organisational behaviour', 'Human resource management', 'Engineer & society', 'Sport & sustainability'] }
   ];
   VCS.subjectById = Object.fromEntries(VCS.subjects.map(s => [s.id, s]));
@@ -610,7 +642,18 @@
     ['mapreduce', 'spark', 'Spark keeps the map/reduce model but holds data in memory.'],
     ['data-warehousing', 'sql-joins', 'Star-schema queries join a fact table to its dimensions.'],
     ['mqtt', 'kafka', 'Both are publish/subscribe: MQTT for small devices, Kafka for durable event streams.'],
-    ['http-lifecycle', 'docker', 'Containers package the server that answers HTTP requests.']
+    ['http-lifecycle', 'docker', 'Containers package the server that answers HTTP requests.'],
+    ['uml-modeling', 'lexical-analysis', 'A UML state machine is a finite automaton: states, events as input symbols, a transition function.'],
+    ['uml-modeling', 'er-modeling', 'Class diagrams and ER diagrams both model entities, attributes and multiplicities.'],
+    ['software-architecture', 'docker', 'Microservices are usually deployed as containers, one image per service.'],
+    ['software-architecture', 'http-lifecycle', 'Every network hop between services is an HTTP (or RPC) round trip that adds latency.'],
+    ['software-testing', 'graph-representations', 'Cyclomatic complexity E − N + 2 is a property of the control-flow graph.'],
+    ['devops-cicd', 'git', 'Continuous integration starts from commits and branches in version control.'],
+    ['devops-cicd', 'docker', 'Pipelines build one container image and promote it through every environment.'],
+    ['project-scheduling', 'shortest-paths', 'The critical path is a longest path in the activity DAG — found by the same relaxation idea as shortest paths.'],
+    ['project-scheduling', 'hypothesis-testing', 'PERT deadline probabilities use the normal distribution, Φ((d − μ)/σ).'],
+    ['cost-estimation', 'descriptive-statistics', 'PERT means and standard deviations summarise expert uncertainty.'],
+    ['requirements-engineering', 'software-testing', 'Every testable requirement becomes acceptance criteria and test cases.']
   ];
 
   /* ---- Further reading: free, reputable sources per area; plus a reference article per topic */
@@ -641,7 +684,10 @@
     python: [['Python documentation', 'https://docs.python.org/3/'], ['Python — Functional Programming HOWTO (generators)', 'https://docs.python.org/3/howto/functional.html']],
     design: [['CMU 15-445 — Database Systems', 'https://15445.courses.cs.cmu.edu/']],
     engine: [['Use The Index, Luke — SQL indexing', 'https://use-the-index-luke.com/'], ['PostgreSQL documentation', 'https://www.postgresql.org/docs/current/']],
-    process: [['Pro Git (free book)', 'https://git-scm.com/book/en/v2']],
+    process: [['Pro Git (free book)', 'https://git-scm.com/book/en/v2'], ['DORA — DevOps research and metrics', 'https://dora.dev/']],
+    requirements: [['Sommerville — Software Engineering (book site)', 'https://iansommerville.com/software-engineering-book/'], ['OMG — UML specification', 'https://www.omg.org/spec/UML/']],
+    quality: [['Martin Fowler — The Practical Test Pyramid', 'https://martinfowler.com/articles/practical-test-pyramid.html'], ['Google Testing Blog', 'https://testing.googleblog.com/']],
+    management: [['PMI — What is project management?', 'https://www.pmi.org/about/learn-about-pmi/what-is-project-management'], ['Sommerville — Software Engineering (book site)', 'https://iansommerville.com/software-engineering-book/']],
     web: [['MDN — HTTP', 'https://developer.mozilla.org/en-US/docs/Web/HTTP'], ['Docker — getting started', 'https://docs.docker.com/get-started/']],
     frontend: [['React — official learning guide', 'https://react.dev/learn']]
   };
@@ -660,6 +706,7 @@
     'hypothesis-testing': 'Statistical_hypothesis_test', 'laplace-transform': 'Laplace_transform', 'groups-fields': 'Field_(mathematics)', 'vector-spaces': 'Vector_space', 'gaussian-elimination': 'Gaussian_elimination', 'linear-transformations': 'Linear_map', 'gram-schmidt': 'Gram%E2%80%93Schmidt_process', eigenvalues: 'Eigenvalues_and_eigenvectors', 'linear-odes': 'Linear_differential_equation', 'svd-pca': 'Singular_value_decomposition',
     'graph-representations': 'Graph_(abstract_data_type)', 'euler-paths': 'Eulerian_path', 'hamiltonian-tsp': 'Travelling_salesman_problem', 'graph-coloring': 'Graph_coloring', 'shortest-paths': 'Dijkstra%27s_algorithm', 'minimum-spanning-trees': 'Minimum_spanning_tree', 'binary-trees': 'Binary_search_tree',
     'lexical-analysis': 'Lexical_analysis', 'cfg-derivations': 'Context-free_grammar', 'll1-parsing': 'LL_parser', 'recursive-descent': 'Recursive_descent_parser', 'ast-construction': 'Abstract_syntax_tree', 'attribute-grammars': 'Attribute_grammar', 'rpal-standardization': 'Lambda_calculus', 'cse-machine': 'SECD_machine',
+    'requirements-engineering': 'Requirements_engineering', 'uml-modeling': 'Unified_Modeling_Language', 'software-architecture': 'Software_architecture', 'software-testing': 'Software_testing', 'devops-cicd': 'DevOps', 'cost-estimation': 'COCOMO', 'project-scheduling': 'Critical_path_method',
     'search-algorithms': 'A*_search_algorithm', 'ai-planning': 'Automated_planning_and_scheduling', 'mdp-value-iteration': 'Markov_decision_process'
   };
   /** Further reading for a topic: its reference article, then its home area's sources. */
@@ -681,7 +728,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner', 'groups-fields': 'Beginner', 'vector-spaces': 'Beginner', 'gaussian-elimination': 'Beginner', 'linear-transformations': 'Intermediate', 'gram-schmidt': 'Intermediate', eigenvalues: 'Intermediate', 'linear-odes': 'Advanced', 'svd-pca': 'Advanced', 'bayes-optimal': 'Intermediate', 'cross-validation': 'Beginner', 'bias-variance': 'Intermediate', 'feature-engineering': 'Beginner', 'gradient-descent': 'Intermediate', 'gradient-boosting': 'Advanced', 'imbalanced-data': 'Intermediate', 'shap-explainability': 'Advanced', 'lexical-analysis': 'Beginner', 'cfg-derivations': 'Beginner', 'll1-parsing': 'Intermediate', 'recursive-descent': 'Intermediate', 'ast-construction': 'Intermediate', 'attribute-grammars': 'Advanced', 'rpal-standardization': 'Intermediate', 'cse-machine': 'Advanced'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner', 'groups-fields': 'Beginner', 'vector-spaces': 'Beginner', 'gaussian-elimination': 'Beginner', 'linear-transformations': 'Intermediate', 'gram-schmidt': 'Intermediate', eigenvalues: 'Intermediate', 'linear-odes': 'Advanced', 'svd-pca': 'Advanced', 'bayes-optimal': 'Intermediate', 'cross-validation': 'Beginner', 'bias-variance': 'Intermediate', 'feature-engineering': 'Beginner', 'gradient-descent': 'Intermediate', 'gradient-boosting': 'Advanced', 'imbalanced-data': 'Intermediate', 'shap-explainability': 'Advanced', 'lexical-analysis': 'Beginner', 'cfg-derivations': 'Beginner', 'll1-parsing': 'Intermediate', 'recursive-descent': 'Intermediate', 'ast-construction': 'Intermediate', 'attribute-grammars': 'Advanced', 'rpal-standardization': 'Intermediate', 'cse-machine': 'Advanced', 'requirements-engineering': 'Beginner', 'uml-modeling': 'Beginner', 'software-architecture': 'Intermediate', 'software-testing': 'Intermediate', 'devops-cicd': 'Intermediate', 'cost-estimation': 'Intermediate', 'project-scheduling': 'Intermediate'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 
