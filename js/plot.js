@@ -178,5 +178,69 @@
     C._raf = requestAnimationFrame(step);
   };
 
+  /**
+   * Arrow between two circles (automata, graphs). bend > 0 curves the edge; from === to draws a self-loop.
+   * @param {Object} o {r1, r2, bend, label, lcolor, w, dash, loopDir ('up'|'down'), size}
+   */
+  plot.arrow = function (ctx, x1, y1, x2, y2, color, o = {}) {
+    const th = plot.theme(), w = o.w || 2, r1 = o.r1 || 0, r2 = o.r2 || 0, hs = 8 + w;
+    ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = w; if (o.dash) ctx.setLineDash(o.dash);
+    let lx, ly, tipX, tipY, ang;
+    if (Math.abs(x1 - x2) < 1e-6 && Math.abs(y1 - y2) < 1e-6) {
+      const s = o.loopDir === 'down' ? 1 : -1, R = r2 || 18, cy = y1 + s * R * 1.35;
+      ctx.beginPath(); ctx.arc(x1, cy, R * 0.62, s > 0 ? -Math.PI * 0.15 : Math.PI * 0.15, s > 0 ? Math.PI * 1.15 : -Math.PI * 1.15, s < 0); ctx.stroke();
+      tipX = x1 + R * 0.62 * Math.cos(s > 0 ? -Math.PI * 0.15 : Math.PI * 0.15) + 1; tipY = cy + R * 0.62 * Math.sin(s > 0 ? -Math.PI * 0.15 : Math.PI * 0.15); ang = s > 0 ? -Math.PI / 2 - 0.5 : Math.PI / 2 + 0.5;
+      lx = x1; ly = cy + s * R * 0.62 + (s > 0 ? 14 : -5);
+    } else {
+      const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, b = (o.bend || 0) * L;
+      const cx = (x1 + x2) / 2 + nx * b, cy = (y1 + y2) / 2 + ny * b;
+      const a1 = Math.atan2(cy - y1, cx - x1), a2 = Math.atan2(y2 - cy, x2 - cx);
+      const sx = x1 + Math.cos(a1) * r1, sy = y1 + Math.sin(a1) * r1; tipX = x2 - Math.cos(a2) * r2; tipY = y2 - Math.sin(a2) * r2; ang = a2;
+      const ex = tipX - Math.cos(a2) * hs * 0.6, ey = tipY - Math.sin(a2) * hs * 0.6;
+      ctx.beginPath(); ctx.moveTo(sx, sy); if (o.bend) ctx.quadraticCurveTo(cx, cy, ex, ey); else ctx.lineTo(ex, ey); ctx.stroke();
+      lx = o.bend ? (x1 + x2) / 4 + cx / 2 : (sx + tipX) / 2; ly = o.bend ? (y1 + y2) / 4 + cy / 2 : (sy + tipY) / 2;
+    }
+    ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - hs * Math.cos(ang - 0.4), tipY - hs * Math.sin(ang - 0.4)); ctx.lineTo(tipX - hs * Math.cos(ang + 0.4), tipY - hs * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (o.label != null && o.label !== '') plot.label(ctx, String(o.label), lx, ly + 4, { size: o.size || 12, weight: 800, align: 'center', mono: true, color: o.lcolor || color, bg: th.surface });
+    return [lx, ly];
+  };
+
+  /**
+   * Tidy tree layout. node = {label, kids:[...]}; returns a flat list of {n, x, y, depth, parent}
+   * with x in leaf-slot units (centred over children) and y = depth.
+   */
+  plot.treeLayout = function (root, kids = n => n.kids || []) {
+    const out = []; let slot = 0;
+    (function walk(n, d, parent) {
+      const rec = { n, depth: d, parent, x: 0, y: d }; out.push(rec);
+      const ks = kids(n);
+      if (!ks.length) { rec.x = slot++; return rec; }
+      const xs = ks.map(k => walk(k, d + 1, rec).x); rec.x = (xs[0] + xs[xs.length - 1]) / 2; return rec;
+    })(root, 0, null);
+    return { nodes: out, width: Math.max(1, slot), depth: Math.max(...out.map(r => r.depth)) + 1 };
+  };
+
+  /**
+   * Draw a tree into box {x, y, w, h}. o: {r, color(n), text(n), sub(n), upto (number of nodes to show, pre-order), edge}
+   * @returns layout nodes with pixel px, py
+   */
+  plot.tree = function (ctx, root, box, o = {}) {
+    const th = plot.theme(), Lt = plot.treeLayout(root, o.kids), r = o.r || 16;
+    const sx = Lt.width > 1 ? (box.w - 2 * r) / (Lt.width - 1) : 0, sy = Lt.depth > 1 ? (box.h - 2 * r) / (Lt.depth - 1) : 0;
+    Lt.nodes.forEach(q => { q.px = box.x + r + (Lt.width > 1 ? q.x * sx : (box.w - 2 * r) / 2); q.py = box.y + r + q.y * Math.min(sy, o.maxDy || 70); });
+    const upto = o.upto == null ? Lt.nodes.length : o.upto, shown = new Set(o.visible ? Lt.nodes.filter(q => o.visible(q.n)) : Lt.nodes.slice(0, upto));
+    Lt.nodes.forEach(q => { if (q.parent && shown.has(q)) plot.line(ctx, [[q.parent.px, q.parent.py], [q.px, q.py]], o.edge || th.muted, 1.6); });
+    Lt.nodes.forEach(q => {
+      if (!shown.has(q)) return; const c = o.color ? o.color(q.n) : '#2563eb', t = o.text ? o.text(q.n) : q.n.label;
+      ctx.save(); ctx.beginPath(); ctx.arc(q.px, q.py, r, 0, Math.PI * 2); ctx.fillStyle = th.surface; ctx.fill(); ctx.fillStyle = VCS.rgba(c, 0.16); ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = o.hl && o.hl(q.n) ? 3.5 : 1.8; ctx.stroke(); ctx.restore();
+      plot.label(ctx, t, q.px, q.py + 4.5, { size: o.size || (t.length > 3 ? 10 : 12), weight: 800, align: 'center', mono: true, color: c });
+      if (o.sub) { const s = o.sub(q.n); if (s != null && s !== '') plot.label(ctx, String(s), q.px, q.py + r + 13, { size: 11, align: 'center', mono: true, color: th.muted, weight: 700, bg: th.surface }); }
+    });
+    return Lt.nodes;
+  };
+
+
   VCS.plot = plot;
 })();

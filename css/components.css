@@ -724,6 +724,9 @@ mark.kw, .kw {
 .quiz-summary { padding: 1.2rem; border-radius: var(--radius); background: linear-gradient(135deg, var(--tint), var(--tint-2)); border: 1px solid var(--border); text-align: center; }
 
 /* ---------- connections / prev-next ---------- */
+.conn-list, .read-list { padding-left: 1.1rem; }
+.conn-list li { margin: .45rem 0; line-height: 1.45; }
+.read-list li { margin: .3rem 0; }
 .conn-flow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .conn-flow .arrow { color: var(--faint); font-weight: 800; }
 .conn-flow a, .conn-flow span.cur {

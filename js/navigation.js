@@ -17,11 +17,11 @@
 
     const skip = h('a', { class: 'skip-link', href: '#main' }, 'Skip to content');
     const top = h('header', { class: 'vcs-top' }, `
-      <button class="icon-btn vcs-menu-btn" aria-label="Open topic menu" data-act="menu">☰</button>
+      <button class="icon-btn vcs-menu-btn" aria-label="Show or hide the topic menu" title="Show / hide the sidebar" data-act="menu">☰</button>
       <a class="vcs-brand" href="${VCS.url('index.html')}" aria-label="VisualCS home"><span class="vcs-logo" aria-hidden="true">V</span><span>Visual<b>CS</b></span></a>
       <nav class="vcs-top-links" aria-label="Site">
         <a href="${VCS.url('index.html')}" class="${page === 'home' ? 'active' : ''}">${L('Library')}</a>
-        <a href="${VCS.url('semesters.html')}" class="${page === 'semesters' ? 'active' : ''}">${L('Semesters')}</a>
+        <a href="${VCS.url('subjects.html')}" class="${page === 'subjects' ? 'active' : ''}">${L('Subjects')}</a>
         <a href="${VCS.url('concept-map.html')}" class="${page === 'map' ? 'active' : ''}">${L('Concept Map')}</a>
         <a href="${VCS.url('glossary.html')}" class="${page === 'glossary' ? 'active' : ''}">${L('Glossary')}</a>
         <a href="${VCS.url('mock-exam.html')}" class="${page === 'mock' ? 'active' : ''}">${L('Mock Exam')}</a>
@@ -47,6 +47,8 @@
     const tip = h('div', { class: 'tip', role: 'tooltip' });
 
     document.body.prepend(skip, top, side, overlay);
+    if (VCS.store.get('sideHidden', false)) document.body.classList.add('side-hidden');
+    top.querySelector('.vcs-menu-btn').setAttribute('aria-expanded', String(!document.body.classList.contains('side-hidden')));
     document.body.append(search, tip);
     VCS.tipEl = tip;
 
@@ -67,21 +69,29 @@
     function renderSide() {
       const done = VCS.progress.done();
       const bms = VCS.progress.bookmarks();
-      const collapsed = VCS.store.get('collapsed', []);
+      const collapsed = VCS.store.get('sideCollapsed', null) || VCS.subjects.map(x => x.id);
       const total = VCS.topics.length;
       let html = `<div class="vcs-side-progress"><strong>${done.length}/${total}</strong> ${L('topics completed')}
         <div class="meter mt-1"><i style="width:${(done.length / total) * 100}%"></i></div></div>`;
-      for (const c of VCS.categories) {
-        const items = VCS.topics.filter(t => t.cat === c.id);
-        const holdsCurrent = current && VCS.topicById[current] && VCS.topicById[current].cat === c.id;
-        const isCol = collapsed.includes(c.id) && !holdsCurrent;
-        html += `<div class="vcs-cat ${isCol ? 'collapsed' : ''}" data-cat="${c.id}">
-          <button data-act="cat" aria-expanded="${!isCol}"><span class="vcs-cat-dot" style="background:${c.color}"></span>${L(c.name)}<span class="chev" aria-hidden="true">▾</span></button><ul>`;
-        for (const t of items) {
-          const st = done.includes(t.id) ? '<span class="st st-done" title="Completed" aria-label="completed">✔</span>'
-            : bms.includes(t.id) ? '<span class="st st-mark" title="Bookmarked" aria-label="bookmarked">★</span>' : '';
-          html += `<li><a href="${VCS.url(t.path)}" class="${t.id === current ? 'active' : ''}" ${t.id === current ? 'aria-current="page"' : ''}><span aria-hidden="true">${t.icon}</span><span>${t.title}</span>${st}</a></li>`;
+      const item = (t, cross) => {
+        const st = done.includes(t.id) ? '<span class="st st-done" title="Completed" aria-label="completed">✔</span>'
+          : bms.includes(t.id) ? '<span class="st st-mark" title="Bookmarked" aria-label="bookmarked">★</span>' : '';
+        const on = t.id === current && !cross;
+        return `<li class="${cross ? 'cross' : ''}"><a href="${VCS.url(t.path)}" class="${on ? 'active' : ''}" ${on ? 'aria-current="page"' : ''} ${cross ? 'title="Also listed here — main home: ' + VCS.placeOf(t.id).home.subject.name + '"' : ''}><span aria-hidden="true">${t.icon}</span><span>${t.title}</span>${cross ? '<span class="st" aria-label="cross-listed">↗</span>' : st}</a></li>`;
+      };
+      for (const sb of VCS.subjects) {
+        const holdsCurrent = current && sb.areas.some(a => a.topics.includes(current));
+        const isCol = collapsed.includes(sb.id) && !holdsCurrent;
+        const n = new Set(sb.areas.flatMap(a => a.topics)).size;
+        html += `<div class="vcs-cat ${isCol ? 'collapsed' : ''}" data-cat="${sb.id}">
+          <button data-act="cat" aria-expanded="${!isCol}"><span class="vcs-cat-dot" style="background:${sb.color}"></span>${sb.icon} ${L(sb.name)}<span class="vcs-cat-n">${n || ''}</span><span class="chev" aria-hidden="true">▾</span></button><ul>`;
+        for (const ar of sb.areas) {
+          html += `<li class="vcs-area">${L(ar.name)}</li>`;
+          ar.topics.map(id => VCS.topicById[id]).filter(Boolean).forEach(t => { html += item(t, false); });
+          ar.also.map(id => VCS.topicById[id]).filter(Boolean).forEach(t => { html += item(t, true); });
         }
+        if (!sb.areas.length) html += '<li class="vcs-area soon">coming soon</li>';
+        (sb.plan || []).forEach(p => { html += `<li class="soon"><span>⏳ ${p}</span></li>`; });
         html += '</ul></div>';
       }
       side.innerHTML = html;
@@ -102,7 +112,7 @@
       results.innerHTML = list.length ? list.map((t, i) => `
         <a href="${VCS.url(t.path)}" class="${i === sel ? 'sel' : ''}" role="option" aria-selected="${i === sel}">
           <span class="ico" style="background:${t.tp}22" aria-hidden="true">${t.icon}</span>
-          <span><b>${t.title}</b><br><span class="meta">${VCS.catById[t.cat].name} · ${t.level} · ${t.summary}</span></span></a>`).join('')
+          <span><b>${t.title}</b><br><span class="meta">${(VCS.placeOf(t.id).home || {}).area ? VCS.placeOf(t.id).home.subject.name + ' › ' + VCS.placeOf(t.id).home.area.name : VCS.catById[t.cat].name} · ${t.level} · ${t.summary}</span></span></a>`).join('')
         : '<div class="vcs-search-empty">No topic matches. Try a term like "partition", "gini" or "join".</div>';
     }
     function openSearch() { search.classList.add('open'); input.value = ''; sel = 0; renderResults(); setTimeout(() => input.focus(), 10); }
@@ -129,15 +139,18 @@
       const a = e.target.closest('[data-act]');
       if (!a) return;
       const act = a.dataset.act;
-      if (act === 'menu') document.body.classList.toggle('side-open');
+      if (act === 'menu') {
+        if (window.innerWidth > 1000 && !a.classList.contains('vcs-overlay')) { const hid = document.body.classList.toggle('side-hidden'); VCS.store.set('sideHidden', hid, true); a.setAttribute('aria-expanded', String(!hid)); }
+        else document.body.classList.toggle('side-open');
+      }
       else if (act === 'search') openSearch();
       else if (act === 'theme') VCS.theme.toggle();
       else if (act === 'cat') {
         const box = a.parentElement; box.classList.toggle('collapsed');
         a.setAttribute('aria-expanded', !box.classList.contains('collapsed'));
-        const col = VCS.store.get('collapsed', []); const id = box.dataset.cat;
+        const col = VCS.store.get('sideCollapsed', null) || VCS.subjects.map(x => x.id); const id = box.dataset.cat;
         const i = col.indexOf(id); if (i >= 0) col.splice(i, 1); else col.push(id);
-        VCS.store.set('collapsed', col, true);
+        VCS.store.set('sideCollapsed', col, true);
       }
     });
     side.addEventListener('click', e => { if (e.target.closest('a')) document.body.classList.remove('side-open'); });

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subjects — mathematics, algorithms, data science, machine learning, systems and more | VisualCS</title>
+  <meta name="description" content="Browse VisualCS by subject: mathematics (statistics, linear algebra, graph theory), algorithms, data science, machine learning and deep learning, AI, computer systems, compilers, databases and software engineering — each topic with simulations, worked examples, model answers and quizzes.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/subjects.html">
+  <meta property="og:title" content="VisualCS — browse by subject">
+  <meta property="og:description" content="Computer science and its mathematics, organised by subject and area, explained visually with interactive simulations.">
+  <meta property="og:image" content="https://thevindufernando2003.github.io/visualcs/assets/og/index.jpg">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .subj-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 1.4rem; }
+    .subj { margin: 0 0 2.2rem; scroll-margin-top: 80px; }
+    .subj > h2 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .3rem; font-size: 1.5rem; }
+    .subj > h2 .bar { width: 6px; height: 1.6rem; border-radius: 3px; background: var(--sc); }
+    .subj > p { margin: 0 0 .9rem; color: var(--muted); }
+    .areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+    .area { border-top: 4px solid var(--sc); display: flex; flex-direction: column; scroll-margin-top: 80px; }
+    .area h3 { margin: 0 0 .5rem; font-size: 1.08rem; }
+    .area ul { list-style: none; padding: 0; margin: 0; }
+    .area li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; border-bottom: 1px dashed var(--border); font-size: .93rem; }
+    .area li:last-child { border-bottom: 0; }
+    .area li.cross a { font-style: italic; }
+    .area li .r { margin-left: auto; font-size: .76rem; color: var(--muted); white-space: nowrap; }
+    .area .foot { margin-top: auto; padding-top: .5rem; font-size: .82rem; color: var(--muted); }
+    .soon-list { margin: .8rem 0 0; color: var(--muted); font-size: .9rem; }
+    .soon-list span { display: inline-block; margin: .15rem .3rem .15rem 0; padding: .15rem .55rem; border-radius: 999px; background: var(--surface-2); }
+  </style>
+</head>
+<body data-page="subjects">
+  <main class="vcs-main" id="main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#4338ca;--ts:#0891b2">
+        <h1>🗂️ Browse by subject</h1>
+        <p class="tagline">Everything is organised by what it is about: a subject (such as Mathematics), its areas (Statistics, Linear Algebra, Graph Theory…) and the topics inside. Topics that belong to more than one area are listed in each, marked ↗, so Dijkstra’s algorithm is reachable from Graph Theory, Algorithms and AI search alike.</p>
+      </header>
+      <nav class="subj-nav" id="subj-nav" aria-label="Subjects"></nav>
+      <div id="subjects"></div>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script>
+  (function () {
+    const nav = document.getElementById('subj-nav'), out = document.getElementById('subjects');
+    nav.innerHTML = VCS.subjects.map(s => `<a class="chip" href="#${s.id}">${s.icon} ${s.name}</a>`).join('');
+    const li = (id, cross) => {
+      const t = VCS.topicById[id]; if (!t) return '';
+      const home = VCS.placeOf(id).home, r = VCS.progress.readiness ? VCS.progress.readiness(id) : 0;
+      return `<li class="${cross ? 'cross' : ''}">${VCS.progress.isDone(id) ? '✅' : `<span aria-hidden="true">${t.icon}</span>`}<a href="${VCS.url(t.path)}">${t.title}</a><span class="r">${cross ? '↗ ' + home.subject.name : r + '%'}</span></li>`;
+    };
+    out.innerHTML = VCS.subjects.map(s => {
+      const n = new Set(s.areas.flatMap(a => a.topics)).size;
+      return `<section class="subj" id="${s.id}" style="--sc:${s.color}">
+        <h2><span class="bar"></span>${s.icon} ${s.name} <span class="faint" style="font-size:.9rem;font-weight:600">${n} topic${n === 1 ? '' : 's'}</span></h2>
+        <p>${s.blurb}</p>
+        <div class="areas">${s.areas.map(a => `<article class="card area" id="${s.id}-${a.id}">
+          <h3>${a.name}</h3><ul>${a.topics.map(id => li(id, false)).join('')}${a.also.map(id => li(id, true)).join('')}</ul>
+          <div class="foot">${a.topics.length} here${a.also.length ? ` · ${a.also.length} linked from other subjects` : ''}</div></article>`).join('')}</div>
+        ${s.plan && s.plan.length ? `<div class="soon-list">Being written next: ${s.plan.map(p => `<span>⏳ ${p}</span>`).join('')}</div>` : ''}
+      </section>`;
+    }).join('');
+  })();
+  </script>
+</body>
+</html>

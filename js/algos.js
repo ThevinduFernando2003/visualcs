@@ -529,3 +529,242 @@
   }
   VCS.ml = { mean, sd, solve, polyFit, mse, truth, makeData, shuffle, folds, stratified, crossVal };
 })();
+
+/* ---- Shared grammar helpers (languages & compilers topics) ---- */
+(function () {
+  const VCS = window.VCS;
+  const isNT = s => /^[A-Z][A-Za-z']*$/.test(s);
+  /** Grammar text: one nonterminal per line, "A -> x y | z" (ε for empty); symbols separated by spaces. */
+  function grammar(text) {
+    const rules = [];
+    text.trim().split('\n').forEach(line => { const [l, r] = line.split('->').map(s => s.trim()); r.split('|').forEach(alt => rules.push([l, alt.trim() === 'ε' ? [] : alt.trim().split(/\s+/)])); });
+    const nts = [...new Set(rules.map(r => r[0]))], terms = [...new Set(rules.flatMap(r => r[1]).filter(s => !isNT(s)))];
+    return { rules, start: rules[0][0], nts, terms };
+  }
+  const ruleStr = r => `${r[0]} → ${r[1].join(' ') || 'ε'}`;
+  const show = g => g.nts.map(A => `${A} → ${g.rules.filter(r => r[0] === A).map(r => r[1].join(' ') || 'ε').join(' | ')}`);
+  VCS.gram = { isNT, grammar, ruleStr, show };
+})();
+
+/* RPAL subset: lexer, recursive-descent parser (AST), standardizer (ST), control structures and the CSE machine — shared by the standardization and CSE machine topics */
+(function () {
+  const VCS = window.VCS;
+  const KW = new Set(['let', 'in', 'fn', 'where', 'aug', 'or', 'not', 'gr', 'ge', 'ls', 'le', 'eq', 'ne', 'true', 'false', 'nil', 'dummy', 'within', 'and', 'rec']);
+  const SYM = { '>=': 'ge', '<=': 'le', '>': 'gr', '<': 'ls', '~=': 'ne' };
+  function lex(src) {
+    const out = [], re = /\s*(?:(\/\/[^\n]*)|([A-Za-z][A-Za-z0-9_]*)|(\d+)|('(?:[^'\\]|\\.)*')|(->|\*\*|>=|<=|~=|[-+*\/<>&.@=|(),]))/y;
+    let m, i = 0;
+    while (i < src.length) {
+      if (!src.slice(i).trim()) break;
+      re.lastIndex = i; m = re.exec(src); if (!m) throw new Error(`unexpected character “${src.slice(i).trim()[0]}”`);
+      i = re.lastIndex; if (m[1]) continue;
+      if (m[2]) out.push(KW.has(m[2]) ? { t: m[2], v: m[2] } : { t: 'id', v: m[2] });
+      else if (m[3]) out.push({ t: 'int', v: +m[3] });
+      else if (m[4]) out.push({ t: 'str', v: m[4].slice(1, -1).replace(/\\n/g, '\n').replace(/\\t/g, '\t') });
+      else out.push({ t: SYM[m[5]] || m[5], v: m[5] });
+    }
+    out.push({ t: '$', v: '' }); return out;
+  }
+  const N = (label, ...kids) => ({ label, kids });
+  const leaf = tk => N(tk.t === 'id' ? `<ID:${tk.v}>` : tk.t === 'int' ? `<INT:${tk.v}>` : tk.t === 'str' ? `<STR:'${tk.v}'>` : `<${tk.t}>`);
+  /** Parse RPAL (subset without the 'as' type tests) into the standard RPAL AST. */
+  function parse(src) {
+    const ts = lex(src); let p = 0;
+    const peek = () => ts[p].t, eat = t => { if (ts[p].t !== t) throw new Error(`expected “${t}” but saw “${ts[p].v || 'end'}” (token ${p + 1})`); return ts[p++]; };
+    const RN = new Set(['id', 'int', 'str', 'true', 'false', 'nil', 'dummy', '(']);
+    function E() {
+      if (peek() === 'let') { p++; const d = D(); eat('in'); return N('let', d, E()); }
+      if (peek() === 'fn') { p++; const vs = []; do vs.push(Vb()); while (peek() !== '.'); eat('.'); return N('lambda', ...vs, E()); }
+      return Ew();
+    }
+    function Ew() { const t = T(); if (peek() === 'where') { p++; return N('where', t, Dr()); } return t; }
+    function T() { const xs = [Ta()]; while (peek() === ',') { p++; xs.push(Ta()); } return xs.length > 1 ? N('tau', ...xs) : xs[0]; }
+    function Ta() { let a = Tc(); while (peek() === 'aug') { p++; a = N('aug', a, Tc()); } return a; }
+    function Tc() { const b = B(); if (peek() === '->') { p++; const x = Tc(); eat('|'); return N('->', b, x, Tc()); } return b; }
+    function B() { let a = Bt(); while (peek() === 'or') { p++; a = N('or', a, Bt()); } return a; }
+    function Bt() { let a = Bs(); while (peek() === '&') { p++; a = N('&', a, Bs()); } return a; }
+    function Bs() { if (peek() === 'not') { p++; return N('not', Bp()); } return Bp(); }
+    function Bp() { const a = A(); const op = peek(); if (['gr', 'ge', 'ls', 'le', 'eq', 'ne'].includes(op)) { p++; return N(op, a, A()); } return a; }
+    function A() {
+      let a; if (peek() === '+') { p++; a = At(); } else if (peek() === '-') { p++; a = N('neg', At()); } else a = At();
+      while (peek() === '+' || peek() === '-') { const op = ts[p++].t; a = N(op, a, At()); } return a;
+    }
+    function At() { let a = Af(); while (peek() === '*' || peek() === '/') { const op = ts[p++].t; a = N(op, a, Af()); } return a; }
+    function Af() { const a = Ap(); if (peek() === '**') { p++; return N('**', a, Af()); } return a; }
+    function Ap() { let a = R(); while (peek() === '@') { p++; const f = leaf(eat('id')); a = N('@', a, f, R()); } return a; }
+    function R() { let a = Rn(); while (RN.has(peek())) a = N('gamma', a, Rn()); return a; }
+    function Rn() {
+      const k = peek();
+      if (k === '(') { p++; const e = E(); eat(')'); return e; }
+      if (RN.has(k)) return leaf(ts[p++]);
+      throw new Error(`expected an operand but saw “${ts[p].v || 'end'}” (token ${p + 1})`);
+    }
+    function D() { const a = Da(); if (peek() === 'within') { p++; return N('within', a, D()); } return a; }
+    function Da() { const xs = [Dr()]; while (peek() === 'and') { p++; xs.push(Dr()); } return xs.length > 1 ? N('and', ...xs) : xs[0]; }
+    function Dr() { if (peek() === 'rec') { p++; return N('rec', Db()); } return Db(); }
+    function Db() {
+      if (peek() === '(') { p++; const d = D(); eat(')'); return d; }
+      const id = leaf(eat('id'));
+      if (peek() === '=' || peek() === ',') { const vl = [id]; while (peek() === ',') { p++; vl.push(leaf(eat('id'))); } eat('='); return N('=', vl.length > 1 ? N(',', ...vl) : id, E()); }
+      const vs = []; do vs.push(Vb()); while (peek() !== '='); eat('='); return N('function_form', id, ...vs, E());
+    }
+    function Vb() {
+      if (peek() === 'id') return leaf(ts[p++]);
+      eat('('); if (peek() === ')') { p++; return N('()'); }
+      const vl = [leaf(eat('id'))]; while (peek() === ',') { p++; vl.push(leaf(eat('id'))); } eat(')'); return vl.length > 1 ? N(',', ...vl) : vl[0];
+    }
+    const ast = E(); if (peek() !== '$') throw new Error(`unexpected “${ts[p].v}” after the end of the program (token ${p + 1})`);
+    return { ast, tokens: ts.length - 1 };
+  }
+  const clone = n => ({ label: n.label, kids: n.kids.map(clone) });
+  const size = n => 1 + n.kids.reduce((s, k) => s + size(k), 0);
+  /** RPAL's dot-indented tree listing. */
+  const dots = (n, d = 0) => [('.'.repeat(d)) + n.label, ...n.kids.flatMap(k => dots(k, d + 1))];
+  const RULES = {
+    let: 'let(= (X, E), P)  ⇒  γ(λ(X, P), E)',
+    where: 'where(P, = (X, E))  ⇒  γ(λ(X, P), E)',
+    function_form: 'fcn_form(P, V₁ … Vₙ, E)  ⇒  =(P, λ(V₁, … λ(Vₙ, E)))',
+    lambda: 'λ(V₁ … Vₙ, E)  ⇒  λ(V₁, λ(V₂, … E))',
+    within: 'within(=(X₁, E₁), =(X₂, E₂))  ⇒  =(X₂, γ(λ(X₁, E₂), E₁))',
+    and: 'and(=(X₁, E₁) … =(Xₙ, Eₙ))  ⇒  =(,(X₁ … Xₙ), τ(E₁ … Eₙ))',
+    rec: 'rec(=(X, E))  ⇒  =(X, γ(Y*, λ(X, E)))',
+    '@': '@(E₁, N, E₂)  ⇒  γ(γ(N, E₁), E₂)'
+  };
+  /** Post-order standardization; records every rewrite with a snapshot. */
+  function standardize(ast) {
+    const root = { label: 'ROOT', kids: [clone(ast)] }, steps = [];
+    const lam = (vs, body) => vs.reduceRight((b, v) => N('lambda', v, b), body);
+    function st(n) {
+      n.kids.forEach(st);
+      const k = n.kids; let out = null;
+      if (n.label === 'let' && k[0].label === '=') out = N('gamma', N('lambda', k[0].kids[0], k[1]), k[0].kids[1]);
+      else if (n.label === 'where' && k[1].label === '=') out = N('gamma', N('lambda', k[1].kids[0], k[0]), k[1].kids[1]);
+      else if (n.label === 'function_form') out = N('=', k[0], lam(k.slice(1, -1), k[k.length - 1]));
+      else if (n.label === 'lambda' && k.length > 2) out = lam(k.slice(0, -1), k[k.length - 1]);
+      else if (n.label === 'within') out = N('=', k[1].kids[0], N('gamma', N('lambda', k[0].kids[0], k[1].kids[1]), k[0].kids[1]));
+      else if (n.label === 'and') out = N('=', N(',', ...k.map(d => d.kids[0])), N('tau', ...k.map(d => d.kids[1])));
+      else if (n.label === 'rec') out = N('=', clone(k[0].kids[0]), N('gamma', N('<Y*>'), N('lambda', k[0].kids[0], k[0].kids[1])));
+      else if (n.label === '@') out = N('gamma', N('gamma', k[1], k[0]), k[2]);
+      if (out) {
+        const rule = n.label, before = clone(n); n.label = out.label; n.kids = out.kids; n.mark = steps.length + 1;
+        steps.push({ rule, text: RULES[rule], before, after: clone(n), tree: clone(root.kids[0]), node: n });
+      }
+    }
+    st(root.kids[0]);
+    return { st: root.kids[0], steps };
+  }
+  /** Flatten a standardized tree into control structures δ0, δ1, … */
+  function control(stree) {
+    const deltas = [];
+    function make(n) { const k = deltas.length, d = { k, items: [] }; deltas.push(d); flat(n, d.items); return k; }
+    function flat(n, out) {
+      const L = n.label;
+      if (L === 'lambda') { const v = n.kids[0], vars = v.label === ',' ? v.kids.map(x => x.label.slice(4, -1)) : v.label === '()' ? ['()'] : [v.label.slice(4, -1)]; const it = { t: 'lambda', vars, k: -1 }; out.push(it); it.k = make(n.kids[1]); return; }
+      if (L === '->') { const th = { t: 'delta', k: -1 }, el = { t: 'delta', k: -1 }; out.push(th, el, { t: 'beta' }); th.k = make(n.kids[1]); el.k = make(n.kids[2]); flat(n.kids[0], out); return; }
+      if (L === 'tau') { out.push({ t: 'tau', n: n.kids.length }); n.kids.forEach(c => flat(c, out)); return; }
+      if (L === 'gamma') { out.push({ t: 'gamma' }); n.kids.forEach(c => flat(c, out)); return; }
+      let m;
+      if ((m = /^<ID:(.*)>$/.exec(L))) { out.push({ t: 'id', v: m[1] }); return; }
+      if ((m = /^<INT:(.*)>$/.exec(L))) { out.push({ t: 'val', v: +m[1] }); return; }
+      if ((m = /^<STR:'([\s\S]*)'>$/.exec(L))) { out.push({ t: 'val', v: { str: m[1] } }); return; }
+      if (L === '<true>' || L === '<false>') { out.push({ t: 'val', v: L === '<true>' }); return; }
+      if (L === '<nil>') { out.push({ t: 'val', v: { tuple: [] } }); return; }
+      if (L === '<dummy>') { out.push({ t: 'val', v: { dummy: 1 } }); return; }
+      if (L === '<Y*>') { out.push({ t: 'ystar' }); return; }
+      if (['neg', 'not'].includes(L)) { out.push({ t: 'uop', op: L }); flat(n.kids[0], out); return; }
+      out.push({ t: 'op', op: L }); n.kids.forEach(c => flat(c, out));
+    }
+    make(stree); return deltas;
+  }
+  const isTup = v => v && typeof v === 'object' && Array.isArray(v.tuple);
+  function show(v) {
+    if (v == null) return '?';
+    if (typeof v === 'number') return String(v);
+    if (typeof v === 'boolean') return v ? 'true' : 'false';
+    if (v.str != null) return v.str;
+    if (v.dummy) return 'dummy';
+    if (isTup(v)) return v.tuple.length ? '(' + v.tuple.map(show).join(', ') + ')' : 'nil';
+    if (v.clo) return `[λ${v.clo.vars.join(',')} δ${v.clo.k} e${v.env.id}]`;
+    if (v.eta) return `[η${v.eta.vars.join(',')} δ${v.eta.k} e${v.env.id}]`;
+    if (v.ystar) return 'Y*';
+    if (v.prim) return v.args.length ? `${v.prim}(${v.args.map(show).join(',')})` : v.prim;
+    if (v.env) return `e${v.env.id}`;
+    return '?';
+  }
+  const showItem = it => it.t === 'lambda' ? `λ${it.k}^${it.vars.join(',')}` : it.t === 'delta' ? `δ${it.k}` : it.t === 'beta' ? 'β' : it.t === 'tau' ? `τ${it.n}` : it.t === 'gamma' ? 'γ' : it.t === 'id' ? it.v : it.t === 'val' ? (typeof it.v === 'object' && it.v.str != null ? `'${it.v.str}'` : show(it.v)) : it.t === 'ystar' ? 'Y*' : it.t === 'env' ? `e${it.e.id}` : it.op;
+  const PRIMS = { Print: 1, print: 1, Order: 1, Null: 1, Isinteger: 1, Istuple: 1, Isstring: 1, Stem: 1, Stern: 1, Conc: 2, ItoS: 1 };
+  /** Run the CSE machine; returns every step (rule, control, stack, env) and the printed output. */
+  function run(deltas, limit = 4000) {
+    let envId = 0; const env0 = { id: envId++, vars: {}, parent: null, prims: true };
+    const envs = [env0]; const lookup = (e, x) => { for (let q = e; q; q = q.parent) if (x in q.vars) return q.vars[x]; if (x in PRIMS) return { prim: x, args: [] }; throw new Error(`unbound identifier ${x}`); };
+    const C = [{ t: 'env', e: env0 }, ...deltas[0].items], S = [{ env: env0 }], out = [], steps = [];
+    let cur = env0, guard = 0;
+    const snap = (rule, note) => steps.push({ rule, note, C: C.map(showItem), S: S.map(show), env: cur.id });
+    snap(0, 'start: e0 on control and stack, δ0 loaded');
+    function prim(f, args) {
+      const a = args[0];
+      switch (f) {
+        case 'Print': case 'print': out.push(show(a)); return { dummy: 1 };
+        case 'Order': if (!isTup(a)) throw new Error('Order needs a tuple'); return a.tuple.length;
+        case 'Null': return isTup(a) && !a.tuple.length;
+        case 'Isinteger': return typeof a === 'number'; case 'Istuple': return isTup(a); case 'Isstring': return a && a.str != null;
+        case 'Stem': return { str: a.str.slice(0, 1) }; case 'Stern': return { str: a.str.slice(1) };
+        case 'Conc': return { str: args[0].str + args[1].str }; case 'ItoS': return { str: String(a) };
+      }
+    }
+    const BIN = {
+      '+': (a, b) => a + b, '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => Math.trunc(a / b), '**': (a, b) => a ** b,
+      gr: (a, b) => a > b, ge: (a, b) => a >= b, ls: (a, b) => a < b, le: (a, b) => a <= b,
+      eq: (a, b) => (a && a.str != null ? a.str === b.str : a === b), ne: (a, b) => (a && a.str != null ? a.str !== b.str : a !== b),
+      or: (a, b) => a || b, '&': (a, b) => a && b, aug: (a, b) => ({ tuple: [...a.tuple, b] })
+    };
+    while (C.length && guard++ < limit) {
+      const it = C.pop();
+      if (it.t === 'val') { S.push(it.v); snap(1, `push ${showItem(it)}`); continue; }
+      if (it.t === 'id') { S.push(lookup(cur, it.v)); snap(1, `look up ${it.v} in e${cur.id} → ${show(S[S.length - 1])}`); continue; }
+      if (it.t === 'ystar') { S.push({ ystar: 1 }); snap(1, 'push Y*'); continue; }
+      if (it.t === 'lambda') { S.push({ clo: it, env: cur }); snap(2, `closure λ${it.k} captures e${cur.id}`); continue; }
+      if (it.t === 'env') {
+        const v = S.pop(), mk = S.pop(); if (!mk || !mk.env) throw new Error('environment mismatch'); S.push(v);
+        for (let j = S.length - 1; j >= 0; j--) if (S[j] && S[j].env && !S[j].clo && !S[j].eta) { cur = S[j].env; break; }
+        snap(5, `exit e${it.e.id}; current environment e${cur.id}`); continue;
+      }
+      if (it.t === 'gamma') {
+        const f = S.pop(), x = S.pop();
+        if (f && f.clo) {
+          const e = { id: envId++, vars: {}, parent: f.env }; envs.push(e); const vs = f.clo.vars;
+          if (vs.length === 1) { if (vs[0] !== '()') e.vars[vs[0]] = x; } else { if (!isTup(x) || x.tuple.length !== vs.length) throw new Error('tuple size mismatch'); vs.forEach((v, j) => { e.vars[v] = x.tuple[j]; }); }
+          cur = e; C.push({ t: 'env', e }); S.push({ env: e }); C.push(...deltas[f.clo.k].items);
+          snap(vs.length === 1 ? 4 : 11, `apply λ${f.clo.k}: new e${e.id} [${vs.map(v => v + '=' + show(e.vars[v])).join(', ')}] parent e${f.env.id}`); continue;
+        }
+        if (f && f.ystar) { S.push({ eta: x.clo, env: x.env }); snap(12, `Y* turns λ${x.clo.k} into η${x.clo.k}`); continue; }
+        if (f && f.eta) { S.push(x, f, { clo: f.eta, env: f.env }); C.push({ t: 'gamma' }, { t: 'gamma' }); snap(13, `η${f.eta.k} unfolds: λ${f.eta.k} applied to η${f.eta.k}, then to ${show(x)}`); continue; }
+        if (isTup(f)) { S.push(f.tuple[x - 1]); snap(10, `select element ${x} of the tuple`); continue; }
+        if (f && f.prim) { const args = [...f.args, x]; if (args.length < PRIMS[f.prim]) { S.push({ prim: f.prim, args }); snap(3, `${f.prim} waits for more arguments`); } else { S.push(prim(f.prim, args)); snap(3, `${f.prim}(${args.map(show).join(', ')}) → ${show(S[S.length - 1])}`); } continue; }
+        throw new Error(`cannot apply ${show(f)}`);
+      }
+      if (it.t === 'op') { const a = S.pop(), b = S.pop(); const v = BIN[it.op](a, b); S.push(v); snap(6, `${show(a)} ${it.op} ${show(b)} → ${show(v)}`); continue; }
+      if (it.t === 'uop') { const a = S.pop(); S.push(it.op === 'neg' ? -a : !a); snap(7, `${it.op} ${show(a)}`); continue; }
+      if (it.t === 'beta') { const b = S.pop(), el = C.pop(), th = C.pop(), pick = b ? th : el; C.push(...deltas[pick.k].items); snap(8, `condition ${show(b)} → take δ${pick.k}`); continue; }
+      if (it.t === 'tau') { const vs = []; for (let j = 0; j < it.n; j++) vs.push(S.pop()); S.push({ tuple: vs }); snap(9, `build tuple ${show(S[S.length - 1])}`); continue; }
+      throw new Error('bad control item');
+    }
+    if (C.length) throw new Error(`stopped after ${limit} steps`);
+    return { steps, out, result: S.length ? S[S.length - 1] : null, envs: envs.length };
+  }
+  const CSE_RULES = { 1: 'name/constant → push value', 2: 'λ → push closure with current env', 3: 'γ on a built-in → apply it', 4: 'γ on a closure → new env, load δ', 5: 'env marker → exit environment', 6: 'binary operator', 7: 'unary operator', 8: 'β → choose a branch', 9: 'τn → build a tuple', 10: 'γ on a tuple → select', 11: 'γ on λ with a tuple of names → bind each', 12: 'γ on Y* → η closure', 13: 'γ on η → unfold recursion' };
+  const PROGRAMS = {
+    fact: 'let rec Fact N = N eq 0 -> 1 | N * Fact (N - 1) in Print (Fact 5)',
+    and: 'let X = 3 and Y = 4 in X * X + Y * Y',
+    within: 'let K = 2 within Area R = K * R * R in Area 5',
+    at: 'let Sub X Y = X - Y in 10 @Sub 4',
+    where: 'Sq 3 + Sq 4 where Sq x = x * x',
+    tuple: 'let T = (2, 5, 9) in T 2 + Order T'
+  };
+  function pipeline(src) {
+    const P = parse(src), S = standardize(P.ast), D = control(S.st); let R = null, err = null;
+    try { R = run(D); } catch (e) { err = e.message; }
+    return { ast: P.ast, tokens: P.tokens, st: S.st, steps: S.steps, deltas: D, run: R, err };
+  }
+  VCS.rpal = { lex, parse, standardize, control, run, pipeline, dots, size, clone, show, showItem, RULES, CSE_RULES, PROGRAMS };
+})();

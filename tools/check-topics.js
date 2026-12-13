@@ -51,9 +51,8 @@ VCS.paths.forEach(p => p.steps.forEach(s => need(pathIds.has(s), `path ${p.id}: 
 VCS.topics.forEach(t => [...t.prereq, ...t.related].forEach(r => need(pathIds.has(r), `${t.id}: unknown linked topic ${r}`)));
 
 // curriculum: every module topic must exist; 'complete' modules need ≥ 1 topic and no plan left
-for (const sem of VCS.semesters || []) for (const m of sem.modules) {
-  for (const id of m.topics) need(VCS.topicById[id], `semester ${sem.n} / ${m.name}: unknown topic id ${id}`);
-  if (m.status === 'complete') need(m.topics.length > 0, `semester ${sem.n} / ${m.name}: complete but has no topics`);
-}
+for (const s of VCS.subjects || []) for (const a of s.areas) for (const id of [...a.topics, ...a.also]) need(VCS.topicById[id], `subject ${s.id} / ${a.id}: unknown topic id ${id}`);
+for (const t of VCS.topics) need(VCS.placeOf(t.id).home, `topic ${t.id} has no home area in VCS.subjects`);
+for (const c of VCS.connections || []) need(VCS.topicById[c[0]] && VCS.topicById[c[1]], `connection ${c[0]} ↔ ${c[1]}: unknown topic`);
 if (errors.length) { console.error(errors.map(e => '✘ ' + e).join('\n')); console.error(`\n${errors.length} problem(s).`); process.exit(1); }
 console.log(`✔ All ${VCS.topics.length} topics have sections A–M, ≥ 10 quiz questions, pages and simulations.`);

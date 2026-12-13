@@ -23,6 +23,7 @@
     { id: 'iot', name: 'IoT & Embedded Systems', short: 'IoT', color: '#16a34a', icon: '📡', blurb: 'Microcontrollers meet the physical world: pins, timers, ADCs, buses, protocols, sensors and batteries.' },
     { id: 'mathematics', name: 'Mathematics & Statistics', short: 'Maths', color: '#c2410c', icon: '∑', blurb: 'The maths behind engineering and data: statistics, transforms, linear algebra, optimisation.' },
     { id: 'algorithms-theory', name: 'Algorithms & Theory', short: 'Theory', color: '#4d7c0f', icon: '🧩', blurb: 'Graphs, automata, complexity and the algorithms that run underneath everything.' },
+    { id: 'languages-compilers', name: 'Programming Languages & Compilers', short: 'PL', color: '#a21caf', icon: '🔤', blurb: 'From characters to running programs: scanning, grammars, parsing, syntax trees, attribute grammars and abstract machines.' },
     { id: 'artificial-intelligence', name: 'Artificial Intelligence', short: 'AI', color: '#be123c', icon: '🦾', blurb: 'Search, planning, decision making under uncertainty and language.' },
     { id: 'humanities-management', name: 'Management & Professional', short: 'Mgmt', color: '#a16207', icon: '💼', blurb: 'Economics, management, people and professional practice for engineers.' }
   ];
@@ -438,7 +439,39 @@
     T('shap-explainability', 'Explainable ML: Shapley Values & SHAP Plots', 'machine-learning', '🔬', '#0f766e', '#dc2626',
       'Explain any prediction fairly: enumerate all 16 feature coalitions of a credit-risk model, watch permutation sampling converge to the exact Shapley values, and read waterfall, beeswarm, importance and dependence plots that always add up.',
       ['shap', 'shapley values', 'explainable ai', 'xai', 'interpretability', 'feature importance', 'waterfall plot', 'beeswarm', 'dependence plot', 'treeshap', 'kernelshap', 'lime', 'model explanation'],
-      ['gradient-boosting', 'logistic-regression'], ['gradient-boosting', 'data-ethics'], 40)
+      ['gradient-boosting', 'logistic-regression'], ['gradient-boosting', 'data-ethics'], 40),
+    T('lexical-analysis', 'Lexical Analysis: Regex → NFA → DFA → Scanner', 'languages-compilers', '🔡', '#a21caf', '#2563eb',
+      'How a compiler reads characters: build a Thompson NFA from a regular expression, run it, determinise it with the subset construction, minimise the DFA and scan a line of code with maximal munch.',
+      ['lexical analysis', 'scanner', 'lexer', 'tokenizer', 'regular expression', 'regex', 'nfa', 'dfa', 'thompson construction', 'subset construction', 'dfa minimization', 'maximal munch', 'flex'],
+      [], ['cfg-derivations', 'python-memory'], 40),
+    T('cfg-derivations', 'Grammars, Derivations, Parse Trees & Ambiguity', 'languages-compilers', '🌳', '#a21caf', '#7c3aed',
+      'Derive a sentence leftmost and rightmost while the parse tree grows, catch an ambiguous grammar giving two trees and two answers, fix it with precedence layers, reduce useless rules and transduce trees to postfix and ASTs.',
+      ['context free grammar', 'cfg', 'derivation', 'leftmost derivation', 'rightmost derivation', 'parse tree', 'ambiguity', 'ambiguous grammar', 'precedence', 'associativity', 'grammar reduction', 'transduction grammar', 'bnf'],
+      ['lexical-analysis'], ['lexical-analysis', 'binary-trees'], 40),
+    T('ll1-parsing', 'LL(1) Parsing: FIRST, FOLLOW & Parse Tables', 'languages-compilers', '🎯', '#a21caf', '#2563eb',
+      'Compute FIRST and FOLLOW sets round by round, spot select-set conflicts, remove left recursion and left-factor, fill the LL(1) table and watch a stack-driven predictive parser grow the parse tree.',
+      ['ll(1)', 'll1', 'first set', 'follow set', 'select set', 'parse table', 'predictive parser', 'top down parsing', 'left recursion', 'left factoring', 'dangling else', 'nullable'],
+      ['cfg-derivations'], ['cfg-derivations', 'lexical-analysis'], 45),
+    T('recursive-descent', 'Recursive-Descent Parsing', 'languages-compilers', '🪆', '#a21caf', '#d97706',
+      'Run a real recursive-descent parser line by line: one procedure per nonterminal, a live call stack and token pointer, loops replacing tail recursion, productions written in post-order and precise syntax errors.',
+      ['recursive descent', 'top down parser', 'hand written parser', 'call stack', 'lookahead', 'regular right part grammar', 'ebnf', 'syntax error', 'predictive parsing', 'procedures'],
+      ['ll1-parsing'], ['ll1-parsing', 'cfg-derivations'], 40),
+    T('ast-construction', 'Building Abstract Syntax Trees (Stack of Trees)', 'languages-compilers', '🏗️', '#a21caf', '#16a34a',
+      'Watch a parser build an AST bottom-up: Read pushes leaves, BuildTree pops subtrees and pushes operator nodes. Compare the lean AST with the bulky derivation tree, see associativity emerge and evaluate in post-order.',
+      ['abstract syntax tree', 'ast', 'buildtree', 'stack of trees', 'transduction grammar', 'derivation tree', 'concrete syntax tree', 'postfix', 'associativity', 'tree building', 'syntax directed translation'],
+      ['recursive-descent'], ['recursive-descent', 'binary-trees'], 35),
+    T('attribute-grammars', 'Attribute Grammars & Evaluation Order', 'languages-compilers', '🧮', '#a21caf', '#d97706',
+      'Decorate a parse tree with synthesized and inherited attributes, draw the functional dependency graph, and watch data-flow passes and lazy stack-based evaluation turn a binary numeral into its value.',
+      ['attribute grammar', 'synthesized attribute', 'inherited attribute', 'semantic rules', 'dependency graph', 'functional graph', 'data flow evaluation', 'lazy evaluation', 'static semantics', 'decorated tree', 'syntax directed definition'],
+      ['ast-construction'], ['ast-construction', 'cfg-derivations'], 35),
+    T('rpal-standardization', 'RPAL: Syntax Trees & Standardization', 'languages-compilers', '🌀', '#a21caf', '#2563eb',
+      'Parse a small functional language into an AST, then watch let, where, function definitions, within, and, rec and @ rewrite bottom-up into a standardized tree of applications (γ) and lambdas (λ) — a lambda-calculus term.',
+      ['rpal', 'standardization', 'standardized tree', 'gamma', 'lambda', 'lambda calculus', 'desugaring', 'y star', 'fixed point', 'currying', 'functional language'],
+      ['ast-construction'], ['attribute-grammars', 'ast-construction'], 40),
+    T('cse-machine', 'The CSE Machine: Control, Stack, Environments', 'languages-compilers', '⚙️', '#a21caf', '#16a34a',
+      'Execute functional programs on an abstract machine: flatten the standardized tree into control structures, then step through the 13 rules — closures, environments, conditionals, tuples and Y*/η recursion — until 5! = 120 is printed.',
+      ['cse machine', 'control stack environment', 'abstract machine', 'closure', 'environment', 'lexical scoping', 'control structure', 'eta closure', 'y star', 'operational semantics', 'interpreter'],
+      ['rpal-standardization'], ['rpal-standardization', 'python-memory'], 45)
   ];
 
   VCS.paths = [
@@ -458,55 +491,184 @@
     { id: 'datasci', name: 'Data science workflow', desc: 'Collect → clean → describe → relate → test → show → decide → do it fairly.', steps: ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'prescriptive-analytics', 'data-ethics'] },
     { id: 'linalg', name: 'Linear algebra from axioms to PCA', desc: 'Fields → spaces → elimination → maps → orthogonality → eigenvalues → ODEs → SVD and PCA.', steps: ['groups-fields', 'vector-spaces', 'gaussian-elimination', 'linear-transformations', 'gram-schmidt', 'eigenvalues', 'linear-odes', 'svd-pca'] },
     { id: 'mlexp', name: 'Machine learning done properly', desc: 'Bayes limit → honest evaluation → bias–variance → features → optimisers → boosting → imbalance → explanations.', steps: ['bayes-optimal', 'cross-validation', 'bias-variance', 'feature-engineering', 'gradient-descent', 'gradient-boosting', 'imbalanced-data', 'shap-explainability'] },
+    { id: 'compiler', name: 'From source text to a running program', desc: 'Scanner → grammar → LL(1) → recursive descent → AST → attributes → standardization → CSE machine.', steps: ['lexical-analysis', 'cfg-derivations', 'll1-parsing', 'recursive-descent', 'ast-construction', 'attribute-grammars', 'rpal-standardization', 'cse-machine'] },
     { id: 'iot', name: 'Build an IoT device', desc: 'Architecture → pins → timers → ADC → buses → MQTT → sensors → battery.', steps: ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'] },
     { id: 'ai', name: 'Classical AI', desc: 'Search for a path, plan with actions, then decide under uncertainty.', steps: ['search-algorithms', 'ai-planning', 'mdp-value-iteration'] },
     { id: 'graphs', name: 'Graph theory', desc: 'From matrices and walks to routes, colourings and trees.', steps: ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'] }
   ];
 
-  /* ---- Curriculum: semesters → modules → topics ----------------------------------------
-     A module lists the topic ids that cover it (new or shared). status: 'complete' when all of
-     its topics are built, 'planned' while it is still being written (plan = upcoming titles). */
-  const M = (code, name, cat, topics, status, plan) => ({ code, name, cat, topics: topics || [], status: status || 'planned', plan: plan || [] });
-  VCS.semesters = [
-    { n: 3, modules: [
-      M('CS1050', 'Computer Organization & Digital Design', 'computer-systems', ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor'], 'complete'),
-      M('CS2053', 'Computer Architecture', 'computer-systems', ['risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance'], 'complete'),
-      M('', 'Database Systems', 'sql', ['er-modeling', 'normalization', 'sql-joins', 'database-indexing', 'transactions'], 'complete'),
-      M('', 'Operating Systems', 'computer-systems', ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory'], 'complete'),
-      M('MA3014', 'Applied Statistics & Engineering Maths', 'mathematics', ['hypothesis-testing', 'laplace-transform'], 'complete'),
-      M('', 'Artificial Intelligence', 'artificial-intelligence', ['search-algorithms', 'ai-planning', 'mdp-value-iteration'], 'complete')
-    ] },
-    { n: 4, modules: [
-      M('', 'Data Science', 'data-science', ['sampling', 'data-preprocessing', 'descriptive-statistics', 'correlation', 'hypothesis-testing', 'data-visualization', 'regression', 'classification', 'kmeans', 'hierarchical-clustering', 'prescriptive-analytics', 'hadoop', 'spark', 'data-ethics'], 'complete'), M('MA2054', 'Graph Theory', 'algorithms-theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'], 'complete'),
-      M('', 'IoT Devices', 'iot', ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'], 'complete'), M('', 'Linear Algebra', 'mathematics', ['groups-fields', 'vector-spaces', 'gaussian-elimination', 'linear-transformations', 'gram-schmidt', 'eigenvalues', 'linear-odes', 'svd-pca'], 'complete'),
-      M('', 'Machine Learning', 'machine-learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes', 'bayes-optimal', 'cross-validation', 'bias-variance', 'feature-engineering', 'gradient-descent', 'gradient-boosting', 'imbalanced-data', 'shap-explainability'], 'complete'),
-      M('', 'Programming Languages', 'algorithms-theory', ['python-memory', 'python-generators'], 'planned'), M('', 'Software Engineering', 'software-engineering', ['git', 'sdlc'], 'planned'),
-      M('', 'Statistics', 'mathematics', [], 'planned'), M('', 'Theory of Computing', 'algorithms-theory', [], 'planned'),
-      M('', 'Sport & Sustainability (HM)', 'humanities-management', [], 'planned')
-    ] },
-    { n: 5, modules: [
-      M('', 'Business Economics', 'humanities-management', [], 'planned'), M('', 'Calculus', 'mathematics', [], 'planned'),
-      M('', 'Data Science & Engineering Project', 'software-engineering', ['http-lifecycle', 'docker', 'react-rendering', 'react-hooks'], 'planned'),
-      M('', 'Data Mining', 'data-mining', ['data-mining', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'apriori', 'association-rules', 'time-series'], 'planned'),
-      M('CS3630', 'Deep Neural Networks', 'deep-learning', ['neural-networks', 'cnn', 'transformers'], 'planned'),
-      M('', 'Numerical Methods', 'mathematics', [], 'planned'), M('', 'Operations Research', 'mathematics', [], 'planned'),
-      M('', 'Professional English', 'humanities-management', [], 'planned')
-    ] },
-    { n: 6, modules: [
-      M('', 'Data Visualization', 'data-mining', [], 'planned'), M('', 'Engineer & Society', 'humanities-management', [], 'planned'),
-      M('', 'Human–Computer Interaction', 'software-engineering', [], 'planned'), M('', 'Humanities Electives', 'humanities-management', [], 'planned')
-    ] },
-    { n: 7, modules: [
-      M('CS4523', 'Advanced Algorithms', 'algorithms-theory', [], 'planned'), M('CS4533', 'Parallel & Concurrent Programming', 'computer-systems', [], 'planned'),
-      M('CS4661', 'Natural Language Processing', 'artificial-intelligence', ['embeddings', 'transformers', 'rag'], 'planned'), M('CS4681', 'Advanced Machine Learning', 'machine-learning', [], 'planned'),
-      M('MA4160', 'Advanced Operational Research', 'mathematics', [], 'planned'), M('MN4063', 'Organizational Behaviour & Management', 'humanities-management', [], 'planned')
-    ] },
-    { n: 8, modules: [
-      M('', 'Big Data Analytics', 'data-engineering', ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka', 'data-warehousing'], 'planned'), M('', 'Compiler Design', 'algorithms-theory', [], 'planned'),
-      M('', 'Distributed Systems', 'computer-systems', [], 'planned'), M('', 'Human Resource Management', 'humanities-management', [], 'planned'),
-      M('', 'Quality Engineering', 'software-engineering', [], 'planned')
-    ] }
+  /* ---- Subjects: subject → area → topics ---------------------------------------------
+     The navigation tree. Each topic has one home area (topics); an area may also list topics
+     whose home is elsewhere (also) so a learner finds them from every angle. plan = areas
+     that are being written next. */
+  const A = (id, name, topics, also) => ({ id, name, topics, also: also || [] });
+  VCS.subjects = [
+    { id: 'mathematics', name: 'Mathematics', icon: '🧮', color: '#0d9488', blurb: 'Statistics, linear algebra, calculus and graph theory — the language every other subject is written in.', areas: [
+      A('statistics', 'Statistics & Probability', ['descriptive-statistics', 'sampling', 'correlation', 'hypothesis-testing'], ['bayes-optimal']),
+      A('linear-algebra', 'Linear Algebra', ['groups-fields', 'vector-spaces', 'gaussian-elimination', 'linear-transformations', 'gram-schmidt', 'eigenvalues', 'svd-pca']),
+      A('calculus', 'Calculus & Differential Equations', ['laplace-transform', 'linear-odes']),
+      A('graph-theory', 'Graph Theory', ['graph-representations', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'shortest-paths', 'minimum-spanning-trees', 'binary-trees'])
+    ], plan: ['Probability distributions & estimation', 'Numerical methods', 'Operations research'] },
+    { id: 'algorithms', name: 'Algorithms & Data Structures', icon: '🧭', color: '#ea580c', blurb: 'How to organise data and compute with it efficiently: trees, graphs, search and optimisation.', areas: [
+      A('graph-algorithms', 'Graph Algorithms', [], ['shortest-paths', 'minimum-spanning-trees', 'euler-paths', 'hamiltonian-tsp', 'graph-coloring', 'search-algorithms']),
+      A('trees', 'Trees & Indexing', [], ['binary-trees', 'database-indexing', 'decision-trees']),
+      A('theory', 'Languages & Automata', [], ['lexical-analysis', 'cfg-derivations', 'll1-parsing'])
+    ], plan: ['Theory of computing', 'Advanced algorithms'] },
+    { id: 'data-science', name: 'Data Science', icon: '📊', color: '#0891b2', blurb: 'From raw data to decisions: preparation, exploration, visualisation, mining patterns and handling data at scale.', areas: [
+      A('preparation', 'Data Preparation', ['data-preprocessing'], ['sampling', 'feature-engineering']),
+      A('exploration', 'Exploration & Visualisation', ['data-visualization'], ['descriptive-statistics', 'correlation']),
+      A('data-mining', 'Data Mining', ['data-mining', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'apriori', 'association-rules', 'time-series']),
+      A('decisions', 'Decisions & Ethics', ['prescriptive-analytics', 'data-ethics']),
+      A('big-data', 'Big Data Engineering', ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka', 'data-warehousing'])
+    ], plan: ['Data visualisation design'] },
+    { id: 'machine-learning', name: 'Machine Learning', icon: '🤖', color: '#7c3aed', blurb: 'Learning from data: supervised models, evaluation and theory, optimisation, and deep learning.', areas: [
+      A('supervised', 'Supervised Learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes', 'gradient-boosting']),
+      A('evaluation', 'Learning Theory & Evaluation', ['bayes-optimal', 'cross-validation', 'bias-variance', 'imbalanced-data', 'shap-explainability']),
+      A('optimisation', 'Optimisation & Features', ['gradient-descent', 'feature-engineering'], ['svd-pca']),
+      A('unsupervised', 'Unsupervised Learning', [], ['kmeans', 'dbscan', 'hierarchical-clustering', 'svd-pca']),
+      A('deep-learning', 'Deep Learning', ['neural-networks', 'cnn', 'transformers'])
+    ], plan: ['Advanced machine learning'] },
+    { id: 'ai', name: 'Artificial Intelligence', icon: '🧠', color: '#db2777', blurb: 'Agents that search, plan and act under uncertainty, and language systems built on embeddings.', areas: [
+      A('search-planning', 'Search, Planning & Decisions', ['search-algorithms', 'ai-planning', 'mdp-value-iteration']),
+      A('language', 'Language & LLM Systems', ['embeddings', 'rag'], ['transformers'])
+    ], plan: ['Natural language processing'] },
+    { id: 'systems', name: 'Computer Systems', icon: '🖥️', color: '#2563eb', blurb: 'From logic gates to processors, operating systems and embedded devices.', areas: [
+      A('digital-logic', 'Digital Logic', ['combinational-logic', 'binary-adders', 'sequential-logic', 'nanoprocessor']),
+      A('architecture', 'Computer Architecture', ['risc-v-isa', 'pipelining', 'branch-prediction', 'cache-memory', 'cpu-performance']),
+      A('os', 'Operating Systems', ['cpu-scheduling', 'process-synchronization', 'deadlocks', 'virtual-memory']),
+      A('embedded', 'Embedded Systems & IoT', ['iot-architecture', 'gpio-debouncing', 'timers-pwm', 'adc-conversion', 'serial-buses', 'mqtt', 'sensors-reliability', 'iot-power'])
+    ], plan: ['Parallel & concurrent programming', 'Distributed systems'] },
+    { id: 'languages', name: 'Programming Languages & Compilers', icon: '🔤', color: '#a21caf', blurb: 'How source text becomes a running program — and how language features work inside.', areas: [
+      A('front-end', 'Scanning & Parsing', ['lexical-analysis', 'cfg-derivations', 'll1-parsing', 'recursive-descent']),
+      A('semantics', 'Syntax Trees & Semantics', ['ast-construction', 'attribute-grammars']),
+      A('functional', 'Functional Language Implementation', ['rpal-standardization', 'cse-machine']),
+      A('python', 'Python Internals', ['python-memory', 'python-generators'])
+    ], plan: ['Compiler back ends & code generation'] },
+    { id: 'databases', name: 'Databases', icon: '🗄️', color: '#0369a1', blurb: 'Designing, querying and running reliable databases.', areas: [
+      A('design', 'Database Design', ['er-modeling', 'normalization']),
+      A('engine', 'Querying, Indexing & Transactions', ['sql-joins', 'database-indexing', 'transactions'], ['data-warehousing'])
+    ], plan: [] },
+    { id: 'software', name: 'Software Engineering & Web', icon: '🛠️', color: '#475569', blurb: 'Building software with others: process, version control, the web stack and front-end frameworks.', areas: [
+      A('process', 'Process & Tools', ['sdlc', 'git']),
+      A('web', 'Web & Deployment', ['http-lifecycle', 'docker']),
+      A('frontend', 'Front-end with React', ['react-rendering', 'react-hooks'])
+    ], plan: ['Requirements & design', 'Testing & quality', 'Human–computer interaction'] },
+    { id: 'management', name: 'Management & Professional', icon: '💼', color: '#b45309', blurb: 'Economics, organisations, people and the engineer in society.', areas: [], plan: ['Business economics', 'Organisational behaviour', 'Human resource management', 'Engineer & society', 'Sport & sustainability'] }
   ];
+  VCS.subjectById = Object.fromEntries(VCS.subjects.map(s => [s.id, s]));
+  /** Home subject and area of a topic, plus every other area that cross-lists it. */
+  VCS.placeOf = function (id) {
+    let home = null; const also = [];
+    for (const s of VCS.subjects) for (const a of s.areas) { if (a.topics.includes(id)) home = { subject: s, area: a }; if (a.also.includes(id)) also.push({ subject: s, area: a }); }
+    return { home, also };
+  };
+
+  /* ---- Connections across subjects: [a, b, why] -------------------------------------- */
+  VCS.connections = [
+    ['shortest-paths', 'search-algorithms', 'Dijkstra’s algorithm is uniform-cost search; A* adds a heuristic to the same priority queue.'],
+    ['shortest-paths', 'graph-representations', 'Dijkstra with an adjacency list and a binary heap runs in O((V + E) log V); with a matrix it is O(V²).'],
+    ['shortest-paths', 'mdp-value-iteration', 'Value iteration on a deterministic world with step cost 1 is Bellman–Ford relaxation.'],
+    ['minimum-spanning-trees', 'hierarchical-clustering', 'Single-linkage clustering is Kruskal’s algorithm stopped before the last merges.'],
+    ['binary-trees', 'database-indexing', 'B+-tree indexes generalise binary search trees to wide, disk-friendly nodes.'],
+    ['binary-trees', 'ast-construction', 'An abstract syntax tree is a rooted tree; evaluating it is a post-order traversal.'],
+    ['binary-trees', 'decision-trees', 'A decision tree is a rooted binary tree whose internal nodes are tests.'],
+    ['cfg-derivations', 'binary-trees', 'Parse trees are rooted, ordered trees; ambiguity means two different trees for one string.'],
+    ['graph-coloring', 'ast-construction', 'Compilers allocate registers by colouring an interference graph built from the program.'],
+    ['euler-paths', 'graph-representations', 'The degree test for Euler paths reads straight off the adjacency representation.'],
+    ['hamiltonian-tsp', 'search-algorithms', 'Exact TSP solvers are best-first searches with admissible lower bounds.'],
+    ['dbscan', 'graph-representations', 'DBSCAN clusters are connected components of the graph of core points.'],
+    ['eigenvalues', 'svd-pca', 'Principal components are eigenvectors of the covariance matrix.'],
+    ['svd-pca', 'feature-engineering', 'PCA compresses correlated features before modelling.'],
+    ['gram-schmidt', 'regression', 'Least squares is solved stably through a QR factorisation, which is Gram–Schmidt.'],
+    ['gaussian-elimination', 'regression', 'The normal equations XᵀXβ = Xᵀy are a linear system solved by elimination.'],
+    ['laplace-transform', 'linear-odes', 'The Laplace transform turns a linear ODE into algebra.'],
+    ['cnn', 'laplace-transform', 'Convolution becomes multiplication under the Laplace or Fourier transform.'],
+    ['gradient-descent', 'neural-networks', 'Backpropagation computes the gradient that gradient descent follows.'],
+    ['gradient-descent', 'logistic-regression', 'Logistic regression has no closed form; it is trained by gradient descent.'],
+    ['hypothesis-testing', 'cross-validation', 'Two models are compared fairly with a paired t-test over the same folds.'],
+    ['correlation', 'regression', 'The least-squares slope equals r · s_y / s_x.'],
+    ['descriptive-statistics', 'data-preprocessing', 'Medians and the IQR drive imputation and outlier rules.'],
+    ['descriptive-statistics', 'data-visualization', 'A box plot draws the five-number summary.'],
+    ['sampling', 'imbalanced-data', 'Stratified sampling and resampling keep rare classes represented.'],
+    ['bayes-optimal', 'naive-bayes', 'Naive Bayes approximates the Bayes-optimal classifier by assuming independent features.'],
+    ['decision-trees', 'random-forest', 'A random forest averages many decorrelated trees.'],
+    ['decision-trees', 'gradient-boosting', 'Boosting adds small trees fitted to the current residuals.'],
+    ['shap-explainability', 'gradient-boosting', 'Tree SHAP explains boosted tree ensembles exactly.'],
+    ['time-series', 'regression', 'Autoregressive models are regressions on lagged values.'],
+    ['embeddings', 'transformers', 'Transformers turn token embeddings into contextual embeddings.'],
+    ['rag', 'embeddings', 'RAG retrieves passages by embedding similarity before generating.'],
+    ['lexical-analysis', 'python-generators', 'A scanner is naturally a generator that yields one token at a time.'],
+    ['cse-machine', 'python-memory', 'Closures keep their environments alive on the heap — exactly how Python closures work.'],
+    ['cache-memory', 'virtual-memory', 'The TLB is a cache of page-table entries.'],
+    ['pipelining', 'branch-prediction', 'Branch prediction keeps the pipeline full past conditional jumps.'],
+    ['binary-adders', 'risc-v-isa', 'The ALU’s adder executes RISC-V add, sub and address arithmetic.'],
+    ['sequential-logic', 'nanoprocessor', 'Registers and counters hold the processor’s state.'],
+    ['process-synchronization', 'transactions', 'Database locking solves the same race conditions as OS mutexes.'],
+    ['deadlocks', 'transactions', 'Two-phase locking can deadlock; databases detect cycles in the wait-for graph.'],
+    ['er-modeling', 'normalization', 'Tables mapped from an ER model are then normalised.'],
+    ['sql-joins', 'mapreduce', 'A reduce-side join is a hash join spread across machines.'],
+    ['mapreduce', 'spark', 'Spark keeps the map/reduce model but holds data in memory.'],
+    ['data-warehousing', 'sql-joins', 'Star-schema queries join a fact table to its dimensions.'],
+    ['mqtt', 'kafka', 'Both are publish/subscribe: MQTT for small devices, Kafka for durable event streams.'],
+    ['http-lifecycle', 'docker', 'Containers package the server that answers HTTP requests.']
+  ];
+
+  /* ---- Further reading: free, reputable sources per area; plus a reference article per topic */
+  const W = t => ['Wikipedia: ' + decodeURIComponent(t).replace(/_/g, ' '), 'https://en.wikipedia.org/wiki/' + t];
+  VCS.areaReading = {
+    statistics: [['OpenStax — Introductory Statistics (free textbook)', 'https://openstax.org/details/books/introductory-statistics-2e'], ['Seeing Theory — visual probability and statistics', 'https://seeing-theory.brown.edu/']],
+    'linear-algebra': [['3Blue1Brown — Essence of Linear Algebra', 'https://www.3blue1brown.com/topics/linear-algebra'], ['MIT OCW 18.06 — Linear Algebra', 'https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/']],
+    calculus: [['MIT OCW 18.03 — Differential Equations', 'https://ocw.mit.edu/courses/18-03-differential-equations-spring-2010/'], ['Paul’s Online Math Notes', 'https://tutorial.math.lamar.edu/']],
+    'graph-theory': [['VisuAlgo — animated graph algorithms', 'https://visualgo.net/en'], ['CP-Algorithms — graph algorithms reference', 'https://cp-algorithms.com/']],
+    preparation: [['pandas — user guide', 'https://pandas.pydata.org/docs/user_guide/index.html']],
+    exploration: [['Fundamentals of Data Visualization (free book)', 'https://clauswilke.com/dataviz/']],
+    'data-mining': [['Mining of Massive Datasets (free book)', 'http://www.mmds.org/'], ['scikit-learn — clustering guide', 'https://scikit-learn.org/stable/modules/clustering.html']],
+    decisions: [['Designing Data-Intensive Applications (book site)', 'https://dataintensive.net/']],
+    'big-data': [['Apache Spark documentation', 'https://spark.apache.org/docs/latest/'], ['Apache Kafka documentation', 'https://kafka.apache.org/documentation/']],
+    supervised: [['An Introduction to Statistical Learning (free book)', 'https://www.statlearning.com/'], ['scikit-learn — user guide', 'https://scikit-learn.org/stable/user_guide.html']],
+    evaluation: [['An Introduction to Statistical Learning (free book)', 'https://www.statlearning.com/'], ['Interpretable Machine Learning (free book)', 'https://christophm.github.io/interpretable-ml-book/']],
+    optimisation: [['Dive into Deep Learning — optimisation chapter', 'https://d2l.ai/chapter_optimization/index.html']],
+    'deep-learning': [['Dive into Deep Learning (free interactive book)', 'https://d2l.ai/'], ['Deep Learning — Goodfellow, Bengio & Courville', 'https://www.deeplearningbook.org/']],
+    'search-planning': [['Artificial Intelligence: A Modern Approach (book site)', 'https://aima.cs.berkeley.edu/'], ['Sutton & Barto — Reinforcement Learning (free book)', 'http://incompleteideas.net/book/the-book-2nd.html']],
+    language: [['The Illustrated Transformer', 'https://jalammar.github.io/illustrated-transformer/'], ['Dive into Deep Learning — attention and transformers', 'https://d2l.ai/chapter_attention-mechanisms-and-transformers/index.html']],
+    'digital-logic': [['Nand2Tetris — build a computer from gates', 'https://www.nand2tetris.org/']],
+    architecture: [['RISC-V specifications', 'https://riscv.org/technical/specifications/'], ['Nand2Tetris', 'https://www.nand2tetris.org/']],
+    os: [['Operating Systems: Three Easy Pieces (free book)', 'https://pages.cs.wisc.edu/~remzi/OSTEP/']],
+    embedded: [['MQTT.org — the standard', 'https://mqtt.org/'], ['Arduino documentation', 'https://docs.arduino.cc/']],
+    'front-end': [['Crafting Interpreters (free book)', 'https://craftinginterpreters.com/'], ['Stanford CS143 — Compilers', 'https://web.stanford.edu/class/cs143/']],
+    semantics: [['Crafting Interpreters (free book)', 'https://craftinginterpreters.com/']],
+    functional: [['Stanford Encyclopedia of Philosophy — The Lambda Calculus', 'https://plato.stanford.edu/entries/lambda-calculus/'], ['Crafting Interpreters — closures', 'https://craftinginterpreters.com/closures.html']],
+    python: [['Python documentation', 'https://docs.python.org/3/'], ['Python — Functional Programming HOWTO (generators)', 'https://docs.python.org/3/howto/functional.html']],
+    design: [['CMU 15-445 — Database Systems', 'https://15445.courses.cs.cmu.edu/']],
+    engine: [['Use The Index, Luke — SQL indexing', 'https://use-the-index-luke.com/'], ['PostgreSQL documentation', 'https://www.postgresql.org/docs/current/']],
+    process: [['Pro Git (free book)', 'https://git-scm.com/book/en/v2']],
+    web: [['MDN — HTTP', 'https://developer.mozilla.org/en-US/docs/Web/HTTP'], ['Docker — getting started', 'https://docs.docker.com/get-started/']],
+    frontend: [['React — official learning guide', 'https://react.dev/learn']]
+  };
+  VCS.topicReading = {
+    kafka: 'Apache_Kafka', hadoop: 'Apache_Hadoop', hdfs: 'Apache_Hadoop', mapreduce: 'MapReduce', spark: 'Apache_Spark', 'data-warehousing': 'Data_warehouse',
+    'data-mining': 'Data_mining', clustering: 'Cluster_analysis', kmeans: 'K-means_clustering', dbscan: 'DBSCAN', 'hierarchical-clustering': 'Hierarchical_clustering', apriori: 'Apriori_algorithm', 'association-rules': 'Association_rule_learning', 'time-series': 'Time_series',
+    sampling: 'Sampling_(statistics)', 'data-preprocessing': 'Data_preprocessing', 'descriptive-statistics': 'Descriptive_statistics', correlation: 'Correlation', 'data-visualization': 'Data_and_information_visualization', 'prescriptive-analytics': 'Prescriptive_analytics', 'data-ethics': 'Big_data_ethics',
+    regression: 'Linear_regression', 'logistic-regression': 'Logistic_regression', classification: 'Statistical_classification', 'decision-trees': 'Decision_tree_learning', 'random-forest': 'Random_forest', knn: 'K-nearest_neighbors_algorithm', svm: 'Support_vector_machine', 'naive-bayes': 'Naive_Bayes_classifier',
+    'bayes-optimal': 'Bayes_classifier', 'cross-validation': 'Cross-validation_(statistics)', 'bias-variance': 'Bias%E2%80%93variance_tradeoff', 'feature-engineering': 'Feature_engineering', 'gradient-descent': 'Gradient_descent', 'gradient-boosting': 'Gradient_boosting', 'imbalanced-data': 'Oversampling_and_undersampling_in_data_analysis', 'shap-explainability': 'Shapley_value',
+    'neural-networks': 'Neural_network_(machine_learning)', cnn: 'Convolutional_neural_network', transformers: 'Transformer_(deep_learning_architecture)', embeddings: 'Word_embedding', rag: 'Retrieval-augmented_generation',
+    'sql-joins': 'Join_(SQL)', 'database-indexing': 'Database_index', 'er-modeling': 'Entity%E2%80%93relationship_model', normalization: 'Database_normalization', transactions: 'Database_transaction',
+    git: 'Git', sdlc: 'Systems_development_life_cycle', 'http-lifecycle': 'HTTP', docker: 'Docker_(software)', 'react-rendering': 'React_(software)', 'react-hooks': 'React_(software)', 'python-memory': 'Garbage_collection_(computer_science)', 'python-generators': 'Generator_(computer_programming)',
+    'combinational-logic': 'Combinational_logic', 'binary-adders': 'Adder_(electronics)', 'sequential-logic': 'Sequential_logic', nanoprocessor: 'Microprocessor', 'risc-v-isa': 'RISC-V', pipelining: 'Instruction_pipelining', 'branch-prediction': 'Branch_predictor', 'cache-memory': 'CPU_cache', 'cpu-performance': 'Amdahl%27s_law',
+    'cpu-scheduling': 'Scheduling_(computing)', 'process-synchronization': 'Synchronization_(computer_science)', deadlocks: 'Deadlock_(computer_science)', 'virtual-memory': 'Virtual_memory',
+    'iot-architecture': 'Internet_of_things', 'gpio-debouncing': 'General-purpose_input/output', 'timers-pwm': 'Pulse-width_modulation', 'adc-conversion': 'Analog-to-digital_converter', 'serial-buses': 'I%C2%B2C', mqtt: 'MQTT', 'sensors-reliability': 'Sensor', 'iot-power': 'Low-power_electronics',
+    'hypothesis-testing': 'Statistical_hypothesis_test', 'laplace-transform': 'Laplace_transform', 'groups-fields': 'Field_(mathematics)', 'vector-spaces': 'Vector_space', 'gaussian-elimination': 'Gaussian_elimination', 'linear-transformations': 'Linear_map', 'gram-schmidt': 'Gram%E2%80%93Schmidt_process', eigenvalues: 'Eigenvalues_and_eigenvectors', 'linear-odes': 'Linear_differential_equation', 'svd-pca': 'Singular_value_decomposition',
+    'graph-representations': 'Graph_(abstract_data_type)', 'euler-paths': 'Eulerian_path', 'hamiltonian-tsp': 'Travelling_salesman_problem', 'graph-coloring': 'Graph_coloring', 'shortest-paths': 'Dijkstra%27s_algorithm', 'minimum-spanning-trees': 'Minimum_spanning_tree', 'binary-trees': 'Binary_search_tree',
+    'lexical-analysis': 'Lexical_analysis', 'cfg-derivations': 'Context-free_grammar', 'll1-parsing': 'LL_parser', 'recursive-descent': 'Recursive_descent_parser', 'ast-construction': 'Abstract_syntax_tree', 'attribute-grammars': 'Attribute_grammar', 'rpal-standardization': 'Lambda_calculus', 'cse-machine': 'SECD_machine',
+    'search-algorithms': 'A*_search_algorithm', 'ai-planning': 'Automated_planning_and_scheduling', 'mdp-value-iteration': 'Markov_decision_process'
+  };
+  /** Further reading for a topic: its reference article, then its home area's sources. */
+  VCS.readingFor = function (id) {
+    const p = VCS.placeOf(id), out = [];
+    if (VCS.topicReading[id]) out.push(W(VCS.topicReading[id]));
+    if (p.home) (VCS.areaReading[p.home.area.id] || []).forEach(r => out.push(r));
+    return out;
+  };
 
   // difficulty level (default Intermediate)
   const LEVEL = {
@@ -519,7 +681,7 @@
     'database-indexing': 'Intermediate', git: 'Beginner', sdlc: 'Beginner', 'http-lifecycle': 'Beginner', docker: 'Intermediate',
     'react-rendering': 'Intermediate', 'react-hooks': 'Intermediate', 'python-memory': 'Beginner', 'python-generators': 'Intermediate',
     'combinational-logic': 'Beginner', 'binary-adders': 'Beginner', 'sequential-logic': 'Intermediate', nanoprocessor: 'Intermediate',
-    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner', 'groups-fields': 'Beginner', 'vector-spaces': 'Beginner', 'gaussian-elimination': 'Beginner', 'linear-transformations': 'Intermediate', 'gram-schmidt': 'Intermediate', eigenvalues: 'Intermediate', 'linear-odes': 'Advanced', 'svd-pca': 'Advanced', 'bayes-optimal': 'Intermediate', 'cross-validation': 'Beginner', 'bias-variance': 'Intermediate', 'feature-engineering': 'Beginner', 'gradient-descent': 'Intermediate', 'gradient-boosting': 'Advanced', 'imbalanced-data': 'Intermediate', 'shap-explainability': 'Advanced'
+    'risc-v-isa': 'Intermediate', pipelining: 'Intermediate', 'branch-prediction': 'Advanced', 'cache-memory': 'Intermediate', 'cpu-performance': 'Beginner', 'cpu-scheduling': 'Beginner', 'process-synchronization': 'Intermediate', deadlocks: 'Intermediate', 'virtual-memory': 'Intermediate', 'hypothesis-testing': 'Intermediate', 'laplace-transform': 'Intermediate', 'search-algorithms': 'Beginner', 'ai-planning': 'Intermediate', 'mdp-value-iteration': 'Intermediate', 'graph-representations': 'Beginner', 'euler-paths': 'Beginner', 'hamiltonian-tsp': 'Intermediate', 'graph-coloring': 'Intermediate', 'shortest-paths': 'Intermediate', 'minimum-spanning-trees': 'Beginner', 'binary-trees': 'Beginner', sampling: 'Beginner', 'data-preprocessing': 'Beginner', 'descriptive-statistics': 'Beginner', correlation: 'Beginner', 'data-visualization': 'Beginner', 'prescriptive-analytics': 'Intermediate', 'data-ethics': 'Intermediate', 'iot-architecture': 'Beginner', 'gpio-debouncing': 'Beginner', 'timers-pwm': 'Intermediate', 'adc-conversion': 'Intermediate', 'serial-buses': 'Intermediate', mqtt: 'Beginner', 'sensors-reliability': 'Intermediate', 'iot-power': 'Beginner', 'groups-fields': 'Beginner', 'vector-spaces': 'Beginner', 'gaussian-elimination': 'Beginner', 'linear-transformations': 'Intermediate', 'gram-schmidt': 'Intermediate', eigenvalues: 'Intermediate', 'linear-odes': 'Advanced', 'svd-pca': 'Advanced', 'bayes-optimal': 'Intermediate', 'cross-validation': 'Beginner', 'bias-variance': 'Intermediate', 'feature-engineering': 'Beginner', 'gradient-descent': 'Intermediate', 'gradient-boosting': 'Advanced', 'imbalanced-data': 'Intermediate', 'shap-explainability': 'Advanced', 'lexical-analysis': 'Beginner', 'cfg-derivations': 'Beginner', 'll1-parsing': 'Intermediate', 'recursive-descent': 'Intermediate', 'ast-construction': 'Intermediate', 'attribute-grammars': 'Advanced', 'rpal-standardization': 'Intermediate', 'cse-machine': 'Advanced'
   };
   VCS.topics.forEach(t => { t.level = LEVEL[t.id] || 'Intermediate'; t.status = 'complete'; });
 

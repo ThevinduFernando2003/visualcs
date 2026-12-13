@@ -35,6 +35,7 @@
     .cat-head p { margin: 0 0 0 auto; color: var(--muted); font-size: .9rem; }
     .continue { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
     @media (max-width: 900px) { .home-grid { grid-template-columns: 1fr; } .hero-viz { display: none; } .cat-head p { display: none; } }
+    .area-head { margin: 1.1rem 0 .6rem; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   </style>
 </head>
 <body data-page="home">
@@ -93,7 +94,7 @@
 
     // stats
     const done = progress.done().length;
-    $('#hero-stats').innerHTML = `<div><b>${VCS.topics.length}</b>topics</div><div><b>${VCS.categories.length}</b>categories</div><div><b>13</b>sections each</div><div><b>${done}</b>completed by you</div>`;
+    $('#hero-stats').innerHTML = `<div><b>${VCS.topics.length}</b>topics</div><div><b>${VCS.subjects.filter(x => x.areas.length).length}</b>subjects</div><div><b>13</b>sections each</div><div><b>${done}</b>completed by you</div>`;
 
     // continue where you left off
     const visited = Object.entries(progress.visited()).sort((a, b) => b[1] - a[1]);
@@ -108,7 +109,7 @@
 
     // filters
     const cf = $('#cat-filters');
-    cf.innerHTML = `<button class="chip on" data-c="all">All topics</button>` + VCS.categories.map(c => `<button class="chip" data-c="${c.id}">${c.icon} ${c.name}</button>`).join('');
+    cf.innerHTML = `<button class="chip on" data-c="all">All topics</button>` + VCS.subjects.filter(x => x.areas.length).map(c => `<button class="chip" data-c="${c.id}">${c.icon} ${c.name}</button>`).join('');
     cf.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; cf.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     const lf = $('#lvl-filters');
     lf.innerHTML = ['all', 'Beginner', 'Intermediate', 'Advanced'].map(l => `<button class="chip ${l === 'all' ? 'on' : ''}" data-l="${l}">${l === 'all' ? 'Any level' : l}</button>`).join('');
@@ -118,7 +119,7 @@
       const r = progress.readiness(t.id), q = progress.quiz(t.id), bm = progress.isBookmarked(t.id), dn = progress.isDone(t.id);
       return `<a class="topic-card" href="${url(t.path)}" style="--tp:${t.tp};--ts:${t.ts}">
         <div class="band"></div><button class="bm ${bm ? 'on' : ''}" data-bm="${t.id}" aria-label="${bm ? 'Remove bookmark' : 'Bookmark'} ${t.title}" aria-pressed="${bm}">${bm ? '★' : '☆'}</button>
-        <div class="tc-body"><div class="tc-top"><span class="tc-ico" aria-hidden="true">${t.icon}</span><div><div class="tc-cat">${VCS.catById[t.cat].short} · ${t.level}</div><h3>${t.title}</h3></div></div>
+        <div class="tc-body"><div class="tc-top"><span class="tc-ico" aria-hidden="true">${t.icon}</span><div><div class="tc-cat">${(VCS.placeOf(t.id).home || { area: { name: VCS.catById[t.cat].short } }).area.name} · ${t.level}</div><h3>${t.title}</h3></div></div>
         <p>${t.summary}</p>
         <div class="tc-foot"><span class="chip">⏱ ${t.minutes} min</span>${dn ? '<span class="chip ok">✔ done</span>' : ''}${q ? `<span class="chip tp">quiz ${q.best}/${q.total}</span>` : ''}${r ? `<span class="chip">ready ${r}%</span>` : ''}</div></div></a>`;
     }
@@ -127,11 +128,14 @@
       const q = $('#q').value;
       const hits = new Set(VCS.search(q).map(t => t.id));
       let html = '';
-      for (const c of VCS.categories) {
-        if (cat !== 'all' && cat !== c.id) continue;
-        const items = VCS.topics.filter(t => t.cat === c.id && hits.has(t.id) && (lvl === 'all' || t.level === lvl));
-        if (!items.length) continue;
-        html += `<div class="cat-head" id="cat-${c.id}"><span class="dot" style="background:${c.color}"></span><h2>${c.icon} ${VCS.i18n.t(c.name)}</h2><p>${c.blurb}</p></div><div class="topic-grid">${items.map(card).join('')}</div>`;
+      for (const sb of VCS.subjects) {
+        if (cat !== 'all' && cat !== sb.id) continue;
+        let inner = '';
+        for (const ar of sb.areas) {
+          const items = ar.topics.map(id => VCS.topicById[id]).filter(t => t && hits.has(t.id) && (lvl === 'all' || t.level === lvl));
+          if (items.length) inner += `<h3 class="area-head" id="area-${sb.id}-${ar.id}">${VCS.i18n.t(ar.name)}</h3><div class="topic-grid">${items.map(card).join('')}</div>`;
+        }
+        if (inner) html += `<div class="cat-head" id="cat-${sb.id}"><span class="dot" style="background:${sb.color}"></span><h2>${sb.icon} ${VCS.i18n.t(sb.name)}</h2><p>${sb.blurb}</p></div>${inner}`;
       }
       $('#library').innerHTML = html || '<div class="empty">No topics match. Clear the search or filters.</div>';
     }

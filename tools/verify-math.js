@@ -412,5 +412,24 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Shapley toy game', [SX.TOY.phiA + SX.TOY.phiB, SX.TOY.v.AB], [40, 40]);
 }
 
+// --- Programming Languages ---
+{
+  const X = VCS.lex, P = X.PRESETS.abb, NF = X.thompson(P.re), DF = X.subset(NF), MN = X.minimise(DF);
+  eq('regex (a|b)*abb: NFA/DFA/min states, babb accepted', [NF.n, DF.states.length, MN.groups.length, !!X.runDFA(DF, 'babb').accept], [11, 5, 4, true]);
+  const CF = VCS.cfg, amb = CF.parseAll(CF.G.ambiguous, CF.tokens('i+i*i'));
+  eq('ambiguous i+i*i: 2 trees (14, 20); i*i+i*i has 5; reduction keeps 7 rules', [amb.length, amb.map(t => CF.evaluate(t, [2, 3, 4, 5])).sort((a, b) => a - b), CF.parseAll(CF.G.ambiguous, CF.tokens('i*i+i*i')).length, CF.reduce(CF.REDUCE).r2.length], [2, [14, 20], 5, 7]);
+  const LE = VCS.ll1.pipeline('expr'), LS = VCS.ll1.pipeline('stmt');
+  eq('LL(1): expr conflicts fixed, 17-step parse; dangling else', [LE.S0.conflicts.length > 0, LE.S.conflicts.length, LE.run.ok, LE.run.trace.length, LS.S0.conflicts.map(c => c.A + ',' + c.t), LS.S.conflicts.map(c => c.A + ',' + c.t)], [true, 0, true, 17, ['S,if'], ["S',else"]]);
+  const RD = VCS.rd, RA = RD.run(RD.SAMPLE);
+  eq('recursive descent: 16 calls vs 28 LL(1), depth 8', [RA.calls, RD.llCalls(RD.SAMPLE), RA.depth, !RD.run(RD.BAD).ok], [16, 28, 8, true]);
+  const AC = VCS.astc, AB = AC.build(AC.SAMPLE);
+  eq('AST 11 vs derivation tree 38 nodes, value −28', [AC.count(AB.ast), AC.count(AB.dt), AC.evaluate(AB.ast).v, AC.postfix(AB.ast).join(' ')], [11, 38, -28, 'a b − c d e + 2 ^ * −']);
+  const AT = VCS.attr.analyse('1101.01');
+  eq('attribute grammar 1101.01 = 13.25; data flow 31 vs lazy 27', [AT.value, AT.F.evals, AT.Z.evals, VCS.attr.analyse('1.0001').value], [13.25, 31, 27, 1.0625]);
+  const RP = VCS.rpal, FP = RP.pipeline(RP.PROGRAMS.fact);
+  eq('RPAL factorial: rewrites, 6 δ, prints 120, 14 environments', [FP.steps.map(s => s.rule), FP.deltas.length, FP.run.out, FP.run.envs], [['function_form', 'rec', 'let'], 6, ['120'], 14]);
+  eq('RPAL and/within/@/tuple programs', ['and', 'within', 'at', 'where', 'tuple'].map(k => RP.show(RP.pipeline(RP.PROGRAMS[k]).run.result)), ['25', '50', '6', '25', '8']);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

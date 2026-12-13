@@ -155,7 +155,23 @@
       <div class="myth-right"><span aria-hidden="true">✅</span><div><small>${L('Correct understanding')}</small>${m[1]}</div></div><div class="myth-why">${m[2]}</div></div>`).join('')}</div>
       <h3 class="sub-h">🗒️ ${L('One-page cheat sheet')}</h3>${VCS.renderSheet(t, VCS.page)}
       <h3 class="sub-h">🧭 ${L('Where next?')}</h3>
-      <div class="conn-flow">${(t.prereq || []).map(p => VCS.topicById[p]).filter(Boolean).map(p => `<a href="${VCS.url(p.path)}">${p.icon} ${p.title}</a><span class="arrow">→</span>`).join('')}<span class="cur">${t.icon} ${t.title}</span>${rel.map(r => `<span class="arrow">→</span><a href="${VCS.url(r.path)}">${r.icon} ${r.title}</a>`).join('')}</div>`;
+      <div class="conn-flow">${(t.prereq || []).map(p => VCS.topicById[p]).filter(Boolean).map(p => `<a href="${VCS.url(p.path)}">${p.icon} ${p.title}</a><span class="arrow">→</span>`).join('')}<span class="cur">${t.icon} ${t.title}</span>${rel.map(r => `<span class="arrow">→</span><a href="${VCS.url(r.path)}">${r.icon} ${r.title}</a>`).join('')}</div>${secLinks(t)}`;
+  }
+
+  /** Cross-subject connections and further reading. */
+  function secLinks(t) {
+    const where = id => { const p = VCS.placeOf(id).home; return p ? `${p.subject.name} › ${p.area.name}` : ''; };
+    const conns = (VCS.connections || []).filter(c => c[0] === t.id || c[1] === t.id).map(c => VCS.topicById[c[0] === t.id ? c[1] : c[0]] && [VCS.topicById[c[0] === t.id ? c[1] : c[0]], c[2]]).filter(Boolean);
+    const also = VCS.placeOf(t.id).also;
+    const read = VCS.readingFor ? VCS.readingFor(t.id) : [];
+    let html = '';
+    if (conns.length || also.length) {
+      html += `<h3 class="sub-h">🔗 ${L('Connections across subjects')}</h3>`;
+      if (also.length) html += `<p class="muted">Also studied in: ${also.map(a => `<a class="chip" href="${VCS.url('subjects.html')}#${a.subject.id}">${a.subject.icon} ${a.subject.name} › ${a.area.name}</a>`).join(' ')}</p>`;
+      if (conns.length) html += `<ul class="conn-list">${conns.map(([o, why]) => `<li><a href="${VCS.url(o.path)}"><b>${o.icon} ${o.title}</b></a> <span class="faint">(${where(o.id)})</span><br>${why}</li>`).join('')}</ul>`;
+    }
+    if (read.length) html += `<h3 class="sub-h">📚 ${L('Further reading')}</h3><ul class="read-list">${read.map(r => `<li><a href="${r[1]}" target="_blank" rel="noopener">${r[0]}</a> <span class="faint">↗</span></li>`).join('')}</ul>`;
+    return html;
   }
 
   /* ---------------- page assembly ---------------- */
@@ -175,14 +191,15 @@
     document.body.style.setProperty('--ts', t.ts);
     const cat = VCS.catById[t.cat];
     const nb = VCS.neighbours(id);
+    const home = VCS.placeOf ? VCS.placeOf(id).home : null;
     const bm = VCS.progress.isBookmarked(id), dn = VCS.progress.isDone(id);
 
     root.innerHTML = `
       <header class="hero">
-        <div class="crumbs"><a href="${VCS.url('index.html')}">Library</a> › <a href="${VCS.url('index.html')}#cat-${cat.id}">${L(cat.name)}</a> › ${t.title}</div>
+        <div class="crumbs"><a href="${VCS.url('index.html')}">Library</a> › ${home ? `<a href="${VCS.url('subjects.html')}#${home.subject.id}">${L(home.subject.name)}</a> › <a href="${VCS.url('subjects.html')}#${home.subject.id}-${home.area.id}">${L(home.area.name)}</a>` : `<a href="${VCS.url('index.html')}#cat-${cat.id}">${L(cat.name)}</a>`} › ${t.title}</div>
         <h1>${t.icon} ${t.title}</h1>
         <p class="tagline">${c.tagline}</p>
-        <div class="row"><span class="chip">${cat.icon} ${L(cat.name)}</span><span class="chip">📶 ${L(t.level)}</span><span class="chip">⏱ ${t.minutes} min</span>
+        <div class="row"><span class="chip">${home ? home.subject.icon + ' ' + L(home.subject.name) + ' › ' + L(home.area.name) : cat.icon + ' ' + L(cat.name)}</span><span class="chip">📶 ${L(t.level)}</span><span class="chip">⏱ ${t.minutes} min</span>
           ${(t.prereq || []).map(p => VCS.topicById[p]).filter(Boolean).map(p => `<a class="chip" href="${VCS.url(p.path)}">needs: ${p.title}</a>`).join('')}</div>
         <div class="topic-actions">
           <button class="btn ${bm ? 'on' : ''}" data-t="bm" aria-pressed="${bm}">${bm ? '★ Bookmarked' : '☆ Bookmark'}</button>
