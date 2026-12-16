@@ -481,5 +481,13 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('2-state TM census and BB(2)', [CN.total, CN.halt, CN.loop, CN.unknown, CN.best.steps, CN.bestOnes.ones], [20736, 9784, 430, 10522, 6, 4]);
 }
 
+// --- Sport, sustainability & strategy ---
+{
+  const SE = VCS.sevent, B = SE.footprint(SE.SCEN.baseline), A = SE.footprint(SE.SCEN.all);
+  eq('event footprint baseline/all, lock-in payback', [+B.total.toFixed(1), +A.total.toFixed(1), +SE.lockIn().cross.toFixed(2), SE.lockIn().saved], [574.3, 490.5, 3.33, 44000]);
+  const SP = VCS.splan, R = SP.score();
+  eq('strategy ranking, sensitivity switch, volunteer pools', [R[0].n, +R[0].total.toFixed(2), +SP.sensitivity(0).switches[0].at.toFixed(2), Math.round(SP.volunteers(8, 400, 150, 0.55).steady), Math.round(SP.volunteers(8, 400, 150, 0.75).steady)], ['Women in leadership initiative', 7.65, 0.56, 333, 600]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
