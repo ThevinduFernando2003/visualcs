@@ -489,5 +489,25 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('strategy ranking, sensitivity switch, volunteer pools', [R[0].n, +R[0].total.toFixed(2), +SP.sensitivity(0).switches[0].at.toFixed(2), Math.round(SP.volunteers(8, 400, 150, 0.55).steady), Math.round(SP.volunteers(8, 400, 150, 0.75).steady)], ['Women in leadership initiative', 7.65, 0.56, 333, 600]);
 }
 
+// --- Numerical methods ---
+{
+  const R = VCS.roots, L = VCS.linsys, S = VCS.spline, I = VCS.ivp, B = VCS.bvp, O = VCS.numopt, F = L.lu();
+  close('root of the test function', R.ROOT, 2.0945514815, 1e-9);
+  eq('bisection 34 steps, Newton 6', [R.bisection().length, R.newton().length - 1], [34, 6]);
+  eq('LU solve x = (1, -2, 3)', L.solveLU(F.L, F.U, L.B0).x.map(v => +v.toFixed(10)), [1, -2, 3]);
+  eq('Jacobi / Gauss-Seidel / SOR(1.1) iterations', [L.iterate('jacobi').length - 1, L.iterate('gs').length - 1, L.iterate('sor', L.A0, L.B0, 1.1).length - 1], [154, 22, 18]);
+  close('ill-conditioned kappa', L.conditioning().kappa, 4004, 0.01);
+  close('natural spline c1', S.spline(S.EX1.xs, S.EX1.ys).seg[1].c, 0.75, 1e-12);
+  close('Euler final error h = 0.2', Math.max(...I.solve('euler').err), 0.440, 0.001);
+  close('BVP linear shooting k', B.linearShooting().k, 0.917621, 1e-6);
+  close('BVP finite differences max error', Math.max(...B.finiteDiff().err), 4.55e-5, 1e-6);
+  close('BVP nonlinear slope', B.nonlinearShooting().best.t, -14, 1e-4);
+  close('golden-section maximiser', O.golden().x, 1.3447510454, 1e-4);
+  close('Newton 1-D maximiser', O.XSTAR, 1.3447510454, 1e-9);
+  eq('steepest ascent 17 line searches; first step to (2, 2)', [O.steepest().length - 1, O.steepest()[1].p.map(v => +v.toFixed(10))], [17, [2, 2]]);
+  close('2-D peak value 192/23', O.FSTAR, 192 / 23, 1e-12);
+  close('fixed-step limit 2/|lambda max|', 2 / Math.abs(O.eig[1]), 0.4164, 1e-3);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
