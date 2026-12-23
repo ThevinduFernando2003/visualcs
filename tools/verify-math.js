@@ -733,5 +733,35 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   [4 / 7, 0.8, 1].forEach((w, k) => close(`fisheye d = 3: g(${[0.25, 0.5, 1][k]})`, iv.g[k], w, 1e-12));
   { const h = 1e-6, num = (IV.fisheye(h, 3) - IV.fisheye(0, 3)) / h, num1 = (IV.fisheye(1, 3) - IV.fisheye(1 - h, 3)) / h; close('fisheye magnification at focus = numerical derivative', num, iv.m[0], 1e-4); close('fisheye magnification at edge = numerical derivative', num1, iv.m[1], 1e-4); }
 }
+{
+  const hc = VCS.content['human-cognition'].G().verify, H = VCS.human;
+  eq('MHP simple reaction: 100 + 70 + 70 = 240 (range 105–470)', [hc.rt, hc.rtLo, hc.rtHi], [240, 50 + 25 + 30, 200 + 170 + 100]);
+  eq('Hick–Hyman: 200 + 150·log2(n+1) for 15 → 800, 7 → 650', [hc.hf, hc.h7, H.hick(1)], [800, 650, 350]);
+  close('power law of practice T10 = 20·10^−0.4', hc.p10, 20 * Math.pow(10, -0.4), 1e-9); eq('trials to reach 6 s = ceil((20/6)^2.5)', hc.t6, Math.ceil(Math.pow(20 / 6, 2.5)));
+  close('retention e^(−t/S) at t = S', H.retention(5, 5), Math.exp(-1), 1e-12);
+  const fk = VCS.content['fitts-law-klm'].G().verify, F = VCS.fitts;
+  eq('Fitts: ID log2(D/W + 1) with D 300, W 20 → 4; MT 50 + 150·4 = 650', [fk.id, fk.mt], [4, 650]);
+  close('Fitts MT for D 300, W 40 (3.09 bits)', fk.mt2, 50 + 150 * Math.log2(300 / 40 + 1), 1e-9); eq('MT(448, 64) = 50 + 150·3 = 500', fk.mt448, 500);
+  close('throughput = ID / MT (bits/s)', fk.tp, 4 / 0.65, 1e-9);
+  { const P = F.TRIALS.map(t => [F.ID(t[0], t[1]), t[2]]), n = P.length, mx = P.reduce((s, p) => s + p[0], 0) / n, my = P.reduce((s, p) => s + p[1], 0) / n, b = P.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / P.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+    close('least-squares slope b (numpy polyfit 131.988)', fk.b, b, 1e-9); close('intercept a (numpy 101.717)', fk.a, my - b * mx, 1e-9); close('slope b matches numpy', fk.b, 131.988, 1e-3); }
+  eq('KLM method times (operator sums)', fk.t.map(v => +v.toFixed(2)), F.METHODS.map(m => +F.parse(m[1]).reduce((s, o) => s + F.OPS[o], 0).toFixed(2)));
+  const im = VCS.content['interaction-models'].G().verify;
+  eq('Norman tickets: 3 execution, 3 evaluation', [im.g.execution, im.g.evaluation], [3, 3]);
+  eq('frequency layout', im.freq, ['Temp +', 'Temp −', 'Save', 'Mode', 'Schedule', 'Power']);
+  const hu = VCS.content['usability-heuristics'].G().verify, HU = VCS.heur;
+  eq('severity means = row averages', hu.means, HU.FINDINGS.map(f => f[2].reduce((a, b) => a + b, 0) / 4).sort((a, b) => b - a));
+  close('Nielsen–Landauer 5 evaluators: 1 − 0.69^5', hu.f5, 1 - Math.pow(0.69, 5), 1e-12);
+  { let i = 1; while (1 - Math.pow(0.69, i) < 0.9) i++; eq('evaluators for 90% (λ 0.31)', hu.n90, i); }
+  const ue = VCS.content['usability-evaluation'].G().verify, UE = VCS.ueval;
+  close('Welch t (scipy 3.409135)', ue.wt, 3.409135, 1e-5); close('Welch df (scipy 13.163)', ue.wdf, 13.163023, 1e-5); close('Welch p (scipy 0.0045847)', ue.wp, 0.0045847, 1e-6);
+  close('paired t (scipy 12.252600)', ue.pt, 12.2526003, 1e-6); close('paired p (scipy 5.528e-6)', ue.pp, 5.528068e-6, 1e-10);
+  { const s = r => r.reduce((a, v, i) => a + (i % 2 === 0 ? v - 1 : 5 - v), 0) * 2.5; eq('SUS = 2.5 × (odd − 1, 5 − even) sums', ue.sus, UE.RESPONSES.map(s)); }
+  eq('balanced Latin square: every position, each ordered pair once', [ue.lc.everyPos, ue.lc.maxPair, ue.lc.pairs], [true, 1, 12]);
+  const ud = VCS.content['universal-design'].G().verify, UD = VCS.udesign;
+  close('WCAG contrast white on #0066cc = 5.57 (published)', ud.blue, 5.57, 5e-3); close('#595959 on white = 7.00 (published)', ud.c2, 7.0, 1e-2); close('black on white = 21', UD.contrast('#000', '#fff'), 21, 1e-12);
+  eq('#9e9e9e fails AA; 30 px target AA not AAA', [ud.c1AA, ud.t.AA, ud.t.AAA], [false, true, false]);
+  eq('audit POUR counts sum to 8', ud.pour.reduce((s, p) => s + p[1], 0), UD.AUDIT.length);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

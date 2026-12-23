@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-169-6366f1)
+![Topics](https://img.shields.io/badge/topics-175-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **169 topics, 10 subjects, 41 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **175 topics, 10 subjects, 42 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1825 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1885 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -92,6 +92,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Querying, Indexing & Transactions | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) · [Transactions, Serializability & 2PL](topics/sql/transactions.html) |
 |  | NoSQL & Distributed Data | [NoSQL Databases](topics/sql/nosql-databases.html) |
 | 🛠️ Software Engineering & Web | Requirements & Design | [Requirements Engineering](topics/software-engineering/requirements-engineering.html) · [System Modelling with UML](topics/software-engineering/uml-modeling.html) · [Software Architecture & Patterns](topics/software-engineering/software-architecture.html) |
+|  | Human–Computer Interaction | [The Human: Memory, Perception & Error](topics/software-engineering/human-cognition.html) · [Fitts’ Law & the Keystroke-Level Model](topics/software-engineering/fitts-law-klm.html) · [Interaction Models: Norman & the Gulfs](topics/software-engineering/interaction-models.html) · [Usability Principles & Heuristics](topics/software-engineering/usability-heuristics.html) · [Evaluating Usability](topics/software-engineering/usability-evaluation.html) · [Universal Design & User Support](topics/software-engineering/universal-design.html) |
 |  | Testing & Quality | [Software Testing: Design, Coverage & Mutation](topics/software-engineering/software-testing.html) |
 |  | Process & DevOps | [SDLC: Waterfall vs Agile/Scrum](topics/software-engineering/sdlc.html) · [Git Internals & Branching](topics/software-engineering/git.html) · [DevOps & CI/CD Pipelines](topics/software-engineering/devops-cicd.html) |
 |  | Project Management | [Software Cost Estimation: FP, COCOMO & Experts](topics/software-engineering/cost-estimation.html) · [Project Scheduling, Risk & People](topics/software-engineering/project-scheduling.html) |
