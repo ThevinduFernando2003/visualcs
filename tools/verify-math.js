@@ -885,5 +885,41 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const pn = RS.panes(0.6, 0.3); close('Johari panes sum to 1', pn.open + pn.blind + pn.hidden + pn.unknown, 1, 1e-12);
 }
 
+// Research & report writing — survey budget, shared citations, meta-analysis, problem scoring, critical path, Cochran, factorial runs, confidence intervals, classifier metrics, concision, Flesch, IEEE numbering
+{
+  const RP = VCS.readpap, LS = VCS.litsyn, PF = VCS.resprob, PP = VCS.resprop, RM = VCS.resmeth, RE = VCS.reseval, PW = VCS.paperw, CR = VCS.citeref;
+  const bud = RP.budget(40, 0.25, 0.3); eq('survey: 40×10 + 10×60 + 3×240 = 1720 min', bud.mins, 1720);
+  eq('key papers cited by ≥ 3 of 4', RP.keyPapers(RP.BIBS).filter(e => e[1] >= 3).map(e => e[0]), ['Vaswani 2017', 'Lee 2019']);
+  eq('paper types', RP.ABSTRACTS.map(RP.paperType), ['Vision', 'Ground-breaking', 'Controlled experiment', 'Data source / benchmark', 'Literature survey', 'Proof of concept / application']);
+  const m = LS.meta(LS.STUDIES), W = 1 + 1 / 2.25 + 1 / 0.64 + 4;
+  close('pooled = Σwd/Σw', m.pooled, (2 + 3.5 / 2.25 + 1 / 0.64 + 10) / W, 1e-12); close('pooled SE = 1/√Σw', m.se, 1 / Math.sqrt(W), 1e-12);
+  close('I² = (Q − 3)/Q', m.I2, (m.Q - 3) / m.Q, 1e-12); close('two equal studies pool to the mean', LS.meta([{ d: 1, se: 1 }, { d: 3, se: 1 }]).pooled, 2, 1e-12);
+  eq('concept matrix gap', LS.gaps(), [['Low-resource language', 'Real-time on device']]);
+  eq('problem gates', PF.CANDIDATES.map(c => PF.score(c[1]).reject), ['unethical', null, 'not researchable', null]);
+  close('auto-scaling problem scores 85%', PF.score(PF.CANDIDATES[1][1]).pct, 0.85, 1e-12);
+  eq('what/why/how of the PaaS statement', PF.check(PF.STATEMENTS[0]), { what: true, why: true, how: true });
+  eq('a topic is not a statement', PF.check(PF.STATEMENTS[3]), { what: false, why: false, how: false });
+  close('120-word pitch at 150 wpm = 48 s', PF.pitch(120), 48, 1e-12);
+  const sc = PP.schedule(); eq('proposal schedule = 22 weeks', sc.end, 22); eq('dataset collection slack = 5', sc.tasks[2].slack, 5);
+  eq('implementation 8 w → 24 weeks', PP.withImpl(8).end, 24); eq('implementation 1 w → dataset critical', PP.withImpl(1).critical.includes('Dataset collection'), true);
+  eq('objectives pass, weak list fails', [PP.objectivesCheck(PP.OBJECTIVES).ok, PP.objectivesCheck(PP.BAD_OBJ).ok], [true, false]);
+  eq('significance types', PP.IMPLICATIONS.map(PP.significance), ['Substantive', 'Theoretical', 'Methodological']);
+  close('Cochran ±5% → 384.16', RM.sampleSize(0.05).n0, 384.16, 1e-9); eq('N = 2000 → 323', RM.sampleSize(0.05, { N: 2000 }).need, 323);
+  eq('323 at 30% → 1077 invitations', RM.invites(323, 0.3), 1077); eq('±3% → 1068', RM.sampleSize(0.03).need, 1068);
+  close('400 responses → ±4.9%', RM.margin(400), 0.049, 1e-12);
+  eq('methods for five questions', RM.QUESTIONS.map(RM.methodFor), ['Experiment', 'Survey', 'Case study', 'Action research', 'Experiment']);
+  eq('3×4×2×2 × 5 reps = 240', RE.runs([3, 4, 2, 2], 5), 240); eq('two-phase 2⁶ and 5²', [RE.twoPhase(6, 2, 5).p1, RE.twoPhase(6, 2, 5).p2], [64, 25]);
+  const a = RE.ci(RE.RUNS_A); close('mean of A = 12.16', a.m, 12.16, 1e-12); close('A half-width 2.776·s/√5', a.h, 2.776 * a.sd / Math.sqrt(5), 1e-12); eq('A and B intervals overlap', RE.overlap(a, RE.ci(RE.RUNS_B)), true);
+  const mt = RE.metrics(80, 20, 10, 890); close('accuracy 0.97', mt.acc, 0.97, 1e-12); close('F1 = 2·0.8·(8/9)/(0.8 + 8/9)', mt.f1, 16 / 19, 1e-12);
+  const c5 = RE.confusion(0.5); eq('threshold 0.5 confusion', [c5.tp, c5.fp, c5.fn, c5.tn], [6, 5, 2, 7]);
+  eq('concise rewrite 24 → 8 words', [PW.concise(PW.WORDY_EG).before, PW.concise(PW.WORDY_EG).after], [24, 8]);
+  close('Flesch “The cat sat on the mat.” = 116.145', PW.flesch('The cat sat on the mat.').score, 116.145, 1e-9);
+  eq('claims with evidence', PW.CLAIMS.map(PW.supported), [false, true, true, false]);
+  eq('IEEE numbering by first appearance', CR.numberCitations(CR.TEXT_ORDER).seq, [1, 2, 1, 3, 2]);
+  eq('compress 6…15', CR.compress([6, 7, 8, 9, 10, 11, 12, 13, 14, 15]), '[6]–[15]'); eq('compress mixed', CR.compress([1, 2, 6, 3, 9, 10]), '[1]–[3], [6], [9], [10]');
+  eq('Harvard list is alphabetical', CR.harvardOrder(CR.REFS).map(r => r.authors[0][1]), ['Guzmán', 'Keshav', 'Zobel']);
+  eq('et al. from three authors', CR.harvardCite(CR.REFS[2]), '(Guzmán et al., 2014)');
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
