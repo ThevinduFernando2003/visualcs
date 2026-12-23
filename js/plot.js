@@ -212,6 +212,26 @@
    * Tidy tree layout. node = {label, kids:[...]}; returns a flat list of {n, x, y, depth, parent}
    * with x in leaf-slot units (centred over children) and y = depth.
    */
+  /**
+   * Grid of text cells (simplex tableaux, cost matrices). rows: arrays of strings; o.colW: widths (or one width);
+   * o.rowH; o.head: first row is a header; o.fill(i, j) → background colour or null; o.color(i, j) → text colour;
+   * o.bold(i, j) → true for bold; o.size font size. Returns {x(j), y(i), w, h} cell geometry.
+   */
+  plot.table = function (ctx, x0, y0, rows, o = {}) {
+    const th = plot.theme(), nC = Math.max(...rows.map(r => r.length)), cw = Array.isArray(o.colW) ? o.colW : new Array(nC).fill(o.colW || 60), rh = o.rowH || 24;
+    const xs = [x0]; cw.forEach(w => xs.push(xs[xs.length - 1] + w));
+    const geo = { x: j => xs[j], y: i => y0 + i * rh, w: j => cw[j], h: rh, right: xs[xs.length - 1], bottom: y0 + rows.length * rh };
+    ctx.save();
+    rows.forEach((r, i) => r.forEach((txt, j) => {
+      const bg = o.fill ? o.fill(i, j) : null, head = o.head && i === 0;
+      if (bg || head) { ctx.fillStyle = bg || VCS.rgba('#6366f1', 0.12); ctx.fillRect(xs[j], y0 + i * rh, cw[j], rh); }
+      ctx.strokeStyle = th.grid; ctx.lineWidth = 1; ctx.strokeRect(xs[j] + 0.5, y0 + i * rh + 0.5, cw[j], rh);
+      if (txt !== '' && txt != null) plot.label(ctx, String(txt), xs[j] + cw[j] / 2, y0 + i * rh + rh / 2 + (o.size || 12) * 0.36, { size: o.size || 12, align: 'center', mono: o.mono !== false, weight: head || (o.bold && o.bold(i, j)) ? 800 : 600, color: (o.color && o.color(i, j)) || th.text });
+    }));
+    ctx.restore();
+    return geo;
+  };
+
   plot.treeLayout = function (root, kids = n => n.kids || []) {
     const out = []; let slot = 0;
     (function walk(n, d, parent) {

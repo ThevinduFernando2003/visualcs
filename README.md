@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-129-6366f1)
+![Topics](https://img.shields.io/badge/topics-135-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **129 topics, 10 subjects, 34 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **135 topics, 10 subjects, 35 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1389 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1456 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -63,6 +63,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Linear Algebra | [Groups, Fields & Modular Arithmetic](topics/mathematics/groups-fields.html) · [Vector Spaces, Span & Basis](topics/mathematics/vector-spaces.html) · [Gaussian Elimination, RREF & Rank](topics/mathematics/gaussian-elimination.html) · [Linear Maps, Kernel & Rank–Nullity](topics/mathematics/linear-transformations.html) · [Inner Products, Gram–Schmidt & Least Squares](topics/mathematics/gram-schmidt.html) · [Eigenvalues & Diagonalisation](topics/mathematics/eigenvalues.html) · [SVD & Principal Component Analysis](topics/mathematics/svd-pca.html) |
 |  | Calculus & Differential Equations | [Laplace Transform & ODEs](topics/mathematics/laplace-transform.html) · [Jordan Form & Systems of Linear ODEs](topics/mathematics/linear-odes.html) |
 |  | Numerical Methods | [Root Finding: Bisection, Fixed Point, Newton & Secant](topics/mathematics/root-finding.html) · [Linear Systems: LU, Pivoting & Iterative Methods](topics/mathematics/lu-iterative.html) · [Cubic Spline Interpolation](topics/mathematics/cubic-splines.html) · [ODE Solvers: Euler, Runge–Kutta & Adams](topics/mathematics/ode-ivp.html) · [Boundary Value Problems: Shooting & Finite Differences](topics/mathematics/bvp-methods.html) · [Numerical Optimisation: Golden Section, Newton & Steepest Ascent](topics/mathematics/numerical-optimisation.html) |
+|  | Operations Research | [The Simplex Method: Tableaux, Big-M, Two-Phase & Dual Simplex](topics/mathematics/simplex-method.html) · [LP Duality & Sensitivity Analysis](topics/mathematics/lp-duality-sensitivity.html) · [Integer Programming & Branch and Bound](topics/mathematics/integer-programming.html) · [Transportation & Transshipment Problems](topics/mathematics/transportation-problem.html) · [Assignment Problem: The Hungarian Method](topics/mathematics/assignment-problem.html) · [Maximum Flow & Minimum Cut](topics/algorithms-theory/max-flow.html) |
 |  | Graph Theory | [Graphs: Matrices, Walks & Isomorphism](topics/algorithms-theory/graph-representations.html) · [Euler Circuits & the Chinese Postman](topics/algorithms-theory/euler-paths.html) · [Hamiltonian Cycles & the Travelling Salesman](topics/algorithms-theory/hamiltonian-tsp.html) · [Graph Colouring & Chromatic Polynomials](topics/algorithms-theory/graph-coloring.html) · [Shortest Paths: Dijkstra & Bellman–Ford](topics/algorithms-theory/shortest-paths.html) · [Trees & Minimum Spanning Trees](topics/algorithms-theory/minimum-spanning-trees.html) · [Rooted Trees, BSTs & Traversals](topics/algorithms-theory/binary-trees.html) |
 | 🧭 Algorithms & Data Structures | Theory of Computation | [Finite Automata: Products, Minimisation & Myhill–Nerode](topics/algorithms-theory/finite-automata-theory.html) · [Pushdown Automata: Stacks, Nondeterminism & CFG → PDA](topics/algorithms-theory/pushdown-automata.html) · [Chomsky Normal Form & the CYK Algorithm](topics/algorithms-theory/cnf-cyk.html) · [Turing Machines: Tapes, Runs & Universality](topics/algorithms-theory/turing-machines.html) · [Decidability: The Halting Problem, Reductions & Rice](topics/algorithms-theory/decidability.html) |
 | 📊 Data Science | Data Preparation | [Data Cleaning & Pre-processing](topics/data-science/data-preprocessing.html) |

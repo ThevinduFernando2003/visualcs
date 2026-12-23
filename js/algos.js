@@ -768,3 +768,289 @@
   }
   VCS.rpal = { lex, parse, standardize, control, run, pipeline, dots, size, clone, show, showItem, RULES, CSE_RULES, PROGRAMS };
 })();
+
+/* ---------------- Operations research: simplex (Big-M, two-phase, dual), sensitivity, branch and bound,
+   transportation (NWC, least cost, Vogel, MODI), assignment (Hungarian) and maximum flow (Edmonds–Karp) */
+(function () {
+  const VCS = window.VCS, EPS = 1e-9;
+  /** Exact-looking number: small fractions as n/d, else 3 d.p. */
+  const frac = v => { if (Math.abs(v) < 1e-9) return '0'; for (let d = 1; d <= 64; d++) { const n = Math.round(v * d); if (Math.abs(n / d - v) < 1e-9) return (d === 1 ? String(n) : `${n}/${d}`).replace('-', '−'); } return (+v.toFixed(3)).toString().replace('-', '−'); };
+  /* Costs are pairs {m, c} = m·M + c so Big-M rows can be shown symbolically. */
+  const P = (m, c) => ({ m, c }), cmpP = (a, b) => (Math.abs(a.m - b.m) > EPS ? a.m - b.m : a.c - b.c);
+  const fmtP = p => { const m = Math.abs(p.m) < EPS ? 0 : p.m, c = Math.abs(p.c) < EPS ? 0 : p.c; if (!m) return frac(c); const ms = m === 1 ? 'M' : m === -1 ? '−M' : frac(m) + 'M'; return c ? `${ms} ${c > 0 ? '+' : '−'} ${frac(Math.abs(c))}` : ms; };
+
+  /**
+   * Put an LP {names, c, sense, A, ops, b} into tableau form.
+   * method 'bigM' | 'twoPhase' | 'dual' (dual: ≥ rows are negated into ≤ rows with slacks).
+   */
+  function standardise(lp, method) {
+    const cols = lp.names.map((n, j) => ({ name: n, kind: 'x', j })), rows = [], rhs = [], basis = [];
+    const sgn = lp.sense === 'min' ? -1 : 1;
+    lp.A.forEach((a, i) => {
+      let row = a.slice(), b = lp.b[i], op = lp.ops[i];
+      if (method === 'dual' && op === '>=') { row = row.map(v => -v); b = -b; op = '<='; }
+      rows.push({ a: row, op, i }); rhs.push(b);
+    });
+    rows.forEach(r => {
+      if (r.op === '<=') { cols.push({ name: 's' + (r.i + 1), kind: 's', i: r.i }); r.basic = cols.length - 1; }
+      else if (r.op === '>=') { cols.push({ name: 'e' + (r.i + 1), kind: 'e', i: r.i }); cols.push({ name: 'R' + (r.i + 1), kind: 'R', i: r.i }); r.basic = cols.length - 1; }
+      else { cols.push({ name: 'R' + (r.i + 1), kind: 'R', i: r.i }); r.basic = cols.length - 1; }
+    });
+    const T = rows.map(r => { const t = new Array(cols.length).fill(0); r.a.forEach((v, j) => { t[j] = v; }); cols.forEach((c, j) => { if (c.i === r.i) t[j] = c.kind === 'e' ? -1 : 1; }); basis.push(r.basic); return t; });
+    const cost = cols.map(c => c.kind === 'x' ? P(0, sgn * lp.c[c.j]) : c.kind === 'R' && method === 'bigM' ? P(-1, 0) : P(0, 0));
+    return { cols, T, rhs, basis, cost, sgn };
+  }
+  function reduced(S, active) {
+    const r = S.cols.map((c, j) => { if (!active[j]) return null; let m = -S.cost[j].m, cc = -S.cost[j].c; S.basis.forEach((b, i) => { m += S.cost[b].m * S.T[i][j]; cc += S.cost[b].c * S.T[i][j]; }); return P(m, cc); });
+    let zm = 0, zc = 0; S.basis.forEach((b, i) => { zm += S.cost[b].m * S.rhs[i]; zc += S.cost[b].c * S.rhs[i]; });
+    return { r, z: P(zm, zc) };
+  }
+  function pivot(S, pr, pc) {
+    const pv = S.T[pr][pc]; S.T[pr] = S.T[pr].map(v => v / pv); S.rhs[pr] /= pv;
+    S.T.forEach((row, i) => { if (i === pr) return; const f = row[pc]; if (Math.abs(f) < EPS) return; S.T[i] = row.map((v, j) => v - f * S.T[pr][j]); S.rhs[i] -= f * S.rhs[pr]; });
+    S.T = S.T.map(row => row.map(v => (Math.abs(v) < 1e-12 ? 0 : v))); S.rhs = S.rhs.map(v => (Math.abs(v) < 1e-12 ? 0 : v));
+    S.basis[pr] = pc;
+  }
+  const snap = (S, active, extra) => { const { r, z } = reduced(S, active); return Object.assign({ basis: S.basis.slice(), T: S.T.map(x => x.slice()), rhs: S.rhs.slice(), r, z, active: active.slice(), cost: S.cost.slice() }, extra); };
+  /** Primal simplex iterations on S (maximisation of S.cost); returns snapshots and final status. */
+  function primal(S, active, max = 25) {
+    const steps = [];
+    for (let it = 0; it <= max; it++) {
+      const { r } = reduced(S, active); let e = -1;
+      r.forEach((v, j) => { if (v && !S.basis.includes(j) && cmpP(v, P(0, 0)) < -EPS && (e < 0 || cmpP(v, r[e]) < -EPS)) e = j; });
+      if (e < 0) { steps.push(snap(S, active, { status: 'optimal' })); return { steps, status: 'optimal' }; }
+      const ratios = S.T.map((row, i) => (row[e] > EPS ? S.rhs[i] / row[e] : null)); let l = -1;
+      ratios.forEach((q, i) => { if (q !== null && (l < 0 || q < ratios[l] - EPS)) l = i; });
+      if (l < 0) { steps.push(snap(S, active, { enter: e, ratios, status: 'unbounded' })); return { steps, status: 'unbounded' }; }
+      steps.push(snap(S, active, { enter: e, leave: l, ratios }));
+      pivot(S, l, e);
+    }
+    return { steps, status: 'iteration limit' };
+  }
+  function answer(lp, S, status) {
+    const x = lp.names.map((n, j) => { const i = S.basis.indexOf(j); return i < 0 ? 0 : S.rhs[i]; });
+    const Z = lp.c.reduce((s, c, j) => s + c * x[j], 0);
+    return { x, Z, status };
+  }
+  /** Solve an LP by Big-M, two-phase or dual simplex, recording every tableau. */
+  function simplex(lp, method = 'bigM') {
+    const S = standardise(lp, method), all = S.cols.map(() => true), phases = [];
+    if (method === 'dual') {
+      const steps = [];
+      for (let it = 0; it <= 25; it++) {
+        let l = -1; S.rhs.forEach((v, i) => { if (v < -EPS && (l < 0 || v < S.rhs[l])) l = i; });
+        if (l < 0) { steps.push(snap(S, all, { status: 'optimal' })); phases.push({ name: 'Dual simplex', steps }); return Object.assign({ cols: S.cols, phases, S }, answer(lp, S, 'optimal')); }
+        const { r } = reduced(S, all), ratios = S.T[l].map((v, j) => (v < -EPS && !S.basis.includes(j) ? Math.abs(r[j].c / v) : null)); let e = -1;
+        ratios.forEach((q, j) => { if (q !== null && (e < 0 || q < ratios[e] - EPS)) e = j; });
+        if (e < 0) { steps.push(snap(S, all, { leave: l, colRatios: ratios, status: 'infeasible' })); phases.push({ name: 'Dual simplex', steps }); return Object.assign({ cols: S.cols, phases, S }, answer(lp, S, 'infeasible')); }
+        steps.push(snap(S, all, { leave: l, enter: e, colRatios: ratios })); pivot(S, l, e);
+      }
+    }
+    if (method === 'twoPhase') {
+      const real = S.cost.slice(); S.cost = S.cols.map(c => P(0, c.kind === 'R' ? -1 : 0));
+      const p1 = primal(S, all); phases.push({ name: 'Phase I: minimise R₁ + R₂ + …', steps: p1.steps });
+      const w = reduced(S, all).z.c;
+      if (w < -EPS) return Object.assign({ cols: S.cols, phases, S }, answer(lp, S, 'infeasible'));
+      S.basis.forEach((b, i) => { if (S.cols[b].kind === 'R') { const j = S.T[i].findIndex((v, k) => S.cols[k].kind !== 'R' && Math.abs(v) > EPS); if (j >= 0) pivot(S, i, j); } });
+      const act = S.cols.map(c => c.kind !== 'R'); S.cost = real;
+      const p2 = primal(S, act); phases.push({ name: 'Phase II: original objective', steps: p2.steps });
+      return Object.assign({ cols: S.cols, phases, S }, answer(lp, S, p2.status));
+    }
+    const res = primal(S, all); phases.push({ name: method === 'bigM' ? 'Big-M simplex' : 'Simplex', steps: res.steps });
+    const art = S.basis.some((b, i) => S.cols[b].kind === 'R' && S.rhs[i] > EPS);
+    return Object.assign({ cols: S.cols, phases, S }, answer(lp, S, art && res.status === 'optimal' ? 'infeasible' : res.status));
+  }
+  /**
+   * Sensitivity from the optimal tableau of a max LP with only ≤ rows:
+   * shadow prices, RHS ranges (allowable decrease/increase) and objective-coefficient ranges.
+   */
+  function sensitivity(lp) {
+    const res = simplex(lp, 'bigM'), S = res.S, n = lp.names.length, m = lp.b.length, { r } = reduced(S, S.cols.map(() => true));
+    const slackCol = i => S.cols.findIndex(c => c.kind === 's' && c.i === i);
+    const shadow = lp.b.map((_, i) => r[slackCol(i)].c);
+    const rhsRange = lp.b.map((b, k) => { const col = slackCol(k); let lo = -Infinity, hi = Infinity; S.T.forEach((row, i) => { const a = row[col]; if (a > EPS) lo = Math.max(lo, -S.rhs[i] / a); else if (a < -EPS) hi = Math.min(hi, -S.rhs[i] / a); }); return { b, dec: -lo, inc: hi, lo: b + lo, hi: b + hi }; });
+    const costRange = lp.names.map((nm, j) => {
+      const i = S.basis.indexOf(j), c = lp.c[j];
+      if (i < 0) return { c, basic: false, dec: Infinity, inc: r[j].c, lo: -Infinity, hi: c + r[j].c };
+      let lo = -Infinity, hi = Infinity;
+      S.cols.forEach((col, k) => { if (S.basis.includes(k)) return; const a = S.T[i][k]; if (a > EPS) lo = Math.max(lo, -r[k].c / a); else if (a < -EPS) hi = Math.min(hi, -r[k].c / a); });
+      return { c, basic: true, dec: -lo, inc: hi, lo: c + lo, hi: c + hi };
+    });
+    const Binv = S.T.map(row => lp.b.map((_, k) => row[slackCol(k)]));
+    return { res, shadow, rhsRange, costRange, Binv, basis: S.basis.map(b => S.cols[b].name), n, m };
+  }
+  /** Dual simplex iterations on an optimal-but-infeasible tableau. */
+  function dualIter(S, act) {
+    const steps = [];
+    for (let it = 0; it <= 25; it++) {
+      let l = -1; S.rhs.forEach((v, i) => { if (v < -EPS && (l < 0 || v < S.rhs[l])) l = i; });
+      if (l < 0) { steps.push(snap(S, act, { status: 'optimal' })); return { steps, status: 'optimal' }; }
+      const { r } = reduced(S, act), ratios = S.T[l].map((v, j) => (act[j] && v < -EPS && !S.basis.includes(j) ? Math.abs(r[j].c / v) : null)); let e = -1;
+      ratios.forEach((q, j) => { if (q !== null && (e < 0 || q < ratios[e] - EPS)) e = j; });
+      if (e < 0) { steps.push(snap(S, act, { leave: l, colRatios: ratios, status: 'infeasible' })); return { steps, status: 'infeasible' }; }
+      steps.push(snap(S, act, { leave: l, enter: e, colRatios: ratios })); pivot(S, l, e);
+    }
+    return { steps, status: 'iteration limit' };
+  }
+  /**
+   * Post-optimality: change b (RHS) or c (profits) of a solved max LP with ≤ rows and re-optimise from the
+   * final tableau — dual simplex if the new RHS B⁻¹b is negative, primal simplex if a reduced cost turns negative.
+   */
+  function reoptimise(lp, change) {
+    const base = simplex(lp, 'bigM'), S = base.S, act = S.cols.map(() => true), slackCol = i => S.cols.findIndex(c => c.kind === 's' && c.i === i);
+    S.T = S.T.map(r => r.slice()); S.rhs = S.rhs.slice(); S.basis = S.basis.slice(); S.cost = S.cost.slice();
+    const nlp = Object.assign({}, lp, change.b ? { b: change.b } : {}, change.c ? { c: change.c } : {});
+    if (change.b) S.rhs = S.T.map(row => change.b.reduce((sum, bk, k) => sum + row[slackCol(k)] * bk, 0));
+    if (change.c) S.cost = S.cols.map((c, j) => (c.kind === 'x' ? P(0, change.c[c.j]) : S.cost[j]));
+    const feasible = S.rhs.every(v => v > -EPS), start = snap(S, act, {});
+    const run = feasible ? primal(S, act) : dualIter(S, act);
+    return Object.assign({ cols: S.cols, start, method: feasible ? 'primal' : 'dual', steps: run.steps }, answer(nlp, S, run.status));
+  }
+  /** Dual of max cᵀx, Ax ≤ b, x ≥ 0: min bᵀy, Aᵀy ≥ c, y ≥ 0. */
+  const dualOf = lp => ({ names: lp.b.map((_, i) => 'y' + (i + 1)), sense: 'min', c: lp.b.slice(), A: lp.names.map((_, j) => lp.A.map(row => row[j])), ops: lp.names.map(() => '>='), b: lp.c.slice() });
+
+  /** Branch and bound (depth-first) on a max LP; branches on the most fractional variable. */
+  function branchBound(lp, integer = lp.names.map(() => true)) {
+    const nodes = []; let best = null, id = 0;
+    function solve(bounds, parent, label, depth) {
+      const A = lp.A.slice(), ops = lp.ops.slice(), b = lp.b.slice();
+      bounds.forEach(([j, op, v]) => { const row = lp.names.map((_, k) => (k === j ? 1 : 0)); A.push(row); ops.push(op); b.push(v); });
+      const r = simplex({ names: lp.names, c: lp.c, sense: lp.sense, A, ops, b }, 'bigM'), node = { id: id++, parent, label, depth, bounds: bounds.slice(), x: r.x, Z: r.Z, lpStatus: r.status };
+      nodes.push(node);
+      if (r.status !== 'optimal') { node.fate = 'infeasible'; return; }
+      if (best && r.Z <= best.Z + EPS) { node.fate = 'pruned (bound)'; return; }
+      let j = -1, fr = 0; r.x.forEach((v, k) => { const f = Math.abs(v - Math.round(v)); if (integer[k] && f > 1e-7 && Math.abs(f - 0.5) < Math.abs(fr - 0.5) + EPS && (j < 0 || Math.abs(f - 0.5) < Math.abs(fr - 0.5) - EPS)) { j = k; fr = f; } });
+      if (j < 0) { node.fate = 'integer'; if (!best || r.Z > best.Z + EPS) { best = node; node.incumbent = true; } return; }
+      node.fate = 'branched'; node.on = j; const fl = Math.floor(r.x[j]);
+      solve(bounds.concat([[j, '<=', fl]]), node.id, `${lp.names[j]} ≤ ${fl}`, depth + 1);
+      solve(bounds.concat([[j, '>=', fl + 1]]), node.id, `${lp.names[j]} ≥ ${fl + 1}`, depth + 1);
+    }
+    solve([], null, 'LP relaxation', 0);
+    return { nodes, best };
+  }
+
+  /* ---- Transportation ---- */
+  /** Balance by adding a dummy source or destination with zero cost. */
+  function balance(t) {
+    const S = t.supply.reduce((a, b) => a + b, 0), D = t.demand.reduce((a, b) => a + b, 0), c = t.cost.map(r => r.slice()), sup = t.supply.slice(), dem = t.demand.slice(), rows = (t.rows || sup.map((_, i) => 'S' + (i + 1))).slice(), cols = (t.cols || dem.map((_, j) => 'D' + (j + 1))).slice();
+    if (S > D) { c.forEach(r => r.push(0)); dem.push(S - D); cols.push('Dummy'); }
+    if (D > S) { c.push(dem.map(() => 0)); sup.push(D - S); rows.push('Dummy'); }
+    return { cost: c, supply: sup, demand: dem, rows, cols, dummy: S !== D ? (S > D ? 'col' : 'row') : null };
+  }
+  const tcost = (t, X) => X.reduce((s, row, i) => s + row.reduce((q, v, j) => q + (v || 0) * t.cost[i][j], 0), 0);
+  /** Initial basic feasible solution: 'nwc' | 'lcm' | 'vam'. Records each allocation. */
+  function initial(t, rule) {
+    const m = t.supply.length, n = t.demand.length, s = t.supply.slice(), d = t.demand.slice(), X = t.cost.map(r => r.map(() => null)), rowDone = new Array(m).fill(false), colDone = new Array(n).fill(false), steps = [];
+    while (rowDone.some(v => !v) && colDone.some(v => !v)) {
+      let i, j, pen = null;
+      if (rule === 'nwc') { i = rowDone.indexOf(false); j = colDone.indexOf(false); }
+      else if (rule === 'lcm') { let b = Infinity; for (let a = 0; a < m; a++) for (let c = 0; c < n; c++) if (!rowDone[a] && !colDone[c] && t.cost[a][c] < b) { b = t.cost[a][c]; i = a; j = c; } }
+      else {
+        const two = arr => { const v = arr.slice().sort((p, q) => p - q); return v.length > 1 ? v[1] - v[0] : v[0]; };
+        const rp = t.cost.map((r, a) => (rowDone[a] ? null : two(r.filter((_, c) => !colDone[c])))), cp = t.demand.map((_, c) => (colDone[c] ? null : two(t.cost.filter((_, a) => !rowDone[a]).map(r => r[c]))));
+        let best = -1, isRow = true, k = -1;
+        rp.forEach((p, a) => { if (p !== null && p > best) { best = p; isRow = true; k = a; } }); cp.forEach((p, c) => { if (p !== null && p > best) { best = p; isRow = false; k = c; } });
+        pen = { rows: rp, cols: cp, pick: isRow ? ['row', k] : ['col', k] };
+        if (isRow) { i = k; let b = Infinity; for (let c = 0; c < n; c++) if (!colDone[c] && t.cost[k][c] < b) { b = t.cost[k][c]; j = c; } }
+        else { j = k; let b = Infinity; for (let a = 0; a < m; a++) if (!rowDone[a] && t.cost[a][k] < b) { b = t.cost[a][k]; i = a; } }
+      }
+      const q = Math.min(s[i], d[j]); X[i][j] = q; s[i] -= q; d[j] -= q;
+      if (s[i] === 0 && (d[j] !== 0 || rowDone.filter(v => !v).length > 1)) rowDone[i] = true; else colDone[j] = true;
+      steps.push({ i, j, q, X: X.map(r => r.slice()), s: s.slice(), d: d.slice(), pen });
+    }
+    fillDegenerate(t, X);
+    return { X, steps, cost: tcost(t, X) };
+  }
+  /** Ensure m + n − 1 basic cells by adding zero allocations that do not form a loop. */
+  function fillDegenerate(t, X) {
+    const m = X.length, n = X[0].length, par = [...Array(m + n).keys()], find = a => (par[a] === a ? a : (par[a] = find(par[a])));
+    let cnt = 0; X.forEach((r, i) => r.forEach((v, j) => { if (v !== null) { par[find(i)] = find(m + j); cnt++; } }));
+    const cells = []; for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) if (X[i][j] === null) cells.push([t.cost[i][j], i, j]);
+    cells.sort((a, b) => a[0] - b[0]);
+    for (const [, i, j] of cells) { if (cnt >= m + n - 1) break; if (find(i) !== find(m + j)) { par[find(i)] = find(m + j); X[i][j] = 0; cnt++; } }
+  }
+  /** u–v potentials on the basic tree (u₁ = 0). */
+  function potentials(t, X) {
+    const m = X.length, n = X[0].length, u = new Array(m).fill(null), v = new Array(n).fill(null); u[0] = 0;
+    for (let pass = 0; pass < m + n; pass++) X.forEach((r, i) => r.forEach((x, j) => { if (x === null) return; if (u[i] !== null && v[j] === null) v[j] = t.cost[i][j] - u[i]; else if (v[j] !== null && u[i] === null) u[i] = t.cost[i][j] - v[j]; }));
+    return { u, v };
+  }
+  /** Closed loop through the entering cell along basic cells (path in the basis tree). */
+  function loop(X, ei, ej) {
+    const m = X.length, n = X[0].length, prev = new Map(), start = 'r' + ei, goal = 'c' + ej, q = [start]; prev.set(start, null);
+    while (q.length) {
+      const a = q.shift(); if (a === goal) break; const k = +a.slice(1);
+      if (a[0] === 'r') { for (let j = 0; j < n; j++) if (X[k][j] !== null && !(k === ei && j === ej) && !prev.has('c' + j)) { prev.set('c' + j, a); q.push('c' + j); } }
+      else { for (let i = 0; i < m; i++) if (X[i][k] !== null && !(i === ei && k === ej) && !prev.has('r' + i)) { prev.set('r' + i, a); q.push('r' + i); } }
+    }
+    const nodes = []; for (let a = goal; a; a = prev.get(a)) nodes.push(a);
+    const cells = [[ei, ej]]; for (let k = 0; k + 1 < nodes.length; k++) { const a = nodes[k], b = nodes[k + 1]; cells.push(a[0] === 'r' ? [+a.slice(1), +b.slice(1)] : [+b.slice(1), +a.slice(1)]); }
+    return cells;
+  }
+  /** MODI (u–v) method from an initial solution; records each iteration. */
+  function modi(t, X0) {
+    const X = X0.map(r => r.slice()), its = [];
+    for (let k = 0; k < 30; k++) {
+      const { u, v } = potentials(t, X), dlt = X.map((r, i) => r.map((x, j) => (x === null ? t.cost[i][j] - u[i] - v[j] : null)));
+      let e = null; dlt.forEach((r, i) => r.forEach((d, j) => { if (d !== null && d < -EPS && (!e || d < dlt[e[0]][e[1]])) e = [i, j]; }));
+      const it = { X: X.map(r => r.slice()), u, v, delta: dlt, cost: tcost(t, X) };
+      its.push(it); if (!e) { it.optimal = true; break; }
+      const cyc = loop(X, e[0], e[1]); let th = Infinity, li = -1;
+      cyc.forEach(([i, j], q) => { if (q % 2 && X[i][j] < th - EPS) { th = X[i][j]; li = q; } });
+      Object.assign(it, { enter: e, cycle: cyc, theta: th, leave: cyc[li] });
+      X[e[0]][e[1]] = 0; cyc.forEach(([i, j], q) => { X[i][j] += q % 2 ? -th : th; }); X[cyc[li][0]][cyc[li][1]] = null;
+    }
+    return { its, X, cost: tcost(t, X) };
+  }
+
+  /* ---- Assignment: Hungarian method with line covering (König) ---- */
+  function hungarian(C0, maximise = false) {
+    const n = C0.length, big = Math.max(...C0.flat()), C = C0.map(r => r.map(v => (maximise ? big - v : v))), steps = [];
+    steps.push({ k: maximise ? 'regret' : 'start', M: C.map(r => r.slice()) });
+    let M = C.map(r => { const mn = Math.min(...r); return r.map(v => v - mn); }); steps.push({ k: 'rows', M: M.map(r => r.slice()), sub: C.map(r => Math.min(...r)) });
+    const cm = M[0].map((_, j) => Math.min(...M.map(r => r[j]))); M = M.map(r => r.map((v, j) => v - cm[j])); steps.push({ k: 'cols', M: M.map(r => r.slice()), sub: cm });
+    for (let it = 0; it < 20; it++) {
+      const match = maxMatch(M), cover = koenig(M, match), lines = cover.rows.filter(Boolean).length + cover.cols.filter(Boolean).length;
+      steps.push({ k: 'cover', M: M.map(r => r.slice()), rows: cover.rows, cols: cover.cols, lines, match });
+      if (lines >= n) { const cost = match.reduce((s, j, i) => s + C0[i][j], 0); steps.push({ k: 'assign', M: M.map(r => r.slice()), match, cost }); return { steps, match, cost }; }
+      let mn = Infinity; M.forEach((r, i) => r.forEach((v, j) => { if (!cover.rows[i] && !cover.cols[j]) mn = Math.min(mn, v); }));
+      M = M.map((r, i) => r.map((v, j) => (!cover.rows[i] && !cover.cols[j] ? v - mn : cover.rows[i] && cover.cols[j] ? v + mn : v)));
+      steps.push({ k: 'adjust', M: M.map(r => r.slice()), min: mn, rows: cover.rows, cols: cover.cols });
+    }
+    return { steps };
+  }
+  /** Maximum matching on zero cells (augmenting paths); match[i] = column of row i or −1. */
+  function maxMatch(M) {
+    const n = M.length, mc = new Array(n).fill(-1);
+    const tryRow = (i, seen) => { for (let j = 0; j < n; j++) if (Math.abs(M[i][j]) < EPS && !seen[j]) { seen[j] = true; if (mc[j] < 0 || tryRow(mc[j], seen)) { mc[j] = i; return true; } } return false; };
+    for (let i = 0; i < n; i++) tryRow(i, new Array(n).fill(false));
+    const mr = new Array(n).fill(-1); mc.forEach((i, j) => { if (i >= 0) mr[i] = j; }); return mr;
+  }
+  /** Minimum line cover from a maximum matching (König’s theorem). */
+  function koenig(M, mr) {
+    const n = M.length, mc = new Array(n).fill(-1); mr.forEach((j, i) => { if (j >= 0) mc[j] = i; });
+    const vr = new Array(n).fill(false), vc = new Array(n).fill(false), stack = [];
+    for (let i = 0; i < n; i++) if (mr[i] < 0) { vr[i] = true; stack.push(i); }
+    while (stack.length) { const i = stack.pop(); for (let j = 0; j < n; j++) if (Math.abs(M[i][j]) < EPS && !vc[j]) { vc[j] = true; const r = mc[j]; if (r >= 0 && !vr[r]) { vr[r] = true; stack.push(r); } } }
+    return { rows: vr.map(v => !v), cols: vc };
+  }
+
+  /* ---- Maximum flow: Edmonds–Karp (shortest augmenting paths) and the minimum cut ---- */
+  function maxFlow(net) {
+    const n = net.nodes.length, cap = [...Array(n)].map(() => new Array(n).fill(0)), F = [...Array(n)].map(() => new Array(n).fill(0)), s = 0, t = n - 1, steps = [];
+    net.edges.forEach(([a, b, c]) => { cap[a][b] += c; });
+    let total = 0;
+    for (let it = 0; it < 50; it++) {
+      const prev = new Array(n).fill(-1); prev[s] = s; const q = [s];
+      while (q.length && prev[t] < 0) { const a = q.shift(); for (let b = 0; b < n; b++) if (prev[b] < 0 && cap[a][b] - F[a][b] > EPS) { prev[b] = a; q.push(b); } }
+      if (prev[t] < 0) { const S = prev.map(p => p >= 0), cut = net.edges.filter(([a, b]) => S[a] && !S[b]); steps.push({ F: F.map(r => r.slice()), total, done: true, S, cut }); return { steps, total, F, S, cut, cutCap: cut.reduce((x, e) => x + e[2], 0) }; }
+      const path = []; for (let b = t; b !== s; b = prev[b]) path.unshift([prev[b], b]);
+      const push = Math.min(...path.map(([a, b]) => cap[a][b] - F[a][b]));
+      steps.push({ F: F.map(r => r.slice()), total, path, push, residual: path.map(([a, b]) => cap[a][b] - F[a][b]) });
+      path.forEach(([a, b]) => { F[a][b] += push; F[b][a] -= push; }); total += push;
+    }
+    return { steps, total };
+  }
+
+  VCS.or = { EPS, frac, P, cmpP, fmtP, standardise, simplex, sensitivity, dualOf, dualIter, reoptimise, branchBound, balance, tcost, initial, fillDegenerate, potentials, loop, modi, hungarian, maxMatch, koenig, maxFlow };
+})();

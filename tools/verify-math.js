@@ -509,5 +509,39 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('fixed-step limit 2/|lambda max|', 2 / Math.abs(O.eig[1]), 0.4164, 1e-3);
 }
 
+// --- Operations research ---
+{
+  const O = VCS.or, SX = VCS.simplexEx, IPX = VCS.ipEx, TX = VCS.transportEx, AX = VCS.assignEx, FX = VCS.flowEx;
+  const paint = O.simplex(SX.PAINT, 'bigM');
+  eq('paint mix optimum (3, 1.5), z = 21, 2 pivots', [paint.x.map(v => +v.toFixed(9)), +paint.Z.toFixed(9), paint.phases[0].steps.length - 1], [[3, 1.5], 21, 2]);
+  const bm = O.simplex(SX.MIXED, 'bigM'), tp = O.simplex(SX.MIXED, 'twoPhase');
+  eq('Big-M = two-phase: (2/5, 9/5), z = 17/5', [bm.x.map(O.frac), O.frac(bm.Z), tp.x.map(O.frac), O.frac(tp.Z)], [['2/5', '9/5'], '17/5', ['2/5', '9/5'], '17/5']);
+  eq('Big-M initial z-row for x1 is -7M + 4', O.fmtP(bm.phases[0].steps[0].r[0]), '−7M + 4');
+  const ds = O.simplex(SX.DUALEX, 'dual');
+  eq('dual simplex (3/5, 6/5), z = 21/5, 2 pivots', [ds.x.map(O.frac), O.frac(ds.Z), ds.phases[0].steps.length - 1], [['3/5', '6/5'], '21/5', 2]);
+  eq('special cases detected', ['unbounded', 'infeasible'].map(k => O.simplex(SX.SPECIAL[k], 'bigM').status).concat([O.simplex(SX.SPECIAL.infeasible, 'twoPhase').status]), ['unbounded', 'infeasible', 'infeasible']);
+  const se = O.sensitivity(SX.PAINT), du = O.simplex(O.dualOf(SX.PAINT), 'bigM');
+  eq('shadow prices = dual optimum (3/4, 1/2, 0, 0), w = 21', [se.shadow.map(O.frac), du.x.map(O.frac), O.frac(du.Z)], [['3/4', '1/2', '0', '0'], ['3/4', '1/2', '0', '0'], '21']);
+  eq('RHS ranges b1 [20, 36], b2 [4, 20/3]', se.rhsRange.slice(0, 2).map(q => [O.frac(q.lo), O.frac(q.hi)]), [['20', '36'], ['4', '20/3']]);
+  eq('cost ranges c1 [2, 6], c2 [10/3, 10]', se.costRange.map(q => [O.frac(q.lo), O.frac(q.hi)]), [['2', '6'], ['10/3', '10']]);
+  const r1 = O.reoptimise(SX.PAINT, { b: [24, 3, 1, 2] }), r2 = O.reoptimise(SX.PAINT, { c: [6.5, 4] });
+  eq('re-optimise: b2 = 3 → dual simplex (3, 0) z 15; c1 = 6.5 → primal (4, 0) z 26', [r1.method, r1.x.map(O.frac), O.frac(r1.Z), r2.method, r2.x.map(O.frac), O.frac(r2.Z)], ['dual', ['3', '0'], '15', 'primal', ['4', '0'], '26']);
+  close('new primer reduced cost -0.5', VCS.duality.price([2, 1, 0, 0], 2.5, se.shadow), -0.5, 1e-12);
+  const bb = O.branchBound(IPX.IP), best = IPX.lattice().reduce((a, p) => (p[2] > a[2] ? p : a));
+  eq('branch and bound (0, 5), z = 40 in 9 nodes = brute force', [bb.best.x.map(v => Math.round(v)), Math.round(bb.best.Z), bb.nodes.length, best], [[0, 5], 40, 9, [0, 5, 40]]);
+  const cap = O.branchBound(IPX.CAP); eq('capital budgeting (1, 1, 0, 0), NPV 14', [cap.best.x.map(v => Math.round(v)), Math.round(cap.best.Z)], [[1, 1, 0, 0], 14]);
+  const T = O.balance(TX.TP), nw = O.initial(T, 'nwc'), lc = O.initial(T, 'lcm'), va = O.initial(T, 'vam'), md = O.modi(T, nw.X);
+  eq('transportation NWC 520, least cost 475, VAM 475, MODI 435', [nw.cost, lc.cost, va.cost, md.cost, md.its.length - 1], [520, 475, 475, 435, 2]);
+  eq('MODI first entering cell (3,1) with delta -9, theta 5', [md.its[0].enter, md.its[0].delta[2][0], md.its[0].theta], [[2, 0], -9, 5]);
+  const TS = O.balance(TX.TS); eq('transshipment cost 2450', O.modi(TS, O.initial(TS, 'vam').X).cost, 2450);
+  const h = O.hungarian(AX.COST); eq('Hungarian 49 = brute force, 2 adjustments', [h.cost, AX.brute(AX.COST), h.steps.filter(s => s.k === 'adjust').length, h.match], [49, 49, 2, [3, 0, 1, 2]]);
+  eq('Hungarian maximisation 359 = brute force', [O.hungarian(AX.PROFIT, true).cost, AX.brute(AX.PROFIT, true)], [359, 359]);
+  const sq = AX.UNBAL.concat([[0, 0, 0, 0]]); eq('unbalanced assignment 23', [O.hungarian(sq).cost, AX.brute(sq)], [23, 23]);
+  const mf = O.maxFlow(FX.NET); let minCut = Infinity;
+  for (let m = 0; m < 16; m++) { const S = [1, ...[0, 1, 2, 3].map(k => (m >> k) & 1), 0]; minCut = Math.min(minCut, FX.NET.edges.filter(([a, b]) => S[a] && !S[b]).reduce((x, e) => x + e[2], 0)); }
+  eq('max flow 19 = min cut 19 = brute-force cut; 4 paths', [mf.total, mf.cutCap, minCut, mf.steps.length - 1], [19, 19, 19, 4]);
+  eq('diamond: reverse edge reaches 2; matching 3', [FX.augmentPaths(FX.DIAMOND, [[0, 1, 2, 3], [0, 2, 1, 3]]).reduce((x, s) => x + s.push, 0), O.maxFlow(FX.MATCH).total], [2, 3]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
