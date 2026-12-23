@@ -691,13 +691,29 @@
     T('grid-clustering', 'Grid-Based Clustering', 'data-mining', '🔲', '#0f766e', '#4338ca',
       'Quantise space into cells: STING’s statistical cell hierarchy and CLIQUE’s dense units, Apriori-style subspace search and DNF descriptions.',
       ['sting', 'clique', 'grid', 'dense unit', 'subspace clustering', 'statistical information grid', 'wavecluster'],
-      ['clustering', 'apriori'], ['dbscan', 'cluster-evaluation'], 30)
+      ['clustering', 'apriori'], ['dbscan', 'cluster-evaluation'], 30),
+    T('data-cube', 'Data Cube Computation', 'data-engineering', '🧊', '#1d4ed8', '#7c3aed',
+      'The lattice of cuboids, full, partial and iceberg materialisation, multiway array aggregation and answering queries from materialised cuboids.',
+      ['cuboid', 'lattice', 'iceberg cube', 'materialization', 'multiway array aggregation', 'molap', 'rolap', 'holap', 'group by cube'],
+      ['data-warehousing'], ['data-warehousing', 'apriori', 'sql-joins'], 35),
+    T('information-retrieval', 'Information Retrieval', 'data-mining', '🔎', '#0e7490', '#7c3aed',
+      'Tokens and stems, the inverted index, Boolean postings intersection, tf-idf with cosine ranking, and precision, recall and average precision.',
+      ['inverted index', 'tf-idf', 'cosine similarity', 'boolean retrieval', 'postings', 'precision', 'recall', 'search engine', 'stemming'],
+      ['proximity-measures'], ['embeddings', 'mapreduce', 'proximity-measures'], 35),
+    T('proximity-measures', 'Similarity & Distance Measures', 'data-mining', '📏', '#047857', '#d97706',
+      'Dissimilarity for nominal, binary (symmetric, asymmetric, Jaccard), numeric (Minkowski), ordinal and mixed attributes, and cosine similarity.',
+      ['similarity', 'dissimilarity', 'jaccard', 'minkowski', 'manhattan', 'euclidean', 'supremum', 'cosine', 'asymmetric binary', 'mixed attributes'],
+      ['data-mining'], ['clustering', 'knn', 'information-retrieval'], 30),
+    T('nosql-databases', 'NoSQL Databases', 'sql', '🗃️', '#0369a1', '#16a34a',
+      'CAP and BASE, key-value, document, column-family and graph stores, MongoDB and Cypher queries, consistent hashing, sharding and quorums.',
+      ['nosql', 'cap theorem', 'base', 'mongodb', 'neo4j', 'cypher', 'document store', 'key value', 'consistent hashing', 'eventual consistency'],
+      ['transactions'], ['transactions', 'hdfs', 'kafka'], 40)
   ];
 
   VCS.paths = [
     { id: 'bigdata', name: 'Big Data path', desc: 'Distributed storage → distributed compute → streaming.', steps: ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka'] },
     { id: 'ml', name: 'Machine Learning path', desc: 'From fitting a line to deep networks.', steps: ['regression', 'logistic-regression', 'decision-trees', 'random-forest', 'neural-networks'] },
-    { id: 'mining', name: 'Data Mining path', desc: 'Patterns first, then groups.', steps: ['data-mining', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection'] },
+    { id: 'mining', name: 'Data Mining path', desc: 'Patterns first, then groups.', steps: ['data-mining', 'proximity-measures', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection'] },
     { id: 'classifiers', name: 'Classifier toolbox', desc: 'Every major classifier and how to evaluate it.', steps: ['classification', 'knn', 'naive-bayes', 'logistic-regression', 'svm', 'decision-trees'] },
     { id: 'streaming', name: 'Real-time analytics pipeline', desc: 'Ingest events, process them, analyse them.', steps: ['kafka', 'spark', 'data-warehousing', 'time-series'] },
     { id: 'deep', name: 'Into deep learning', desc: 'From one neuron to the architecture behind LLMs.', steps: ['logistic-regression', 'neural-networks', 'cnn', 'transformers'] },
@@ -751,9 +767,9 @@
     { id: 'data-science', name: 'Data Science', icon: '📊', color: '#0891b2', blurb: 'From raw data to decisions: preparation, exploration, visualisation, mining patterns and handling data at scale.', areas: [
       A('preparation', 'Data Preparation', ['data-preprocessing'], ['sampling', 'feature-engineering']),
       A('exploration', 'Exploration & Visualisation', ['data-visualization'], ['descriptive-statistics', 'correlation']),
-      A('data-mining', 'Data Mining', ['data-mining', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection', 'time-series']),
+      A('data-mining', 'Data Mining', ['data-mining', 'proximity-measures', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection', 'time-series', 'information-retrieval']),
       A('decisions', 'Decisions & Ethics', ['prescriptive-analytics', 'data-ethics']),
-      A('big-data', 'Big Data Engineering', ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka', 'data-warehousing'])
+      A('big-data', 'Big Data Engineering', ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka', 'data-warehousing', 'data-cube'])
     ], plan: ['Data visualisation design'] },
     { id: 'machine-learning', name: 'Machine Learning', icon: '🤖', color: '#7c3aed', blurb: 'Learning from data: supervised models, evaluation and theory, optimisation, and deep learning.', areas: [
       A('supervised', 'Supervised Learning', ['regression', 'logistic-regression', 'classification', 'decision-trees', 'random-forest', 'knn', 'svm', 'naive-bayes', 'gradient-boosting']),
@@ -780,7 +796,8 @@
     ], plan: ['Compiler back ends & code generation'] },
     { id: 'databases', name: 'Databases', icon: '🗄️', color: '#0369a1', blurb: 'Designing, querying and running reliable databases.', areas: [
       A('design', 'Database Design', ['er-modeling', 'normalization']),
-      A('engine', 'Querying, Indexing & Transactions', ['sql-joins', 'database-indexing', 'transactions'], ['data-warehousing'])
+      A('engine', 'Querying, Indexing & Transactions', ['sql-joins', 'database-indexing', 'transactions'], ['data-warehousing']),
+      A('nosql', 'NoSQL & Distributed Data', ['nosql-databases'])
     ], plan: [] },
     { id: 'software', name: 'Software Engineering & Web', icon: '🛠️', color: '#475569', blurb: 'Building software with others: process, version control, the web stack and front-end frameworks.', areas: [
       A('requirements', 'Requirements & Design', ['requirements-engineering', 'uml-modeling', 'software-architecture']),
@@ -923,6 +940,11 @@
     ['outlier-detection', 'dbscan', 'DBSCAN noise points and LOF both judge an object by the density of its neighbourhood.'],
     ['cluster-evaluation', 'kmeans', 'The elbow of the WCSS curve and the mean silhouette are the usual ways to choose k for k-means.'],
     ['outlier-detection', 'descriptive-statistics', 'Box-plot fences use quartiles, which resist the masking that inflates the mean and standard deviation.'],
+    ['data-cube', 'data-warehousing', 'Roll-up, slice and dice read precomputed cuboids; the cube lattice decides which group-bys a warehouse stores.'],
+    ['data-cube', 'apriori', 'Iceberg cubes prune cells with the same anti-monotone count argument as frequent itemsets.'],
+    ['nosql-databases', 'transactions', 'BASE relaxes ACID: eventual consistency replaces serialisable transactions to stay available under partitions.'],
+    ['information-retrieval', 'proximity-measures', 'Ranked retrieval scores documents by the cosine similarity of their tf-idf vectors.'],
+    ['proximity-measures', 'knn', 'k-NN and clustering are only as good as the distance measure chosen for the attribute types.'],
     ['cvp-costing', 'lp-duality-sensitivity', 'Contribution per unit and shadow prices both value an extra unit of output or resource.'],
     ['space-curves', 'ode-ivp', 'A trajectory r(t) is the solution of an ODE system; its velocity is the right-hand side.'],
     ['space-curves', 'cubic-splines', 'Splines are smooth parametric curves; curvature checks their smoothness.'],
@@ -983,6 +1005,7 @@
     kafka: 'Apache_Kafka', hadoop: 'Apache_Hadoop', hdfs: 'Apache_Hadoop', mapreduce: 'MapReduce', spark: 'Apache_Spark', 'data-warehousing': 'Data_warehouse',
     'data-mining': 'Data_mining', clustering: 'Cluster_analysis', kmeans: 'K-means_clustering', dbscan: 'DBSCAN', 'hierarchical-clustering': 'Hierarchical_clustering', apriori: 'Apriori_algorithm', 'association-rules': 'Association_rule_learning', 'time-series': 'Time_series',
     'fp-growth': 'Association_rule_learning#FP-growth_algorithm', 'outlier-detection': 'Local_outlier_factor', 'cluster-evaluation': 'Silhouette_(clustering)', 'grid-clustering': 'Subspace_clustering',
+    'data-cube': 'OLAP_cube', 'nosql-databases': 'NoSQL', 'information-retrieval': 'Information_retrieval', 'proximity-measures': 'Similarity_measure',
     sampling: 'Sampling_(statistics)', 'data-preprocessing': 'Data_preprocessing', 'descriptive-statistics': 'Descriptive_statistics', correlation: 'Correlation', 'data-visualization': 'Data_and_information_visualization', 'prescriptive-analytics': 'Prescriptive_analytics', 'data-ethics': 'Big_data_ethics',
     regression: 'Linear_regression', 'logistic-regression': 'Logistic_regression', classification: 'Statistical_classification', 'decision-trees': 'Decision_tree_learning', 'random-forest': 'Random_forest', knn: 'K-nearest_neighbors_algorithm', svm: 'Support_vector_machine', 'naive-bayes': 'Naive_Bayes_classifier',
     'bayes-optimal': 'Bayes_classifier', 'cross-validation': 'Cross-validation_(statistics)', 'bias-variance': 'Bias%E2%80%93variance_tradeoff', 'feature-engineering': 'Feature_engineering', 'gradient-descent': 'Gradient_descent', 'gradient-boosting': 'Gradient_boosting', 'imbalanced-data': 'Oversampling_and_undersampling_in_data_analysis', 'shap-explainability': 'Shapley_value',
@@ -1012,6 +1035,7 @@
     'data-warehousing': 'Beginner', 'data-mining': 'Beginner', clustering: 'Beginner', kmeans: 'Beginner', dbscan: 'Intermediate',
     'hierarchical-clustering': 'Intermediate', apriori: 'Intermediate', 'association-rules': 'Beginner', 'time-series': 'Intermediate',
     'fp-growth': 'Intermediate', 'outlier-detection': 'Intermediate', 'cluster-evaluation': 'Intermediate', 'grid-clustering': 'Advanced',
+    'data-cube': 'Advanced', 'nosql-databases': 'Intermediate', 'information-retrieval': 'Intermediate', 'proximity-measures': 'Beginner',
     regression: 'Beginner', 'logistic-regression': 'Intermediate', classification: 'Beginner', 'decision-trees': 'Intermediate',
     'random-forest': 'Intermediate', knn: 'Beginner', svm: 'Advanced', 'naive-bayes': 'Intermediate', 'neural-networks': 'Intermediate',
     cnn: 'Advanced', transformers: 'Advanced', embeddings: 'Intermediate', rag: 'Intermediate', 'sql-joins': 'Beginner', 'er-modeling': 'Beginner', normalization: 'Intermediate', transactions: 'Intermediate',

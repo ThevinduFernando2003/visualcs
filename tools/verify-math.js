@@ -662,5 +662,38 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('CLIQUE τ=8: 35 candidates, 6 dense units, 2 clusters', [gc.cand, gc.dense, gc.clusters], [35, 6, 2]);
 }
 
+// --- Data cubes, NoSQL, information retrieval, proximity measures ---
+{
+  const dc = VCS.content['data-cube'].G().verify, Q = VCS.cube;
+  eq('cube: 4-D has 16 cuboids, C(4,3) = 4 three-D; hierarchies 300', [Q.lattice(['a', 'b', 'c', 'd']).length, Q.binom(4, 3), Q.cuboidsWithHierarchies()], [16, 4, 300]);
+  eq('every cuboid sums to the same total sales', dc.sums.every(v => v === dc.sums[0]), true);
+  eq('cube cells per cuboid and iceberg (count ≥ 3) survivors', [dc.cells, dc.ice], [[1, 3, 3, 4, 7, 12, 9, 19], [1, 3, 2, 4, 5, 3, 5, 3]]);
+  eq('multiway 40×400×4000, 4 chunks: ABC 156 000 (textbook), worst CBA 1 641 000, best order ABC', [dc.planes, dc.total, dc.worst, dc.best], [[100000, 40000, 16000], 156000, 1641000, 'ABC']);
+  eq('query by brand, province, 2010: cuboids 1, 3, 4 answer, 3 cheapest', [dc.can, dc.pick], [[true, false, true, true], 3]);
+  // brute-force iceberg check: a cell kept iff its count ≥ min_sup, counted directly from the facts
+  Q.cube(Q.FACTS, Q.DIMS, 2).forEach(c => c.kept.forEach(cell => { const n = Q.FACTS.filter(f => c.dims.every((d, i) => f[d] === cell.key[i])).length; if (n < 2 || n !== cell.count) { fails++; console.error('✘ iceberg cell count', c.dims, cell.key); } else passes++; }));
+  const ns = VCS.content['nosql-databases'].G().verify, N = VCS.nosql;
+  eq('MongoDB queries: match counts and names', [ns.counts, ns.names[0], ns.names[4]], [[2, 2, 4, 4, 3], ['Amaya', 'Chathu'], ['Amaya', 'Bimal', 'Chathu']]);
+  eq('projection drops _id and keeps name, gpa', JSON.stringify(ns.proj[0]), JSON.stringify({ name: 'Amaya', gpa: 3.6 }));
+  eq('Cypher: deploy reachable by Alice (Admins), Carol and Dan (Ops)', ns.graph, ['alice>admins', 'carol>ops', 'dan>ops']);
+  eq('consistent hashing 4 → 5 nodes moves far fewer keys than mod n', [ns.rb.ring < ns.rb.mod / 2, ns.rb.ring, ns.rb.mod], [true, 8, 27]);
+  // every key that changes owner on the ring must move to the new node
+  { const A = N.ring(4), B = N.ring(5); eq('moved keys all go to the joining node', N.KEYS.filter(k => N.owner(A, k)[0] !== N.owner(B, k)[0]).every(k => N.owner(B, k)[0] === 'node-E'), true); }
+  eq('quorum N=3: R=W=2 strong, R=W=1 not', [ns.q1.strong, ns.q2.strong], [true, false]);
+  const ir = VCS.content['information-retrieval'].G().verify, I = VCS.ir;
+  eq('IR: 29 terms; data AND mining = D1 D2 D6 in 5 comparisons; ranking 6, 1, 2', [ir.vocab, ir.and, ir.steps, ir.order.slice(0, 3)], [29, [0, 1, 5], 5, [5, 0, 1]]);
+  ['data', 'mining', 'point', 'document', 'find'].forEach((a, k) => { const b = ['mining', 'document', 'data', 'find', 'point'][k], set = (I.IDX.get(I.stem(b)) || []).map(p => p.d), got = I.intersect(a, b).out, want = (I.IDX.get(I.stem(a)) || []).map(p => p.d).filter(d => set.includes(d)); eq(`postings merge = set intersection (${a} AND ${b})`, got, want); });
+  close('idf(text) = log10 6', ir.idfText, Math.log10(6), 1e-12);
+  close('AP of perfect ranking = 1', ir.AP, 1, 1e-12); close('AP of D1, D4, D2, D6 … = (1 + 2/3 + 3/4)/3', ir.altAP, (1 + 2 / 3 + 3 / 4) / 3, 1e-12);
+  // cosine scores computed independently from raw counts
+  { const M = I.tfidf(), q = M.vec(I.QUERY); const d6 = M.D[5], dot = [...q.entries()].reduce((s, [t, w]) => s + w * (d6.get(t) || 0), 0); close('cosine(query, D6) recomputed', ir.scores[0], dot, 1e-12); }
+  const px = VCS.content['proximity-measures'].G().verify, r2 = v => +v.toFixed(2);
+  eq('asymmetric binary: Jack–Mary 0.33, Jack–Jim 0.67, Jim–Mary 0.75 (textbook)', px.asym.map(r2), [0.33, 0.67, 0.75]);
+  eq('Minkowski matrices (textbook): Manhattan, Euclidean, supremum', [px.M1.flat(), px.M2.flat().map(r2), px.Mi.flat()], [[5, 3, 6, 6, 1, 7], [3.61, 2.24, 5.1, 4.24, 1, 5.39], [3, 2, 5, 3, 1, 5]]);
+  eq('mixed-type matrix (textbook): 0.85 0.65 0.83 0.13 0.71 0.79', px.mixed.flat().map(r2), [0.85, 0.65, 0.83, 0.13, 0.71, 0.79]);
+  close('cosine(D1, D2) = 0.94 (textbook)', px.cos, 25 / (Math.sqrt(42) * Math.sqrt(17)), 1e-12);
+  eq('Minkowski h=1,2,∞ are metrics; h=0.5 is not', [1, 2, Infinity].map(h => VCS.prox.isMetric(VCS.prox.PTS, (a, b) => VCS.prox.minkowski(a, b, h))).concat(VCS.prox.isMetric(VCS.prox.PTS, (a, b) => VCS.prox.minkowski(a, b, 0.5))), [true, true, true, false]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
