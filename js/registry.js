@@ -755,7 +755,31 @@
     T('universal-design', 'Universal Design & User Support', 'software-engineering', '♿', '#475569', '#0891b2',
       'Seven principles of universal design, multi-modal interaction (speech, earcons, haptics), designing for diversity, WCAG POUR with contrast and target checks, and help systems.',
       ['universal design', 'accessibility', 'wcag', 'pour', 'contrast ratio', 'multimodal', 'earcons', 'screen reader', 'help system', 'wizard'],
-      ['usability-heuristics'], ['visual-perception', 'vis-design-principles', 'usability-evaluation'], 30)
+      ['usability-heuristics'], ['visual-perception', 'vis-design-principles', 'usability-evaluation'], 30),
+    T('ethics-foundations', 'Values, Morals, Ethics & Law', 'humanities-management', '⚖️', '#b45309', '#7c3aed',
+      'Intrinsic and extrinsic values, morality, ethics and law, the legal–ethical quadrant, ethics vs morals, Eastern vs Western ethics, personal vs professional ethics, situationalism and engineers’ social responsibilities.',
+      ['values', 'morality', 'ethics', 'law', 'legal vs ethical', 'omerta', 'professional ethics', 'situationalism', 'precautionary principle', 'social responsibility'],
+      [], ['ethical-theories', 'codes-of-ethics', 'data-ethics'], 25),
+    T('ethical-theories', 'Ethical Theories: Consequences, Duties, Virtue & Kant', 'humanities-management', '🧭', '#b45309', '#2563eb',
+      'Consequentialism, hedonism and a utilitarian stakeholder table, deontology’s rights and duties, virtue ethics, Kant’s categorical imperative, the golden and silver rules, and quick ethical tests.',
+      ['utilitarianism', 'consequentialism', 'deontology', 'virtue ethics', 'kant', 'categorical imperative', 'golden rule', 'hedonism', 'tv test', 'shushers test'],
+      ['ethics-foundations'], ['ethical-decision-making', 'data-ethics'], 30),
+    T('ethical-decision-making', 'Ethical Decision-Making: the Four-Step Process', 'humanities-management', '🗳️', '#b45309', '#16a34a',
+      'Defensible vs correct decisions, Kallman and Grillo’s four steps with the A–P questions, the Santa Clara approaches, and the NSPE fire-investigation case on confidentiality vs public safety.',
+      ['kallman', 'grillo', 'four step process', 'defensible decision', 'ethical dilemma', 'stakeholders', 'pivot point', 'santa clara', 'confidentiality', 'public safety'],
+      ['ethical-theories'], ['codes-of-ethics', 'workplace-justice'], 30),
+    T('codes-of-ethics', 'Codes of Ethics: IESL, NSPE, ACM/IEEE & IFIP', 'humanities-management', '📜', '#b45309', '#0891b2',
+      'What codes offer, the IESL’s eight principles, NSPE canons, the ECSL code, the ACM/IEEE Software Engineering Code’s eight principles and IFIP’s four parts, matched against real scenarios.',
+      ['code of ethics', 'iesl', 'nspe', 'ecsl', 'acm', 'ieee', 'software engineering code', 'ifip', 'public paramount', 'competence'],
+      ['ethics-foundations'], ['ethical-decision-making', 'engineering-profession', 'workplace-justice'], 30),
+    T('engineering-profession', 'The Engineering Profession: Bodies, Accords & Chartership', 'humanities-management', '🏛️', '#b45309', '#475569',
+      'Professions and professionals, skills vs competence, the Washington, Sydney and Dublin Accords, IESL grades and the route to Chartered Engineer, the ECSL regulator and career hierarchies.',
+      ['profession', 'professional body', 'regulatory body', 'washington accord', 'iesl', 'chartered engineer', 'ecsl', 'competence', 'cpd', 'trade union'],
+      ['codes-of-ethics'], ['workplace-justice', 'requirements-engineering'], 30),
+    T('workplace-justice', 'Conflict of Interest, Natural Justice & the Workplace', 'humanities-management', '🛡️', '#b45309', '#dc2626',
+      'Declaring and recusing from conflicts of interest, natural justice in inquiries, insubordination, constructive termination, informed consent, whistleblowing criteria and engineers’ administrative knowledge.',
+      ['conflict of interest', 'natural justice', 'insubordination', 'constructive termination', 'informed consent', 'whistleblowing', 'recusal', 'procurement', 'labour law', 'opex capex'],
+      ['ethical-decision-making'], ['codes-of-ethics', 'project-scheduling'], 30)
   ];
 
   VCS.paths = [
@@ -763,6 +787,7 @@
     { id: 'ml', name: 'Machine Learning path', desc: 'From fitting a line to deep networks.', steps: ['regression', 'logistic-regression', 'decision-trees', 'random-forest', 'neural-networks'] },
     { id: 'visdesign', name: 'Visualisation design path', desc: 'Abstract the data and task, respect perception, pick the idiom, add interaction, then check honesty.', steps: ['data-visualization', 'vis-analysis-framework', 'visual-perception', 'tabular-idioms', 'network-spatial-vis', 'interactive-views', 'vis-design-principles'] },
     { id: 'hci', name: 'Human–computer interaction path', desc: 'Know the human, model the interaction, apply principles, evaluate, and design for everyone.', steps: ['human-cognition', 'fitts-law-klm', 'interaction-models', 'usability-heuristics', 'usability-evaluation', 'universal-design'] },
+    { id: 'engsociety', name: 'Engineer & society path', desc: 'From values to theories, a decision procedure, the codes, the profession and fairness at work.', steps: ['ethics-foundations', 'ethical-theories', 'ethical-decision-making', 'codes-of-ethics', 'engineering-profession', 'workplace-justice'] },
     { id: 'mining', name: 'Data Mining path', desc: 'Patterns first, then groups.', steps: ['data-mining', 'proximity-measures', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection'] },
     { id: 'classifiers', name: 'Classifier toolbox', desc: 'Every major classifier and how to evaluate it.', steps: ['classification', 'knn', 'naive-bayes', 'logistic-regression', 'svm', 'decision-trees'] },
     { id: 'streaming', name: 'Real-time analytics pipeline', desc: 'Ingest events, process them, analyse them.', steps: ['kafka', 'spark', 'data-warehousing', 'time-series'] },
@@ -862,8 +887,9 @@
     { id: 'management', name: 'Management & Professional', icon: '💼', color: '#b45309', blurb: 'Economics, organisations, people, sustainability and the engineer in society.', areas: [
       A('economics', 'Economics', ['economic-foundations', 'demand-supply', 'production-costs', 'market-structures']),
       A('accounting', 'Accounting & Finance', ['financial-statements', 'cash-flow-ratios', 'cvp-costing']),
-      A('sustainability', 'Sustainability & Sport Management', ['sustainable-events', 'strategic-planning'])
-    ], plan: ['Organisational behaviour', 'Human resource management', 'Engineer & society'] }
+      A('sustainability', 'Sustainability & Sport Management', ['sustainable-events', 'strategic-planning']),
+      A('society', 'Engineer & Society', ['ethics-foundations', 'ethical-theories', 'ethical-decision-making', 'codes-of-ethics', 'engineering-profession', 'workplace-justice'], ['data-ethics'])
+    ], plan: ['Organisational behaviour', 'Human resource management'] }
   ];
   VCS.subjectById = Object.fromEntries(VCS.subjects.map(s => [s.id, s]));
   /** Home subject and area of a topic, plus every other area that cross-lists it. */
@@ -1012,6 +1038,12 @@
     ['fitts-law-klm', 'usability-evaluation', 'KLM predicts expert times before any user is tested.'],
     ['universal-design', 'visual-perception', 'WCAG contrast thresholds rest on luminance perception.'],
     ['usability-heuristics', 'requirements-engineering', 'Usability requirements are non-functional requirements checked by evaluation.'],
+    ['ethical-theories', 'ethical-decision-making', 'Step 3 of the four-step process applies consequentialism, rights and Kant.'],
+    ['codes-of-ethics', 'ethical-decision-making', 'Conflicting code clauses create the dilemmas the four steps resolve.'],
+    ['ethics-foundations', 'data-ethics', 'Fairness metrics are one place where legal compliance and ethics part ways.'],
+    ['engineering-profession', 'codes-of-ethics', 'Professional bodies and regulators write and enforce the codes.'],
+    ['workplace-justice', 'codes-of-ethics', 'Declaring conflicts of interest is a clause in every major code.'],
+    ['workplace-justice', 'usability-evaluation', 'User studies need informed consent from every participant.'],
     ['proximity-measures', 'knn', 'k-NN and clustering are only as good as the distance measure chosen for the attribute types.'],
     ['cvp-costing', 'lp-duality-sensitivity', 'Contribution per unit and shadow prices both value an extra unit of output or resource.'],
     ['space-curves', 'ode-ivp', 'A trajectory r(t) is the solution of an ODE system; its velocity is the right-hand side.'],
@@ -1073,7 +1105,7 @@
     kafka: 'Apache_Kafka', hadoop: 'Apache_Hadoop', hdfs: 'Apache_Hadoop', mapreduce: 'MapReduce', spark: 'Apache_Spark', 'data-warehousing': 'Data_warehouse',
     'data-mining': 'Data_mining', clustering: 'Cluster_analysis', kmeans: 'K-means_clustering', dbscan: 'DBSCAN', 'hierarchical-clustering': 'Hierarchical_clustering', apriori: 'Apriori_algorithm', 'association-rules': 'Association_rule_learning', 'time-series': 'Time_series',
     'fp-growth': 'Association_rule_learning#FP-growth_algorithm', 'outlier-detection': 'Local_outlier_factor', 'cluster-evaluation': 'Silhouette_(clustering)', 'grid-clustering': 'Subspace_clustering',
-    'data-cube': 'OLAP_cube', 'nosql-databases': 'NoSQL', 'information-retrieval': 'Information_retrieval', 'proximity-measures': 'Similarity_measure', 'human-cognition': 'Hick%27s_law', 'fitts-law-klm': 'Fitts%27s_law', 'interaction-models': 'Seven_stages_of_action', 'usability-heuristics': 'Heuristic_evaluation', 'usability-evaluation': 'Usability_testing', 'universal-design': 'Universal_design', 'vis-analysis-framework': 'Information_visualization', 'visual-perception': 'Pre-attentive_processing', 'tabular-idioms': 'Parallel_coordinates', 'network-spatial-vis': 'Force-directed_graph_drawing', 'interactive-views': 'Brushing_and_linking', 'vis-design-principles': 'Edward_Tufte',
+    'data-cube': 'OLAP_cube', 'nosql-databases': 'NoSQL', 'information-retrieval': 'Information_retrieval', 'proximity-measures': 'Similarity_measure', 'ethics-foundations': 'Ethics', 'ethical-theories': 'Categorical_imperative', 'ethical-decision-making': 'Ethical_dilemma', 'codes-of-ethics': 'Code_of_ethics', 'engineering-profession': 'Chartered_Engineer_(UK)', 'workplace-justice': 'Natural_justice', 'human-cognition': 'Hick%27s_law', 'fitts-law-klm': 'Fitts%27s_law', 'interaction-models': 'Seven_stages_of_action', 'usability-heuristics': 'Heuristic_evaluation', 'usability-evaluation': 'Usability_testing', 'universal-design': 'Universal_design', 'vis-analysis-framework': 'Information_visualization', 'visual-perception': 'Pre-attentive_processing', 'tabular-idioms': 'Parallel_coordinates', 'network-spatial-vis': 'Force-directed_graph_drawing', 'interactive-views': 'Brushing_and_linking', 'vis-design-principles': 'Edward_Tufte',
     sampling: 'Sampling_(statistics)', 'data-preprocessing': 'Data_preprocessing', 'descriptive-statistics': 'Descriptive_statistics', correlation: 'Correlation', 'data-visualization': 'Data_and_information_visualization', 'prescriptive-analytics': 'Prescriptive_analytics', 'data-ethics': 'Big_data_ethics',
     regression: 'Linear_regression', 'logistic-regression': 'Logistic_regression', classification: 'Statistical_classification', 'decision-trees': 'Decision_tree_learning', 'random-forest': 'Random_forest', knn: 'K-nearest_neighbors_algorithm', svm: 'Support_vector_machine', 'naive-bayes': 'Naive_Bayes_classifier',
     'bayes-optimal': 'Bayes_classifier', 'cross-validation': 'Cross-validation_(statistics)', 'bias-variance': 'Bias%E2%80%93variance_tradeoff', 'feature-engineering': 'Feature_engineering', 'gradient-descent': 'Gradient_descent', 'gradient-boosting': 'Gradient_boosting', 'imbalanced-data': 'Oversampling_and_undersampling_in_data_analysis', 'shap-explainability': 'Shapley_value',
@@ -1103,7 +1135,7 @@
     'data-warehousing': 'Beginner', 'data-mining': 'Beginner', clustering: 'Beginner', kmeans: 'Beginner', dbscan: 'Intermediate',
     'hierarchical-clustering': 'Intermediate', apriori: 'Intermediate', 'association-rules': 'Beginner', 'time-series': 'Intermediate',
     'fp-growth': 'Intermediate', 'outlier-detection': 'Intermediate', 'cluster-evaluation': 'Intermediate', 'grid-clustering': 'Advanced',
-    'data-cube': 'Advanced', 'nosql-databases': 'Intermediate', 'information-retrieval': 'Intermediate', 'proximity-measures': 'Beginner', 'human-cognition': 'Beginner', 'fitts-law-klm': 'Intermediate', 'interaction-models': 'Beginner', 'usability-heuristics': 'Beginner', 'usability-evaluation': 'Intermediate', 'universal-design': 'Beginner', 'vis-analysis-framework': 'Beginner', 'visual-perception': 'Beginner', 'tabular-idioms': 'Beginner', 'network-spatial-vis': 'Intermediate', 'interactive-views': 'Intermediate', 'vis-design-principles': 'Beginner',
+    'data-cube': 'Advanced', 'nosql-databases': 'Intermediate', 'information-retrieval': 'Intermediate', 'proximity-measures': 'Beginner', 'ethics-foundations': 'Beginner', 'ethical-theories': 'Beginner', 'ethical-decision-making': 'Intermediate', 'codes-of-ethics': 'Beginner', 'engineering-profession': 'Beginner', 'workplace-justice': 'Intermediate', 'human-cognition': 'Beginner', 'fitts-law-klm': 'Intermediate', 'interaction-models': 'Beginner', 'usability-heuristics': 'Beginner', 'usability-evaluation': 'Intermediate', 'universal-design': 'Beginner', 'vis-analysis-framework': 'Beginner', 'visual-perception': 'Beginner', 'tabular-idioms': 'Beginner', 'network-spatial-vis': 'Intermediate', 'interactive-views': 'Intermediate', 'vis-design-principles': 'Beginner',
     regression: 'Beginner', 'logistic-regression': 'Intermediate', classification: 'Beginner', 'decision-trees': 'Intermediate',
     'random-forest': 'Intermediate', knn: 'Beginner', svm: 'Advanced', 'naive-bayes': 'Intermediate', 'neural-networks': 'Intermediate',
     cnn: 'Advanced', transformers: 'Advanced', embeddings: 'Intermediate', rag: 'Intermediate', 'sql-joins': 'Beginner', 'er-modeling': 'Beginner', normalization: 'Intermediate', transactions: 'Intermediate',

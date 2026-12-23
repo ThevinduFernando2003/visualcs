@@ -763,5 +763,38 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('#9e9e9e fails AA; 30 px target AA not AAA', [ud.c1AA, ud.t.AA, ud.t.AAA], [false, true, false]);
   eq('audit POUR counts sum to 8', ud.pour.reduce((s, p) => s + p[1], 0), UD.AUDIT.length);
 }
+{
+  const ef = VCS.content['ethics-foundations'].G().verify, EF = VCS.ethfound;
+  eq('legal–ethical quadrant: 2 acts in each cell', ef.counts.map(c => c[1]), [2, 2, 2, 2]);
+  eq('quadrant counts equal direct filtering', ef.counts.map(c => c[1]), EF.QUADS.map(q => EF.ACTS.filter(a => EF.quadrant(a[1], a[2]) === q).length));
+  eq('6 intrinsic values; 2 ethics–morals clashes', [ef.intrinsic, ef.clash], [6, 2]);
+  close('situational model is 0.5 at P0', ef.half, 0.5, 1e-12);
+  const et = VCS.content['ethical-theories'].G().verify;
+  eq('utilitarian totals by hand: A 5−500+980, B 3−8−100+980, C −4−500', et.u, [5 - 500 + 4900 * 0.2, 3 - 8 - 100 + 4900 * 0.2, -4 - 5000 * 0.1]);
+  eq('utilitarian picks B, egoist picks A', [et.util, et.egoist], [1, 0]);
+  eq('crossover: smallest n with 995 − 1.2n < −504', et.x, Math.floor(1499 / 1.2) + 1);
+  eq('rights abridged A 2, B 0, C 1', et.rv, [2, 0, 1]);
+  const ed = VCS.content['ethical-decision-making'].G().verify, KG = VCS.kallman;
+  eq('five facts raise ethical issues', ed.issues, 5);
+  eq('harm 11 vs 1, benefit 3 vs 7, net −8 vs 6', [ed.H.do, ed.H.not, ed.B.do, ed.B.not, ed.net.do, ed.net.not], [11, 1, 3, 7, -8, 6]);
+  eq('all seven lenses keep confidential at urgency 0; imminent danger → disclose', [ed.nNot, ed.nDo, ed.choice, ed.choice3], [7, 0, 'keep confidential', 'disclose']);
+  { let u = 0; while (!(2 * u - 8 > 6 - 3 * u)) u++; eq('net-benefit flip at 2u − 8 > 6 − 3u', ed.flip, u); }
+  { const c3 = KG.conseq(3); eq('urgency 3 net: do −2, not −3', [c3.net.do, c3.net.not], [-2, -3]); }
+  const ce = VCS.content['codes-of-ethics'].G().verify;
+  eq('IESL 9+5+6+10+2+9+2+2 = 45; SE Code 80; IFIP 25', [ce.iesl, ce.se, ce.ifip], [45, 80, 25]);
+  eq('6 of 8 scenarios are offences; 2 IESL principles without an NSPE canon', [ce.offences, ce.unmapped], [6, 2]);
+  eq('the objective security statement engages no ECSL clause and is not an offence', [VCS.ecodes.byCode(['truthful']).find(x => x[0] === 'ECSL')[1].length, VCS.ecodes.SCENARIOS[3][2]], [0, false]);
+  const ep = VCS.content['engineering-profession'].G().verify;
+  eq('ECSL council 3 + 1 + 7 + 4 + 1 + 1 = 17', [ep.council, ep.ex, ep.nom], [17, 4, 13]);
+  eq('chartered vs not at 12 years; CEO at 25', [...ep.c12, ep.c25], ['Deputy General Manager', 'Senior Engineer', 'Chief Executive Officer']);
+  eq('missing B paper blocks chartership', ep.regs[2][1], 'Associate member (AMIE)');
+  eq('3-year degree → Sydney Accord, Affiliate member, Affiliate Engineer', ep.regs[3], ['Sydney Accord', 'Affiliate member', 'Affiliate Engineer']);
+  const wj = VCS.content['workplace-justice'].G().verify, WJ = VCS.workjust;
+  eq('same-day biased inquiry: 6 violations; no reasons: 1; fair: 0', wj.iq, [6, 1, 0]);
+  eq('quiz: only refusal (1) is insubordination', wj.rf, ['Insubordination', 'Justified', 'Justified', 'Justified']);
+  eq('quiz: valid informed consent in cases (2) and (5)', wj.valid, [2, 5]);
+  eq('De George: 1–3 permissible, 1–5 obligatory, 1 only not justified', wj.wb, ['permissible', 'obligatory', 'not yet justified']);
+  eq('14 days’ notice satisfies the preparation-time rule', WJ.inquiry({ notice: true, prepDays: 14, advice: true, evidence: true, cross: true, reasons: true }), []);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
