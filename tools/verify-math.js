@@ -855,5 +855,35 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('Drake pessimistic = 0.05', cl.pe, 0.05, 1e-12);
   close('10 m/s² ≈ 1.02 g', cl.g10, 10 / 9.81, 1e-12);
 }
+// Psychology — correlational fit, Rescorla–Wagner, Big Five scoring, Erikson, Falconer, EI profile, Holmes–Rahe, Yerkes–Dodson, decision matrices, Johari, SMART
+{
+  const PF = VCS.psyfound, PA = VCS.psyappr, PE = VCS.personality, EI = VCS.emotint, SM = VCS.stressmgmt, AD = VCS.attdec, RS = VCS.relself;
+  eq('four goals classify the six questions', PF.QUESTIONS.map(q => PF.classify(q[0] !== undefined && typeof q !== 'string' ? q[0] : q)), [0, 1, 2, 3, 0, 1]);
+  const ft = PF.fit(PF.STUDY);
+  close('study fit intercept 40.18', ft.a, 40.18, 0.01); close('study fit slope 3.607', ft.b, 3.607, 0.001); close('study r = 0.990', ft.r, 0.9899, 1e-4);
+  eq('Freud stage at 4 → Phallic, at 8 → Latency', [4, 8].map(t => { const st = PA.stageAt(t); return String(st.name || st.stage || (Array.isArray(st) ? st[0] : st)).split(' ')[0]; }), ['Phallic', 'Latency']);
+  eq('approach classifier', PA.approachOf ? PA.EXPLAIN.map(e => PA.approachOf(typeof e === 'string' ? e : e[0])) : 0, ['Biological', 'Behavioural', 'Cognitive', 'Psychodynamic', 'Humanistic']);
+  eq('Maslow: lowest unmet need', PA.motivating([true, true, false, false, false]), 'Love and belonging');
+  eq('Big Five of the sample', PE.bigFive(PE.SAMPLE), [6.5, 5.5, 5.5, 6, 3]);
+  eq('all-neutral answers → 4s', PE.bigFive(PE.ITEMS.map(() => 4)), [4, 4, 4, 4, 4]);
+  eq('Erikson stage at 23 and 50', [PE.eriksonAt(23), PE.eriksonAt(50)], [5, 6]);
+  const fa = PE.falconer(0.5, 0.25); close('Falconer h² = 2(0.5 − 0.25)', fa.h2, 0.5, 1e-12); close('Falconer c² = 0', fa.c2, 0, 1e-12);
+  const pr = EI.profile(EI.SAMPLE); eq('EI quadrant totals', pr.tot, [13, 7, 11, 10]); eq('EI weakest quadrant = self-management', pr.weakest, 1);
+  eq('EI behaviours → quadrants', EI.BEHAVIOURS.map(b => EI.quadrantOf(typeof b === 'string' ? b : b[0])), [0, 1, 2, 3]);
+  close('cool-down from 9 to 3: 4 ln 3', EI.coolTime(9), 4 * Math.log(3), 1e-9); eq('already below threshold → 0', EI.coolTime(2), 0);
+  eq('Holmes–Rahe student = 234, moderate', [SM.lcu(SM.STUDENT).total, SM.lcu(SM.STUDENT).band], [234, 'moderate']);
+  close('Yerkes–Dodson simple task at 0.7 → 1', SM.performance(0.7, 'simple'), 1, 1e-9);
+  close('Yerkes–Dodson complex task at 0.7 → 0.325', SM.performance(0.7, 'complex'), 0.3247, 1e-4);
+  eq('GAS phases', [0.5, 3, 8].map(SM.phaseAt), [0, 1, 2]);
+  const w = AD.weighted(); eq('weighted matrix best = start-up', w.best, 1); close('start-up score 6.85', w.sc[1], 6.85, 1e-9);
+  eq('Borda counts', AD.borda(), [9, 11, 4, 6]); eq('plurality', AD.plurality(), [1, 2, 1, 1]);
+  close('dissonance 3/(3 + 1)', AD.dissonance(3, 1), 0.75, 1e-12);
+  const j = RS.johari(); eq('Johari blind area', j.blind, ['impatient', 'helpful', 'humorous']); eq('Johari hidden area', j.hidden, ['creative', 'shy']);
+  eq('SMART: only the rewritten goal passes', RS.GOALS.map(g => Object.values(RS.smart(g)).every(Boolean)), [false, true, false]);
+  close('progress (7 − 4)/(8 − 4)', RS.progress(4, 7, 8), 0.75, 1e-12);
+  eq('conflict cases → five styles', RS.CASES.map(([, a, c]) => RS.conflictStyle(a, c)), ['Competing', 'Collaborating', 'Compromising', 'Avoiding', 'Accommodating']);
+  const pn = RS.panes(0.6, 0.3); close('Johari panes sum to 1', pn.open + pn.blind + pn.hidden + pn.unknown, 1, 1e-12);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
