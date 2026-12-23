@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-148-6366f1)
+![Topics](https://img.shields.io/badge/topics-155-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **148 topics, 10 subjects, 37 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **155 topics, 10 subjects, 39 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1599 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1676 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -95,7 +95,9 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Project Management | [Software Cost Estimation: FP, COCOMO & Experts](topics/software-engineering/cost-estimation.html) · [Project Scheduling, Risk & People](topics/software-engineering/project-scheduling.html) |
 |  | Web & Deployment | [How a Web Request Works](topics/web-tech-stack/http-lifecycle.html) · [Containers & Docker](topics/web-tech-stack/docker.html) |
 |  | Front-end with React | [React Rendering & Reconciliation](topics/react/react-rendering.html) · [React State & Hooks](topics/react/react-hooks.html) |
-| 💼 Management & Professional | Sustainability & Sport Management | [Sustainable Sport Events: Footprints, MACC & Lock-in](topics/humanities-management/sustainable-events.html) · [Strategic Planning: SWOT, Decisions & Volunteers](topics/humanities-management/strategic-planning.html) |
+| 💼 Management & Professional | Economics | [Economic Foundations: PPF, Opportunity Cost & Economic Profit](topics/humanities-management/economic-foundations.html) · [Demand, Supply, Elasticity & Welfare](topics/humanities-management/demand-supply.html) · [Production & Cost Curves: MC, ATC, Break-even & Scale](topics/humanities-management/production-costs.html) · [Market Structures: Competition, Monopoly & Oligopoly](topics/humanities-management/market-structures.html) |
+|  | Accounting & Finance | [Financial Statements: Double Entry, Adjustments & the Balance Sheet](topics/humanities-management/financial-statements.html) · [Cash Flow Statements & Ratio Analysis](topics/humanities-management/cash-flow-ratios.html) · [Costing & CVP: Overheads, ABC, Break-even & Margin of Safety](topics/humanities-management/cvp-costing.html) |
+|  | Sustainability & Sport Management | [Sustainable Sport Events: Footprints, MACC & Lock-in](topics/humanities-management/sustainable-events.html) · [Strategic Planning: SWOT, Decisions & Volunteers](topics/humanities-management/strategic-planning.html) |
 <!-- topics:end -->
 
 ## Screenshots

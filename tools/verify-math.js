@@ -605,5 +605,35 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('real integrals by residues = Simpson', ['trig', 'rat', 'quart', 'four'].map(k => Math.abs(Rs.REAL[k].numeric() - Rs.REAL[k].exact) < 1e-4), [true, true, true, true]);
 }
 
+// --- Business economics and accounting ---
+{
+  const Ec = VCS.econ, pf = Ec.profits();
+  eq('sweet shop: explicit 610 000, implicit 280 000, accounting 390 000, economic 110 000', [pf.explicit, pf.implicit, pf.accounting, pf.economic], [610000, 280000, 390000, 110000]);
+  eq('PPF classification and comparative advantage', [Ec.classify(40, 40), Ec.classify(60, 64), Ec.classify(90, 60), Ec.comparative().ocA.shirt, Ec.comparative().ocB.shirt], ['inefficient', 'efficient', 'unattainable', 0.5, 1]);
+  const Mk = VCS.market, e = Mk.equilibrium(), fl = Mk.control(80), tx = Mk.equilibrium(Mk.M0, 0, 20);
+  eq('market: fit, equilibrium 160 at 60, CS = PS = 3 200', [Mk.M0.a, Mk.M0.b, Mk.M0.c, Mk.M0.d, e.Q, e.P, e.CS, e.PS], [100, 0.25, 20, 0.25, 160, 60, 3200, 3200]);
+  eq('support price 80: surplus 160, DWL 1 600; tax 20: Q 120, 70/50, revenue 2 400', [fl.gap, fl.DWL, tx.Q, tx.Pc, tx.Pp, tx.rev], [160, 1600, 120, 70, 50, 2400]);
+  eq('PED −1.5 at 60; TR max 10 000 at 50', [Mk.ped(60), Mk.tr(50)], [-1.5, 10000]);
+  const Co = VCS.costs, kp = Co.keyPoints();
+  eq('cost minima: MC 6.67, AVC 10 (=10), MP peak 10, AP peak 15', [+kp.minMC.toFixed(2), +kp.minAVC.toFixed(3), +Co.AVC(kp.minAVC).toFixed(4), +kp.maxMP.toFixed(3), +kp.maxAP.toFixed(3)], [6.67, 10, 10, 10, 15]);
+  eq('break-even 54.8 units, profit 556 500 at 500; 80 % learning unit 8 = 51.2', [Co.breakEven(), Co.profit(500), +Co.learning(8).toFixed(6)], [54.8, 556500, 51.2]);
+  const Ms = VCS.mstruct, mo = Ms.monopoly(), cn = Ms.cournot(), dl = Ms.dilemma();
+  eq('monopoly 40 at 60, profit 1 600, DWL 800; shutdown 10; Cournot 80/3', [mo.Qm, mo.Pm, mo.profit, mo.DWL, +Ms.shutdownPrice().P.toFixed(6), +cn.q1.toFixed(6)], [40, 60, 1600, 800, 10, 26.666667]);
+  eq('collusion dilemma payoffs', [dl.LL[0], +dl.HL[0].toFixed(2), +dl.HH[0].toFixed(2)], [800, 888.89, 711.11]);
+  close('monopolistic competition long-run zero profit', Ms.monoComp(Ms.longRunA()).profit, 0, 1e-6);
+  const Fs = VCS.fs, st = Fs.statements();
+  eq('Harbour Traders: TB 78 000; GP 26 000; profit 12 720; SOFP 28 420 = 28 420', [st.dr, st.cr, st.gp, st.np, st.assets, st.liabEq], [78000, 78000, 26000, 12720, 28420, 28420]);
+  eq('accounting equation holds after every transaction', Fs.equation().every(r => r.A === r.L + r.E), true);
+  eq('disposal gain 550 000', Fs.disposal().gain, 550000);
+  const Cf = VCS.cashflow, cf = Cf.cashFlow(), ra = Cf.ratios();
+  eq('cash flow: CFO 9 500, CFI −7 200, CFF 500, cash 1 500 → 4 300; direct = indirect', [cf.cfo, cf.cfi, cf.cff, cf.closing, cf.receipts - cf.payments, cf.generated], [9500, -7200, 500, 4300, 12100, 12100]);
+  eq('ratios: GP 40 %, current 3.02, quick 2, cover 19.6, gearing 24.2 %', [ra.gp, +ra.current.toFixed(2), ra.quick, ra.cover, +ra.gearing.toFixed(3)], [0.4, 3.02, 2, 19.6, 0.242]);
+  eq('past-paper ratios: quick 1.18, GP 45.35 %, return on net worth 16.14 %', [+Cf.exam.quick.toFixed(2), +(100 * Cf.exam.gp).toFixed(2), +(100 * Cf.exam.ronw).toFixed(2)], [1.18, 45.35, 16.14]);
+  const Cv = VCS.cvp, ov = Cv.overheads(), ab = Cv.abc(), cp = Cv.cvp(), mv = Cv.marginalVsAbsorption();
+  eq('overheads: primary totals, final, OARs, job 8 000, over-absorbed 2 500', [ov.primary, ov.final, ov.oarM, ov.oarA, Cv.job().total, Cv.absorption().diff], [[141000, 92000, 44500, 22500], [181250, 118750], 25, 12.5, 8000, 2500]);
+  eq('ABC per unit: traditional 24/30, ABC 13.6/82', [ab.perUnit.tradX, ab.perUnit.tradY, +ab.perUnit.abcX.toFixed(6), +ab.perUnit.abcY.toFixed(6)], [24, 30, 13.6, 82]);
+  eq('CVP: BEP 4 000, MOS 2 000, target 7 000; absorption − marginal = 10 000', [cp.beU, cp.mos, cp.targetU, mv.diff, mv.check], [4000, 2000, 7000, 10000, 10000]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
