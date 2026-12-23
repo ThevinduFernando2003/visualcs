@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-135-6366f1)
+![Topics](https://img.shields.io/badge/topics-141-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **135 topics, 10 subjects, 35 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **141 topics, 10 subjects, 35 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1456 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1522 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -74,7 +74,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🤖 Machine Learning | Supervised Learning | [Linear & Polynomial Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & Evaluation](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [K-Nearest Neighbours](topics/machine-learning/knn.html) · [Support Vector Machines](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) · [Boosting: Gradient Boosting & AdaBoost](topics/machine-learning/gradient-boosting.html) |
 |  | Learning Theory & Evaluation | [Bayes Decision Theory & the Bayes Optimal Classifier](topics/machine-learning/bayes-optimal.html) · [ML Experiments: Train/Test Splits & Cross-Validation](topics/machine-learning/cross-validation.html) · [Bias–Variance Trade-off & Regularisation](topics/machine-learning/bias-variance.html) · [Imbalanced Data: Metrics, Class Weights, SMOTE & Thresholds](topics/machine-learning/imbalanced-data.html) · [Explainable ML: Shapley Values & SHAP Plots](topics/machine-learning/shap-explainability.html) |
 |  | Optimisation & Features | [Gradient Descent & Optimisers (SGD, Momentum, Adam)](topics/machine-learning/gradient-descent.html) · [Feature Engineering: Encoding, Imputation & Scaling](topics/machine-learning/feature-engineering.html) |
-|  | Deep Learning | [Neural Networks](topics/deep-learning/neural-networks.html) · [Convolutional Neural Networks](topics/deep-learning/cnn.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) |
+|  | Deep Learning | [Neural Networks](topics/deep-learning/neural-networks.html) · [Backpropagation: Chain Rule, Messages & Vanishing Gradients](topics/deep-learning/backpropagation.html) · [Loss Functions, Overfitting & Regularisation](topics/deep-learning/regularisation.html) · [Training Deep Networks: Initialisation, BatchNorm & Tuning](topics/deep-learning/deep-training.html) · [Convolutional Neural Networks](topics/deep-learning/cnn.html) · [CNN Architectures: AlexNet, VGG, Inception, ResNet & Transfer Learning](topics/deep-learning/cnn-architectures.html) · [Object Detection: IoU, NMS, Anchors & mAP](topics/deep-learning/object-detection.html) · [RNNs, LSTMs & GRUs: Sequences, Gates & Attention](topics/deep-learning/rnn-lstm.html) · [Transformers & Self-Attention](topics/deep-learning/transformers.html) |
 | 🧠 Artificial Intelligence | Search, Planning & Decisions | [Search Algorithms (BFS, UCS, A*)](topics/artificial-intelligence/search-algorithms.html) · [Automated Planning (STRIPS & PDDL)](topics/artificial-intelligence/ai-planning.html) · [MDPs & Value Iteration](topics/artificial-intelligence/mdp-value-iteration.html) |
 |  | Language & LLM Systems | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [Retrieval-Augmented Generation](topics/ai-engineering/rag.html) |
 | 🖥️ Computer Systems | Digital Logic | [Combinational Logic & K-Maps](topics/computer-systems/combinational-logic.html) · [Binary Adders & 2’s Complement](topics/computer-systems/binary-adders.html) · [Latches, Flip-Flops & Counters](topics/computer-systems/sequential-logic.html) · [Build a 4-bit Nanoprocessor](topics/computer-systems/nanoprocessor.html) |

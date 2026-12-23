@@ -543,5 +543,36 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('diamond: reverse edge reaches 2; matching 3', [FX.augmentPaths(FX.DIAMOND, [[0, 1, 2, 3], [0, 2, 1, 3]]).reduce((x, s) => x + s.push, 0), O.maxFlow(FX.MATCH).total], [2, 3]);
 }
 
+// --- Deep neural networks ---
+{
+  const B = VCS.backprop, r = B.backward(B.NET, B.X, B.T), N1 = B.step(B.NET);
+  close('2-2-2 network error 0.298371109', r.E, 0.298371109, 1e-9);
+  close('w(h1→o1) after one step 0.35891648', N1.W[1][0][0], 0.35891648, 1e-8);
+  close('w(x1→h1) after one step 0.149780716', N1.W[0][0][0], 0.149780716, 1e-9);
+  close('gradient check matches backprop', B.gradCheck(0, 0, 0), r.gW[0][0][0], 1e-9);
+  eq('1-D conv module gradients', [B.conv1d().dw.map(v => +v.toFixed(10)), B.conv1d().dx.map(v => +v.toFixed(10))], [[-0.7, 1.1], [0.1, -0.4, 0.45, -0.1]]);
+  const Rg = VCS.overfit, Dd = Rg.data(), w9 = Rg.ridge(Dd.tr, 9, 0), w9r = Rg.ridge(Dd.tr, 9, 0.01);
+  eq('degree 9 overfits; L2 fixes it (validation RMSE)', [+Rg.rmse(w9, Dd.tr).toFixed(3), +Rg.rmse(w9, Dd.va).toFixed(3), +Rg.rmse(w9r, Dd.va).toFixed(3)], [0.029, 0.662, 0.354]);
+  eq('early stopping epoch 149', Rg.trainNet(Dd).best.ep, 149);
+  eq('dropout test weights (0.21, 0.20)', Rg.testWeights([0.7, 0.4], [0.3, 0.5]).map(v => +v.toFixed(10)), [0.21, 0.2]);
+  close('softmax cross-entropy −ln 0.659', -Math.log(Rg.softmax([2, 1, 0.1])[0]), 0.4170300, 1e-6);
+  const Tr = VCS.train, bn = Tr.batchNorm();
+  eq('batch norm (4, 8, 6, 2), γ = 2, β = 1', bn.y.map(v => +v.toFixed(3)), [0.106, 3.683, 1.894, -1.683]);
+  eq('N(0,1) tanh saturates; BN rescues', [+(Tr.layerStats('large', 'tanh')[9].sat).toFixed(2), +(Tr.layerStats('large', 'tanh', true)[9].sat).toFixed(3)], [0.72, 0.003]);
+  const S = Tr.search(); eq('random search beats a 3 × 3 grid', [S.distinctGrid, S.distinctRnd, S.bestRnd[2] > S.bestGrid[2]], [3, 9, true]);
+  const Ar = VCS.cnnArch;
+  eq('LeNet / AlexNet / VGG-16 / ResNet-18 parameters', [Ar.total(Ar.lenet()), Ar.total(Ar.alexnet()), Ar.total(Ar.vgg16()), Ar.total(Ar.resnet18())], [61706, 61100840, 138357544, 11689512]);
+  eq('Inception 5×5 branch MACs naive vs bottleneck', [Ar.inception().five.naive.m, Ar.inception().five.reduced.m], [120422400, 12443648]);
+  eq('AlexNet conv1 output 55; RF of three 3×3 = 7', [Ar.outSize(224, 11, 2, 4), Ar.receptive(3)], [55, 7]);
+  const Rn = VCS.rnn, w1 = Rn.tok(Rn.S1), w2 = Rn.tok(Rn.S2);
+  eq('bag of vectors identical for both orders', +Rn.bag(w1).toFixed(6) === +Rn.bag(w2).toFixed(6), true);
+  eq('GRU: negative vs positive verdicts; gates at "bad"', [+Rn.gru(w1).slice(-1)[0].h.toFixed(2), +Rn.gru(w2).slice(-1)[0].h.toFixed(2), +Rn.gru(w1)[8].z.toFixed(2), +Rn.gru(w1)[4].r.toFixed(2)], [-0.81, 0.62, 0.88, 0.12]);
+  eq('memory after 30 steps: RNN fades, LSTM keeps', [Rn.memory('rnn')[30] < 1e-3, Rn.memory('lstm')[30] > 0.05], [true, true]);
+  const Dt = VCS.det, nk = Dt.nms();
+  eq('NMS 10 → 6 boxes; mAP raw 0.92 → 1.00', [nk.keep.length, +Dt.mAP(Dt.DET).map.toFixed(2), +Dt.mAP(nk.keep).map.toFixed(2)], [6, 0.92, 1]);
+  close('IoU of two person boxes', Dt.iou(Dt.DET[0].b, Dt.DET[1].b), 18000 / 26400, 1e-12);
+  const m = Dt.metrics(18, 50, 2, 930); eq('screening metrics', [m.acc, +m.P.toFixed(3), m.R, +m.F1.toFixed(3)], [0.948, 0.265, 0.9, 0.409]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
