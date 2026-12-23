@@ -574,5 +574,36 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const m = Dt.metrics(18, 50, 2, 930); eq('screening metrics', [m.acc, +m.P.toFixed(3), m.R, +m.F1.toFixed(3)], [0.948, 0.265, 0.9, 0.409]);
 }
 
+// --- Vector calculus and complex analysis ---
+{
+  const Cv = VCS.curves, H = Cv.frame(Cv.CURVES.helix.r, 1), cu = Cv.frame(Cv.CURVES.cubic.r, 0);
+  eq('helix speed 5, κ = 3/25, τ = 4/25', [+H.speed.toFixed(5), +H.kappa.toFixed(6), +H.tau.toFixed(6)], [5, 0.12, 0.16]);
+  close('helix length of one turn = 10π', Cv.arcLength(Cv.CURVES.helix.r, 0, 2 * Math.PI), 10 * Math.PI, 1e-5);
+  eq('twisted cubic at 0: κ = 2, τ = 3', [+cu.kappa.toFixed(6), +cu.tau.toFixed(6)], [2, 3]);
+  const Mi = VCS.mint;
+  eq('double integrals: 18, 1/12 both orders, polar, dome, ball, cone, Jacobian', [+Mi.riemann(Mi.EX.rect.f, 0, 2, 0, 3, 400).toFixed(3), +Mi.typeI().toFixed(6), +Mi.typeII().toFixed(6), +(Mi.paraboloid() / Math.PI).toFixed(6), +(Mi.ballMass() / Math.PI).toFixed(4), +Mi.cone().toFixed(4), +Mi.jacobian().toFixed(8)], [18, 0.083333, 0.083333, 8, 25.6, 4.9075, 4]);
+  close('centroid x̄ = 9/20', Mi.centroid().xbar, 0.45, 1e-3);
+  const Li = VCS.lineint, P = Li.PATHS;
+  eq('(−y, x) work 0, 1/3, 1; gradient field 1, 1, 1', ['line', 'parab', 'axes'].flatMap(k => [+Li.work(Li.FIELDS.rot.F, P[k]).toFixed(6), +Li.work(Li.FIELDS.grad.F, P[k]).toFixed(6)]), [0, 1, 0.333333, 1, 1, 1]);
+  const g = Li.green(); eq('Green: 2π circle, 1/2 square, ellipse 6π', [+(g.circ / Math.PI).toFixed(6), +g.sq.toFixed(6), +(g.ell / Math.PI).toFixed(6)], [2, 0.5, 6]);
+  const Sf = VCS.surf, cf = Sf.cubeFaces(), st = Sf.stokes();
+  close('dish area π(5√5 − 1)/6', Sf.area(Sf.SURF.parab), Math.PI * (5 * Math.sqrt(5) - 1) / 6, 1e-6);
+  close('flux of (x, y, z) through sphere radius 2 = 32π', Sf.flux(Sf.SURF.sphere(2), Sf.Fradial), 32 * Math.PI, 1e-4);
+  eq('divergence theorem on the cube: 3 = 3', [+cf.total.toFixed(6), +cf.vol.toFixed(6)], [3, 3]);
+  eq('Stokes: rim = hemisphere = cap = 2π', [st.line, st.hemi, st.cap].map(v => +(v / Math.PI).toFixed(5)), [2, 2, 2]);
+  const Cf = VCS.cfun, Cz = VCS.calc.C;
+  eq('Cauchy–Riemann: z², eᶻ, 1/z, sin z pass; z̄, |z|² fail', ['sq', 'exp', 'inv', 'sin', 'conj', 'abs2'].map(k => Cf.cauchyRiemann(Cf.FUN[k].f, 1, 0.5).ok), [true, true, true, true, false, false]);
+  close('principal iⁱ = e^{−π/2}', Cf.powP([0, 1], [0, 1])[0], Math.exp(-Math.PI / 2), 1e-12);
+  close('|sin(1 + 2i)|² = sin²1 + sinh²2', Cz.abs(Cz.sin([1, 2])) ** 2, Math.sin(1) ** 2 + Math.sinh(2) ** 2, 1e-12);
+  const Ci = VCS.cint;
+  eq('∮ zⁿ: only n = −1 gives 2πi', Ci.powers().map(([n, v]) => [n, +v[0].toFixed(8) + 0, +(v[1] / Math.PI).toFixed(8) + 0]), [[-3, 0, 0], [-2, 0, 0], [-1, 0, 2], [0, 0, 0], [1, 0, 0], [2, 0, 0]]);
+  close('Cauchy formula e^{z₀} at z₀ = 1', Ci.cif(Cz.exp, [1, 0])[0], Math.E, 1e-9);
+  eq('Laurent coefficients match formulas', [[0, 0.5, 0], [2, 0.5, 0], [-1, 1.5, 1], [1, 1.5, 1], [-3, 3, 2]].map(([n, r, reg]) => Math.abs(Ci.laurentNumeric(n, r)[0] - Ci.laurentExact(n, reg)) < 1e-8), [true, true, true, true, true]);
+  const Rs = VCS.residue;
+  eq('residues by tiny contour', ['removable', 'pole2', 'double', 'essential', 'cot'].map(k => +Rs.residueNumeric(Rs.EX[k].f, Rs.EX[k].z0, Rs.EX[k].r)[0].toFixed(6) + 0), [0, 0, 1, 1, 1]);
+  close('residue theorem ∮ = 2πi', Rs.rtContour()[1], 2 * Math.PI, 1e-6);
+  eq('real integrals by residues = Simpson', ['trig', 'rat', 'quart', 'four'].map(k => Math.abs(Rs.REAL[k].numeric() - Rs.REAL[k].exact) < 1e-4), [true, true, true, true]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

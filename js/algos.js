@@ -1054,3 +1054,36 @@
 
   VCS.or = { EPS, frac, P, cmpP, fmtP, standardise, simplex, sensitivity, dualOf, dualIter, reoptimise, branchBound, balance, tcost, initial, fillDegenerate, potentials, loop, modi, hungarian, maxMatch, koenig, maxFlow };
 })();
+
+/* ---------------- Calculus: complex arithmetic, Simpson integration in 1–3 D, line / contour / surface integrals, 3-D projection */
+(function () {
+  const VCS = window.VCS;
+  /* Complex numbers as [re, im]. */
+  const C = {
+    of: (a, b = 0) => [a, b], add: (a, b) => [a[0] + b[0], a[1] + b[1]], sub: (a, b) => [a[0] - b[0], a[1] - b[1]],
+    mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], scale: (a, k) => [a[0] * k, a[1] * k],
+    div: (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; },
+    abs: a => Math.hypot(a[0], a[1]), arg: a => Math.atan2(a[1], a[0]), conj: a => [a[0], -a[1]],
+    exp: a => { const r = Math.exp(a[0]); return [r * Math.cos(a[1]), r * Math.sin(a[1])]; },
+    log: a => [Math.log(Math.hypot(a[0], a[1])), Math.atan2(a[1], a[0])],
+    sin: a => [Math.sin(a[0]) * Math.cosh(a[1]), Math.cos(a[0]) * Math.sinh(a[1])], cos: a => [Math.cos(a[0]) * Math.cosh(a[1]), -Math.sin(a[0]) * Math.sinh(a[1])],
+    pow: (a, n) => { let r = [1, 0]; for (let k = 0; k < Math.abs(n); k++) r = C.mul(r, a); return n < 0 ? C.div([1, 0], r) : r; },
+    str: (a, d = 4) => { const re = +a[0].toFixed(d) + 0, im = +a[1].toFixed(d) + 0, m = v => String(v).replace('-', '−'), I = v => (Math.abs(v) === 1 ? '' : String(Math.abs(v))) + 'i'; return im === 0 ? m(re) : re === 0 ? (im < 0 ? '−' : '') + I(im) : `${m(re)} ${im < 0 ? '−' : '+'} ${I(im)}`; }
+  };
+  /** Composite Simpson’s rule (n even). */
+  function simpson(f, a, b, n = 200) { n += n % 2; const h = (b - a) / n; let s = f(a) + f(b); for (let k = 1; k < n; k++) s += (k % 2 ? 4 : 2) * f(a + k * h); return s * h / 3; }
+  /** ∫_a^b ∫_{lo(x)}^{hi(x)} f(x, y) dy dx. */
+  const simpson2 = (f, a, b, lo, hi, n = 80) => simpson(x => simpson(y => f(x, y), lo(x), hi(x), n), a, b, n);
+  /** Triple integral with variable limits. */
+  const simpson3 = (f, a, b, lo2, hi2, lo3, hi3, n = 40) => simpson(x => simpson(y => simpson(z => f(x, y, z), lo3(x, y), hi3(x, y), n), lo2(x), hi2(x), n), a, b, n);
+  /** ∫_C F·dr for r(t), t ∈ [t0, t1] (numerical derivative of r). */
+  function lineIntegral(F, r, t0, t1, n = 400) { const h = 1e-5; return simpson(t => { const p = r(t), q = r(t + h), m = r(t - h), d = p.map((_, k) => (q[k] - m[k]) / (2 * h)), f = F(...p); return f.reduce((s, v, k) => s + v * d[k], 0); }, t0, t1, n); }
+  /** ∫_C f(z) dz along z(t), t ∈ [t0, t1]. */
+  function contour(f, z, t0, t1, n = 800) { const h = 1e-6, g = k => t => { const zt = z(t), dz = C.scale(C.sub(z(t + h), z(t - h)), 1 / (2 * h)); return C.mul(f(zt), dz)[k]; }; return [simpson(g(0), t0, t1, n), simpson(g(1), t0, t1, n)]; }
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a.reduce((s, v, k) => s + v * b[k], 0), norm = a => Math.sqrt(dot(a, a));
+  /** Surface r(u, v): returns ∬ g(point, rᵤ × rᵥ) du dv (g gets the point and the non-unit normal). */
+  function surface(r, u0, u1, v0, v1, g, n = 60) { const h = 1e-5; return simpson(u => simpson(v => { const p = r(u, v), ru = r(u + h, v).map((x, k) => (x - r(u - h, v)[k]) / (2 * h)), rv = r(u, v + h).map((x, k) => (x - r(u, v - h)[k]) / (2 * h)); return g(p, cross(ru, rv)); }, v0, v1, n), u0, u1, n); }
+  /** Oblique 3-D → 2-D projection for drawing (azimuth az, elevation el, scale s, origin ox, oy). */
+  function proj(az = 0.7, el = 0.45, s = 60, ox = 0, oy = 0) { const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el); return ([x, y, z]) => { const X = x * ca - y * sa, Y = x * sa + y * ca; return [ox + s * X, oy - s * (z * ce - Y * se)]; }; }
+  VCS.calc = { C, simpson, simpson2, simpson3, lineIntegral, contour, cross, dot, norm, surface, proj };
+})();
