@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-181-6366f1)
+![Topics](https://img.shields.io/badge/topics-187-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **181 topics, 10 subjects, 43 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **187 topics, 11 subjects, 44 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1945 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **2005 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -102,6 +102,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Accounting & Finance | [Financial Statements: Double Entry, Adjustments & the Balance Sheet](topics/humanities-management/financial-statements.html) · [Cash Flow Statements & Ratio Analysis](topics/humanities-management/cash-flow-ratios.html) · [Costing & CVP: Overheads, ABC, Break-even & Margin of Safety](topics/humanities-management/cvp-costing.html) |
 |  | Sustainability & Sport Management | [Sustainable Sport Events: Footprints, MACC & Lock-in](topics/humanities-management/sustainable-events.html) · [Strategic Planning: SWOT, Decisions & Volunteers](topics/humanities-management/strategic-planning.html) |
 |  | Engineer & Society | [Values, Morals, Ethics & Law](topics/humanities-management/ethics-foundations.html) · [Ethical Theories: Consequences, Duties, Virtue & Kant](topics/humanities-management/ethical-theories.html) · [Ethical Decision-Making: the Four-Step Process](topics/humanities-management/ethical-decision-making.html) · [Codes of Ethics: IESL, NSPE, ACM/IEEE & IFIP](topics/humanities-management/codes-of-ethics.html) · [The Engineering Profession: Bodies, Accords & Chartership](topics/humanities-management/engineering-profession.html) · [Conflict of Interest, Natural Justice & the Workplace](topics/humanities-management/workplace-justice.html) |
+| 🔭 Natural & Behavioural Sciences | Astronomy & Cosmology | [The Solar System: Scale, Kepler & the Nebular Hypothesis](topics/sciences/solar-system.html) · [Measuring Stars: Parallax, Magnitudes & the H-R Diagram](topics/sciences/measuring-stars.html) · [The Sun: Fusion, Structure & the Solar Cycle](topics/sciences/the-sun.html) · [The Milky Way: Structure, Spiral Arms & Dark Matter](topics/sciences/milky-way.html) · [Galaxies, the Distance Ladder & Hubble’s Law](topics/sciences/galaxies-distance-ladder.html) · [Cosmology & Life: Big Bang, Relativity & the Drake Equation](topics/sciences/cosmology-life.html) |
 <!-- topics:end -->
 
 ## Screenshots

@@ -25,7 +25,8 @@
     { id: 'algorithms-theory', name: 'Algorithms & Theory', short: 'Theory', color: '#4d7c0f', icon: '🧩', blurb: 'Graphs, automata, complexity and the algorithms that run underneath everything.' },
     { id: 'languages-compilers', name: 'Programming Languages & Compilers', short: 'PL', color: '#a21caf', icon: '🔤', blurb: 'From characters to running programs: scanning, grammars, parsing, syntax trees, attribute grammars and abstract machines.' },
     { id: 'artificial-intelligence', name: 'Artificial Intelligence', short: 'AI', color: '#be123c', icon: '🦾', blurb: 'Search, planning, decision making under uncertainty and language.' },
-    { id: 'humanities-management', name: 'Management & Professional', short: 'Mgmt', color: '#a16207', icon: '💼', blurb: 'Economics, management, people and professional practice for engineers.' }
+    { id: 'humanities-management', name: 'Management & Professional', short: 'Mgmt', color: '#a16207', icon: '💼', blurb: 'Economics, management, people and professional practice for engineers.' },
+    { id: 'sciences', name: 'Natural & Behavioural Sciences', short: 'Science', color: '#4338ca', icon: '🔭', blurb: 'Astronomy and cosmology, and the psychology of how people think, feel and behave.' }
   ];
 
   // id, title, category, icon, primary, secondary, summary, tags, prereq[], related[], minutes
@@ -779,7 +780,31 @@
     T('workplace-justice', 'Conflict of Interest, Natural Justice & the Workplace', 'humanities-management', '🛡️', '#b45309', '#dc2626',
       'Declaring and recusing from conflicts of interest, natural justice in inquiries, insubordination, constructive termination, informed consent, whistleblowing criteria and engineers’ administrative knowledge.',
       ['conflict of interest', 'natural justice', 'insubordination', 'constructive termination', 'informed consent', 'whistleblowing', 'recusal', 'procurement', 'labour law', 'opex capex'],
-      ['ethical-decision-making'], ['codes-of-ethics', 'project-scheduling'], 30)
+      ['ethical-decision-making'], ['codes-of-ethics', 'project-scheduling'], 30),
+    T('solar-system', 'The Solar System: Scale, Kepler & the Nebular Hypothesis', 'sciences', '🪐', '#4338ca', '#d97706',
+      'Members and units (AU, light year, parsec), a one-billionth scale model, Kepler’s third law P² = a³, formation from a collapsing disc, the frost line, rocky vs giant planets, tidal locking and the Sun’s fate.',
+      ['solar system', 'astronomical unit', 'parsec', 'light year', 'kepler', 'nebular hypothesis', 'protoplanetary disc', 'frost line', 'asteroid belt', 'tidal locking', 'red giant', 'white dwarf'],
+      [], ['measuring-stars', 'the-sun'], 30),
+    T('measuring-stars', 'Measuring Stars: Parallax, Magnitudes & the H-R Diagram', 'sciences', '⭐', '#4338ca', '#dc2626',
+      'Stellar parallax and the parsec, the magnitude scale and distance modulus, the inverse-square law, Wien’s law and spectral types OBAFGKM, radius from L ∝ R²T⁴, and the Hertzsprung–Russell diagram.',
+      ['parallax', 'apparent magnitude', 'absolute magnitude', 'distance modulus', 'luminosity', 'wien', 'spectral type', 'obafgkm', 'stefan-boltzmann', 'h-r diagram', 'main sequence', 'supergiant'],
+      ['solar-system'], ['the-sun', 'galaxies-distance-ladder'], 35),
+    T('the-sun', 'The Sun: Fusion, Structure & the Solar Cycle', 'sciences', '☀️', '#4338ca', '#f59e0b',
+      'The proton–proton chain and E = mc² (0.7% mass defect, 600 million tonnes of hydrogen a second), core, radiative and convective zones, photosphere, chromosphere and corona, sunspots, the 11/22-year cycles, differential rotation and space weather.',
+      ['sun', 'proton-proton chain', 'mass defect', 'e = mc2', 'neutrino', 'radiative zone', 'convective zone', 'photosphere', 'corona', 'sunspot', 'solar cycle', 'zeeman effect', 'differential rotation', 'cme'],
+      ['measuring-stars'], ['solar-system', 'milky-way'], 30),
+    T('milky-way', 'The Milky Way: Structure, Spiral Arms & Dark Matter', 'sciences', '🌌', '#4338ca', '#7c3aed',
+      'Interstellar extinction, globular clusters and the Sun’s 8 kpc position, disk, bulge and halo, 21-cm mapping, density waves and the winding problem, the flat rotation curve and dark matter, and the black hole Sagittarius A*.',
+      ['milky way', 'interstellar extinction', 'globular cluster', 'disk', 'bulge', 'halo', 'stellar populations', '21-cm line', 'density wave', 'spiral arms', 'rotation curve', 'dark matter', 'sagittarius a*'],
+      ['measuring-stars', 'solar-system'], ['galaxies-distance-ladder', 'cosmology-life'], 30),
+    T('galaxies-distance-ladder', 'Galaxies, the Distance Ladder & Hubble’s Law', 'sciences', '🌀', '#4338ca', '#2563eb',
+      'Hubble’s tuning fork (E0–E7, S0, Sa–Sc, SBa–SBc, Irr), galaxy formation and mergers, Cepheids, RR Lyrae and Type Ia supernovae as standard candles, the ladder from parallax to 1 000 Mpc, redshift, v = H₀d and the Local Group.',
+      ['galaxies', 'hubble classification', 'tuning fork', 'cepheid', 'period-luminosity', 'standard candle', 'type ia supernova', 'distance ladder', 'redshift', 'hubble law', 'hubble constant', 'local group'],
+      ['measuring-stars', 'milky-way'], ['cosmology-life'], 35),
+    T('cosmology-life', 'Cosmology & Life: Big Bang, Relativity & the Drake Equation', 'sciences', '🔭', '#4338ca', '#16a34a',
+      'The cosmological principle, evidence for the Big Bang (expansion, the 2.725 K CMB, light elements), time dilation, the equivalence principle and gravitational waves, heavy elements from stars, look-back time, life and the second law, DNA information, and the Drake equation.',
+      ['cosmology', 'big bang', 'cmb', 'cosmological principle', 'relativity', 'time dilation', 'equivalence principle', 'gravitational waves', 'dark energy', 'nucleosynthesis', 'dna', 'second law', 'drake equation', 'seti'],
+      ['galaxies-distance-ladder'], ['milky-way', 'the-sun'], 35)
   ];
 
   VCS.paths = [
@@ -788,6 +813,7 @@
     { id: 'visdesign', name: 'Visualisation design path', desc: 'Abstract the data and task, respect perception, pick the idiom, add interaction, then check honesty.', steps: ['data-visualization', 'vis-analysis-framework', 'visual-perception', 'tabular-idioms', 'network-spatial-vis', 'interactive-views', 'vis-design-principles'] },
     { id: 'hci', name: 'Human–computer interaction path', desc: 'Know the human, model the interaction, apply principles, evaluate, and design for everyone.', steps: ['human-cognition', 'fitts-law-klm', 'interaction-models', 'usability-heuristics', 'usability-evaluation', 'universal-design'] },
     { id: 'engsociety', name: 'Engineer & society path', desc: 'From values to theories, a decision procedure, the codes, the profession and fairness at work.', steps: ['ethics-foundations', 'ethical-theories', 'ethical-decision-making', 'codes-of-ethics', 'engineering-profession', 'workplace-justice'] },
+    { id: 'astro', name: 'Astronomy & cosmology path', desc: 'Our solar system → measuring stars → the Sun → the Milky Way → galaxies and distances → the Big Bang and life.', steps: ['solar-system', 'measuring-stars', 'the-sun', 'milky-way', 'galaxies-distance-ladder', 'cosmology-life'] },
     { id: 'mining', name: 'Data Mining path', desc: 'Patterns first, then groups.', steps: ['data-mining', 'proximity-measures', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection'] },
     { id: 'classifiers', name: 'Classifier toolbox', desc: 'Every major classifier and how to evaluate it.', steps: ['classification', 'knn', 'naive-bayes', 'logistic-regression', 'svm', 'decision-trees'] },
     { id: 'streaming', name: 'Real-time analytics pipeline', desc: 'Ingest events, process them, analyse them.', steps: ['kafka', 'spark', 'data-warehousing', 'time-series'] },
@@ -889,7 +915,10 @@
       A('accounting', 'Accounting & Finance', ['financial-statements', 'cash-flow-ratios', 'cvp-costing']),
       A('sustainability', 'Sustainability & Sport Management', ['sustainable-events', 'strategic-planning']),
       A('society', 'Engineer & Society', ['ethics-foundations', 'ethical-theories', 'ethical-decision-making', 'codes-of-ethics', 'engineering-profession', 'workplace-justice'], ['data-ethics'])
-    ], plan: ['Organisational behaviour', 'Human resource management'] }
+    ], plan: ['Organisational behaviour', 'Human resource management'] },
+    { id: 'sciences', name: 'Natural & Behavioural Sciences', icon: '🔭', color: '#4338ca', blurb: 'The universe from the solar system to the Big Bang, and the science of the mind.', areas: [
+      A('astronomy', 'Astronomy & Cosmology', ['solar-system', 'measuring-stars', 'the-sun', 'milky-way', 'galaxies-distance-ladder', 'cosmology-life'])
+    ], plan: ['Psychology'] }
   ];
   VCS.subjectById = Object.fromEntries(VCS.subjects.map(s => [s.id, s]));
   /** Home subject and area of a topic, plus every other area that cross-lists it. */
@@ -1044,6 +1073,12 @@
     ['engineering-profession', 'codes-of-ethics', 'Professional bodies and regulators write and enforce the codes.'],
     ['workplace-justice', 'codes-of-ethics', 'Declaring conflicts of interest is a clause in every major code.'],
     ['workplace-justice', 'usability-evaluation', 'User studies need informed consent from every participant.'],
+    ['galaxies-distance-ladder', 'regression', 'Hubble’s law is a straight-line fit of recession velocity on distance; the slope is H₀ and its inverse estimates the age of the universe.'],
+    ['measuring-stars', 'descriptive-statistics', 'Magnitudes are a logarithmic scale: five steps multiply brightness by 100, just as log transforms tame skewed data.'],
+    ['milky-way', 'space-curves', 'Circular orbital speed and period come from the same curvature and centripetal-acceleration ideas as motion along a space curve.'],
+    ['the-sun', 'continuous-distributions', 'Blackbody spectra are continuous distributions over wavelength; Wien’s law locates their mode.'],
+    ['cosmology-life', 'linear-odes', 'Exponential growth and decay ODEs describe expansion, radioactive dating and population models used throughout cosmology and biology.'],
+    ['solar-system', 'root-finding', 'Solving Kepler’s equation for an orbit’s position is a classic Newton–Raphson root-finding problem.'],
     ['proximity-measures', 'knn', 'k-NN and clustering are only as good as the distance measure chosen for the attribute types.'],
     ['cvp-costing', 'lp-duality-sensitivity', 'Contribution per unit and shadow prices both value an extra unit of output or resource.'],
     ['space-curves', 'ode-ivp', 'A trajectory r(t) is the solution of an ODE system; its velocity is the right-hand side.'],
@@ -1105,7 +1140,7 @@
     kafka: 'Apache_Kafka', hadoop: 'Apache_Hadoop', hdfs: 'Apache_Hadoop', mapreduce: 'MapReduce', spark: 'Apache_Spark', 'data-warehousing': 'Data_warehouse',
     'data-mining': 'Data_mining', clustering: 'Cluster_analysis', kmeans: 'K-means_clustering', dbscan: 'DBSCAN', 'hierarchical-clustering': 'Hierarchical_clustering', apriori: 'Apriori_algorithm', 'association-rules': 'Association_rule_learning', 'time-series': 'Time_series',
     'fp-growth': 'Association_rule_learning#FP-growth_algorithm', 'outlier-detection': 'Local_outlier_factor', 'cluster-evaluation': 'Silhouette_(clustering)', 'grid-clustering': 'Subspace_clustering',
-    'data-cube': 'OLAP_cube', 'nosql-databases': 'NoSQL', 'information-retrieval': 'Information_retrieval', 'proximity-measures': 'Similarity_measure', 'ethics-foundations': 'Ethics', 'ethical-theories': 'Categorical_imperative', 'ethical-decision-making': 'Ethical_dilemma', 'codes-of-ethics': 'Code_of_ethics', 'engineering-profession': 'Chartered_Engineer_(UK)', 'workplace-justice': 'Natural_justice', 'human-cognition': 'Hick%27s_law', 'fitts-law-klm': 'Fitts%27s_law', 'interaction-models': 'Seven_stages_of_action', 'usability-heuristics': 'Heuristic_evaluation', 'usability-evaluation': 'Usability_testing', 'universal-design': 'Universal_design', 'vis-analysis-framework': 'Information_visualization', 'visual-perception': 'Pre-attentive_processing', 'tabular-idioms': 'Parallel_coordinates', 'network-spatial-vis': 'Force-directed_graph_drawing', 'interactive-views': 'Brushing_and_linking', 'vis-design-principles': 'Edward_Tufte',
+    'data-cube': 'OLAP_cube', 'nosql-databases': 'NoSQL', 'information-retrieval': 'Information_retrieval', 'proximity-measures': 'Similarity_measure', 'solar-system': 'Formation_and_evolution_of_the_Solar_System', 'measuring-stars': 'Hertzsprung%E2%80%93Russell_diagram', 'the-sun': 'Sun', 'milky-way': 'Milky_Way', 'galaxies-distance-ladder': 'Cosmic_distance_ladder', 'cosmology-life': 'Drake_equation', 'ethics-foundations': 'Ethics', 'ethical-theories': 'Categorical_imperative', 'ethical-decision-making': 'Ethical_dilemma', 'codes-of-ethics': 'Code_of_ethics', 'engineering-profession': 'Chartered_Engineer_(UK)', 'workplace-justice': 'Natural_justice', 'human-cognition': 'Hick%27s_law', 'fitts-law-klm': 'Fitts%27s_law', 'interaction-models': 'Seven_stages_of_action', 'usability-heuristics': 'Heuristic_evaluation', 'usability-evaluation': 'Usability_testing', 'universal-design': 'Universal_design', 'vis-analysis-framework': 'Information_visualization', 'visual-perception': 'Pre-attentive_processing', 'tabular-idioms': 'Parallel_coordinates', 'network-spatial-vis': 'Force-directed_graph_drawing', 'interactive-views': 'Brushing_and_linking', 'vis-design-principles': 'Edward_Tufte',
     sampling: 'Sampling_(statistics)', 'data-preprocessing': 'Data_preprocessing', 'descriptive-statistics': 'Descriptive_statistics', correlation: 'Correlation', 'data-visualization': 'Data_and_information_visualization', 'prescriptive-analytics': 'Prescriptive_analytics', 'data-ethics': 'Big_data_ethics',
     regression: 'Linear_regression', 'logistic-regression': 'Logistic_regression', classification: 'Statistical_classification', 'decision-trees': 'Decision_tree_learning', 'random-forest': 'Random_forest', knn: 'K-nearest_neighbors_algorithm', svm: 'Support_vector_machine', 'naive-bayes': 'Naive_Bayes_classifier',
     'bayes-optimal': 'Bayes_classifier', 'cross-validation': 'Cross-validation_(statistics)', 'bias-variance': 'Bias%E2%80%93variance_tradeoff', 'feature-engineering': 'Feature_engineering', 'gradient-descent': 'Gradient_descent', 'gradient-boosting': 'Gradient_boosting', 'imbalanced-data': 'Oversampling_and_undersampling_in_data_analysis', 'shap-explainability': 'Shapley_value',
@@ -1135,7 +1170,7 @@
     'data-warehousing': 'Beginner', 'data-mining': 'Beginner', clustering: 'Beginner', kmeans: 'Beginner', dbscan: 'Intermediate',
     'hierarchical-clustering': 'Intermediate', apriori: 'Intermediate', 'association-rules': 'Beginner', 'time-series': 'Intermediate',
     'fp-growth': 'Intermediate', 'outlier-detection': 'Intermediate', 'cluster-evaluation': 'Intermediate', 'grid-clustering': 'Advanced',
-    'data-cube': 'Advanced', 'nosql-databases': 'Intermediate', 'information-retrieval': 'Intermediate', 'proximity-measures': 'Beginner', 'ethics-foundations': 'Beginner', 'ethical-theories': 'Beginner', 'ethical-decision-making': 'Intermediate', 'codes-of-ethics': 'Beginner', 'engineering-profession': 'Beginner', 'workplace-justice': 'Intermediate', 'human-cognition': 'Beginner', 'fitts-law-klm': 'Intermediate', 'interaction-models': 'Beginner', 'usability-heuristics': 'Beginner', 'usability-evaluation': 'Intermediate', 'universal-design': 'Beginner', 'vis-analysis-framework': 'Beginner', 'visual-perception': 'Beginner', 'tabular-idioms': 'Beginner', 'network-spatial-vis': 'Intermediate', 'interactive-views': 'Intermediate', 'vis-design-principles': 'Beginner',
+    'data-cube': 'Advanced', 'nosql-databases': 'Intermediate', 'information-retrieval': 'Intermediate', 'proximity-measures': 'Beginner', 'solar-system': 'Beginner', 'measuring-stars': 'Intermediate', 'the-sun': 'Beginner', 'milky-way': 'Intermediate', 'galaxies-distance-ladder': 'Intermediate', 'cosmology-life': 'Beginner', 'ethics-foundations': 'Beginner', 'ethical-theories': 'Beginner', 'ethical-decision-making': 'Intermediate', 'codes-of-ethics': 'Beginner', 'engineering-profession': 'Beginner', 'workplace-justice': 'Intermediate', 'human-cognition': 'Beginner', 'fitts-law-klm': 'Intermediate', 'interaction-models': 'Beginner', 'usability-heuristics': 'Beginner', 'usability-evaluation': 'Intermediate', 'universal-design': 'Beginner', 'vis-analysis-framework': 'Beginner', 'visual-perception': 'Beginner', 'tabular-idioms': 'Beginner', 'network-spatial-vis': 'Intermediate', 'interactive-views': 'Intermediate', 'vis-design-principles': 'Beginner',
     regression: 'Beginner', 'logistic-regression': 'Intermediate', classification: 'Beginner', 'decision-trees': 'Intermediate',
     'random-forest': 'Intermediate', knn: 'Beginner', svm: 'Advanced', 'naive-bayes': 'Intermediate', 'neural-networks': 'Intermediate',
     cnn: 'Advanced', transformers: 'Advanced', embeddings: 'Intermediate', rag: 'Intermediate', 'sql-joins': 'Beginner', 'er-modeling': 'Beginner', normalization: 'Intermediate', transactions: 'Intermediate',

@@ -796,5 +796,64 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('De George: 1–3 permissible, 1–5 obligatory, 1 only not justified', wj.wb, ['permissible', 'obligatory', 'not yet justified']);
   eq('14 days’ notice satisfies the preparation-time rule', WJ.inquiry({ notice: true, prepDays: 14, advice: true, evidence: true, cross: true, reasons: true }), []);
 }
+// Astronomy & cosmology — units, Kepler, parallax, magnitudes, blackbody, fusion budget, galactic dynamics, Hubble's law, Drake
+{
+  const AS = VCS.astro, Kc = AS.K;
+  close('1 pc = 3.2616 ly', Kc.PC_LY, 3.2616, 1e-4);
+  close('1 pc = 206 265 AU', Kc.PC_AU, 206264.8, 0.5);
+  const ss = VCS.content['solar-system'].G().verify;
+  close('scale model: Sun 1.39 m', ss.model.sun, 1.3927, 1e-6);
+  close('scale model: Earth 150 m from the Sun', ss.model.earthDist, 149.6, 0.01);
+  close('scale model: Proxima ≈ 40 000 km', ss.model.proxima / 1000, 4.2465 * 9.4607e12 / 1e9, 50);
+  close('Kepler: Jupiter at 5.203 AU → 11.87 y', ss.P[4], Math.pow(5.203, 1.5), 1e-9);
+  close('Kepler: Neptune ≈ 164.9 y', ss.P[7], 164.89, 0.01);
+  close('light from the Sun takes 8.32 minutes', ss.lightEarth, 149597870.7 / 299792.458 / 60, 1e-9);
+  eq('four planets inside the frost line', ss.inside, 4);
+  const ms = VCS.content['measuring-stars'].G().verify;
+  close('Proxima 0.772″ → 1.295 pc', ms.pc, 1 / 0.772, 1e-12);
+  close('Proxima → 4.22 ly', ms.ly, 3.26156 / 0.772, 1e-3);
+  close('0.5″ → 6.52 ly', ms.ly05, 6.523, 1e-3);
+  close('one magnitude = 2.512', ms.step, Math.pow(100, 0.2), 1e-12);
+  close('Sun vs full Moon ≈ 398 107×', ms.moons, Math.pow(100, 14 / 5), 1e-6);
+  close('Sun absolute magnitude 4.83', ms.sunM, 4.83, 0.01);
+  close('m = 10, M = 0 → 1 000 pc', ms.d1000, 1000, 1e-9);
+  close('Betelgeuse √60000 × (5800/3500)² ≈ 672.7 R☉', ms.betel, Math.sqrt(60000) * (5800 / 3500) ** 2, 1e-9);
+  eq('H-R classes of the nine sample stars', ms.classes, ['main sequence', 'main sequence', 'main sequence', 'main sequence', 'giant', 'giant', 'supergiant', 'supergiant', 'white dwarf']);
+  eq('spectral types', ms.types, ['G', 'A', 'A', 'M', 'K', 'K', 'B', 'M', 'B']);
+  const sn = VCS.content['the-sun'].G().verify;
+  close('mass defect 0.71%', sn.frac, (4 * 1.007825 - 4.002603) / (4 * 1.007825), 1e-12);
+  close('26.7 MeV per helium', sn.MeV, 26.73, 0.01);
+  close('L/c² = 4.26 × 10⁹ kg/s', sn.massLoss, 3.828e26 / 299792458 ** 2, 1);
+  close('≈ 598 million tonnes of hydrogen per second', sn.hydrogen / 1e9, 598.3, 0.1);
+  close('neutrino flux ≈ 6.4 × 10¹⁰ /cm²/s', sn.flux / 1e10, 6.36, 0.01);
+  close('lifetime ≈ 10.5 Gyr', sn.life / 1e9, 10.53, 0.01);
+  close('rotation at 60° = 25 + 10 × 0.75 = 32.5 d', sn.rot60, 32.5, 1e-9);
+  close('equator gains 360 × 30 × (1/25 − 1/35) on the pole', sn.lag30, 360 * 30 * (1 / 25 - 1 / 35), 1e-9);
+  const mw = VCS.content['milky-way'].G().verify;
+  close('solar orbit ≈ 223 Myr', mw.P, 2 * Math.PI * 8000 * 3.0857e13 / 220 / 3.15576e7 / 1e6, 0.01);
+  close('mass inside 8 kpc ≈ 9.0 × 10¹⁰ M☉', mw.m8 / 1e10, 9.0, 0.01);
+  close('flat curve to 40 kpc: 5× the mass, 80% dark', mw.dark40, 0.8, 1e-12);
+  eq('Sgr A*: 1000³ / 16² = 3 906 250 M☉', mw.bh, 3906250);
+  close('21-cm at 21.113 cm → ≈ 99 km/s', mw.v21, 299792.458 * 0.007 / 21.106, 1e-6);
+  const gl = VCS.content['galaxies-distance-ladder'].G().verify;
+  close('Cepheid P = 30 d → M = −5.21', gl.Mc, -2.43 * (Math.log10(30) - 1) - 4.05, 1e-12);
+  close('m = 25 → d ≈ 11.0 Mpc', gl.d / 1e6, Math.pow(10, (25 - gl.Mc + 5) / 5) / 1e6, 1e-9);
+  close('z = 0.20 → 59 958 km/s (not 75 000)', gl.zv, 0.2 * 299792.458, 1e-9);
+  close('relativistic z = 0.2 → 54 061 km/s', gl.vRel, 299792.458 * (1.44 - 1) / (1.44 + 1), 1e-6);
+  close('d = v/71 ≈ 844 Mpc', gl.zd, 59958.4916 / 71, 1e-6);
+  close('Hubble time 1/71 ≈ 13.77 Gyr', gl.tH, 977.8 / 71, 0.01);
+  eq('Type Ia m = 20.7, M = −19.3 → 1 000 Mpc', Math.round(gl.sn / 1e6), 1000);
+  eq('axes 10 × 4 → E6', gl.e, 'E6');
+  eq('300 Mpc reachable by Type Ia and Hubble’s law only', gl.m300, ['Type Ia supernovae', 'Hubble’s law']);
+  const cl = VCS.content['cosmology-life'].G().verify;
+  close('CMB peak 1.063 mm', cl.peak * 1000, 2.897771955 / 2.725, 1e-9);
+  close('CMB at z = 1 100 ≈ 3 000 K', cl.T1100, 2.725 * 1101, 1e-9);
+  close('γ(0.8c) = 5/3', cl.gamma, 5 / 3, 1e-12);
+  close('10 home years = 6 ship years', cl.moving, 6, 1e-12);
+  close('useful DNA ≈ 3.3%', cl.pct, 100 / 30, 1e-9);
+  close('Drake optimistic = 10', cl.op, 10, 1e-9);
+  close('Drake pessimistic = 0.05', cl.pe, 0.05, 1e-12);
+  close('10 m/s² ≈ 1.02 g', cl.g10, 10 / 9.81, 1e-12);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

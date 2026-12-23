@@ -1087,3 +1087,56 @@
   function proj(az = 0.7, el = 0.45, s = 60, ox = 0, oy = 0) { const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el); return ([x, y, z]) => { const X = x * ca - y * sa, Y = x * sa + y * ca; return [ox + s * X, oy - s * (z * ce - Y * se)]; }; }
   VCS.calc = { C, simpson, simpson2, simpson3, lineIntegral, contour, cross, dot, norm, surface, proj };
 })();
+
+/* ── Astronomy: units, Kepler, parallax, magnitudes, blackbody laws, mass–energy, rotation, Hubble's law, relativity and the Drake equation (shared by the astronomy topics) ── */
+(function () {
+  const VCS = window.VCS;
+  const K = { AU: 1.495978707e8, LY: 9.4607304725808e12, PC: 3.0856775814913673e13, C: 299792.458, LSUN: 3.828e26, MSUN: 1.98847e30, RSUN: 6.957e5, TSUN: 5772, WIEN: 2.897771955e-3, SIGMA: 5.670374419e-8, G: 6.6743e-11, YEAR: 3.15576e7, MSUN_ABS: 4.83 };
+  K.PC_LY = K.PC / K.LY; K.PC_AU = K.PC / K.AU;
+  /** Kepler's third law in solar units: P² = a³ / M (P years, a AU, M solar masses). */
+  const keplerP = (a, M = 1) => Math.sqrt(a ** 3 / M);
+  const keplerA = (P, M = 1) => Math.cbrt(P * P * M);
+  const keplerM = (a, P) => a ** 3 / (P * P);
+  /** Parallax: d (pc) = 1 / p (arcsec). */
+  const parallaxPc = p => 1 / p;
+  /** Brightness ratio for a magnitude difference Δm: 100^(Δm/5) = 10^(0.4Δm). */
+  const fluxRatio = dm => Math.pow(10, 0.4 * dm);
+  const magDiff = ratio => 2.5 * Math.log10(ratio);
+  /** Distance modulus m − M = 5 log10(d / 10 pc). */
+  const absMag = (m, dPc) => m - 5 * Math.log10(dPc / 10);
+  const distFromModulus = (m, M) => 10 * Math.pow(10, (m - M) / 5);
+  /** Luminosity in Lsun from absolute magnitude, and back. */
+  const lumFromM = M => Math.pow(10, 0.4 * (K.MSUN_ABS - M));
+  const MFromLum = L => K.MSUN_ABS - 2.5 * Math.log10(L);
+  /** Inverse-square law: apparent brightness b = L / (4π d²) (W m⁻² with L in W and d in m). */
+  const brightness = (L, dM) => L / (4 * Math.PI * dM * dM);
+  /** Wien: λmax = b / T (m). Stefan–Boltzmann: L/Lsun = (R/Rsun)² (T/Tsun)⁴. */
+  const wien = T => K.WIEN / T;
+  const wienT = lam => K.WIEN / lam;
+  const lumRT = (R, T, Tsun = K.TSUN) => R * R * Math.pow(T / Tsun, 4);
+  const radiusLT = (L, T, Tsun = K.TSUN) => Math.sqrt(L) * Math.pow(Tsun / T, 2);
+  /** Spectral class from temperature (approximate boundaries, K). */
+  const SPECTRAL = [['O', 30000, '#9bb0ff'], ['B', 10000, '#aabfff'], ['A', 7500, '#cad7ff'], ['F', 6000, '#f8f7ff'], ['G', 5200, '#fff4ea'], ['K', 3700, '#ffd2a1'], ['M', 2400, '#ffcc6f']];
+  const spectral = T => (SPECTRAL.find(s => T >= s[1]) || SPECTRAL[SPECTRAL.length - 1])[0];
+  /** Mass converted to energy per second: Δm = L / c² (kg/s); hydrogen consumed if a fraction f (0.7%) becomes energy. */
+  const massLoss = (L = K.LSUN) => L / ((K.C * 1000) ** 2);
+  const hydrogenRate = (L = K.LSUN, f = 0.007) => massLoss(L) / f;
+  /** Main-sequence lifetime (years) if a fraction `core` of the mass is burned with efficiency f. */
+  const lifetime = (M = K.MSUN, L = K.LSUN, core = 0.1, f = 0.007) => core * M * f * (K.C * 1000) ** 2 / L / K.YEAR;
+  /** Circular orbit period (years) for radius r (pc) at speed v (km/s). */
+  const orbitYears = (rPc, v) => 2 * Math.PI * rPc * K.PC / v / K.YEAR;
+  /** Enclosed mass (Msun) from circular speed v (km/s) at radius r (pc): M = v² r / G. */
+  const enclosedMass = (v, rPc) => (v * 1000) ** 2 * rPc * K.PC * 1000 / K.G / K.MSUN;
+  /** Redshift: z = (λ − λ0)/λ0; v ≈ cz (small z) or relativistic Doppler. */
+  const redshift = (lam, lam0) => (lam - lam0) / lam0;
+  const vLinear = z => K.C * z;
+  const vRel = z => K.C * ((1 + z) ** 2 - 1) / ((1 + z) ** 2 + 1);
+  /** Hubble's law v = H0 d (km/s, Mpc); Hubble time 1/H0 in billions of years. */
+  const hubbleD = (v, H0 = 70) => v / H0;
+  const hubbleTime = (H0 = 70) => K.PC * 1e6 / H0 / K.YEAR / 1e9;
+  /** Special relativity: Lorentz factor and dilated time. */
+  const gamma = beta => 1 / Math.sqrt(1 - beta * beta);
+  /** Drake equation N = R* · fp · ne · fl · fi · fc · L. */
+  const drake = ({ R, fp, ne, fl, fi, fc, L }) => R * fp * ne * fl * fi * fc * L;
+  VCS.astro = { K, keplerP, keplerA, keplerM, parallaxPc, fluxRatio, magDiff, absMag, distFromModulus, lumFromM, MFromLum, brightness, wien, wienT, lumRT, radiusLT, SPECTRAL, spectral, massLoss, hydrogenRate, lifetime, orbitYears, enclosedMass, redshift, vLinear, vRel, hubbleD, hubbleTime, gamma, drake };
+})();
