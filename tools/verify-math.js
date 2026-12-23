@@ -695,5 +695,43 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('Minkowski h=1,2,∞ are metrics; h=0.5 is not', [1, 2, Infinity].map(h => VCS.prox.isMetric(VCS.prox.PTS, (a, b) => VCS.prox.minkowski(a, b, h))).concat(VCS.prox.isMetric(VCS.prox.PTS, (a, b) => VCS.prox.minkowski(a, b, 0.5))), [true, true, true, false]);
 }
 
+
+// Visualisation design — framework, perception, Tufte/van Wijk, tabular, network/spatial, interaction
+{
+  const fw = VCS.content['vis-analysis-framework'].G().verify;
+  eq('attribute types of the district table', fw.types, ['categorical/none', 'categorical/none', 'ordinal/sequential', 'quantitative/sequential', 'quantitative/diverging', 'ordinal/cyclic', 'quantitative/sequential', 'quantitative/sequential']);
+  eq('trade balance = exports − imports', fw.bal, VCS.visfw.ROWS.map(r => r[6] - r[7]));
+  eq('search: lookup, locate, browse, explore', fw.search, ['lookup', 'locate', 'browse', 'explore']);
+  const pc = VCS.content['visual-perception'].G().verify;
+  close('Stevens: area ×2 looks ×2^0.7', pc.ar, Math.exp(0.7 * Math.LN2), 1e-12); close('radius ×2 → area ×4 looks ×2.64', pc.ar4, Math.exp(0.7 * Math.log(4)), 1e-12);
+  eq('Weber k = 0.03: 1→1.05 noticed, 20→20.05 not', [pc.w1, pc.w2], [true, false]);
+  close('WCAG contrast #777 on white = 4.48 (published)', pc.c1, 4.48, 5e-3); close('black on white = 21', pc.c2, 21, 1e-9);
+  eq('conjunction search model 575 / 950 ms', [pc.rt10, pc.rt40], [575, 950]);
+  const dp = VCS.content['vis-design-principles'].G().verify;
+  close('Tufte fuel-economy lie factor 14.8 (published)', dp.fuel, 14.8, 0.05); close('truncated axis 50→55 from 45: lie factor 10', dp.trunc, 10, 1e-9); close('2D icon ×1.5: lie factor 2.5', dp.icon, 2.5, 1e-9);
+  close('data-ink 48/142', dp.r0, 48 / 142, 1e-12); close('data-ink after editing 48/64', dp.r4, 0.75, 1e-12);
+  eq('van Wijk F (hand: 2000·150 − 100000 − 25000) and break-even', [dp.F, dp.be, dp.F3], [175000, 19, 3 * 40 * 150 - 100000 - 1500]);
+  const tb = VCS.content['tabular-idioms'].G().verify, T = VCS.tabular;
+  eq('bars by value: East, North, Central, West, South', tb.ord.map(i => T.REGIONS[i]), ['East', 'North', 'Central', 'West', 'South']);
+  eq('indexed Q4 values', tb.ix, T.SALES.map(r => +(r[3] / r[0] * 100).toFixed(1)));
+  // crossings = discordant pairs, recomputed by counting inversions after sorting by the first axis
+  { const inv = (a, b) => { const o = T.CARS.map((c, i) => i).sort((p, q) => T.CARS[p][a] - T.CARS[q][a]); let c = 0; for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) if (T.CARS[o[i]][a] < T.CARS[o[j]][a] && T.CARS[o[i]][b] > T.CARS[o[j]][b]) c++; return c; }; eq('parallel-coordinate crossings = inversions', tb.cr, [inv(0, 3), inv(2, 3), inv(0, 4)]); }
+  close('mpg–weight Pearson r', tb.r, -0.9261180261448583, 1e-12);
+  const nv = VCS.content['network-spatial-vis'].G().verify, NV = VCS.netvis;
+  eq('force-directed: 12 crossings at random start → 0', [nv.c0, nv.c1], [12, 0]);
+  { const o = NV.bfsOrder(), ok = o.every((v, i) => i === 0 || NV.neighbours(v).some(u => o.indexOf(u) < i)); eq('BFS order is a valid traversal covering all nodes', [ok, new Set(o).size], [true, 10]); }
+  eq('matrix spread scrambled 57 → BFS 27', [nv.spreadS, nv.spreadB], [57, 27]);
+  { const tot = NV.FILES.reduce((a, b) => a + b[1], 0); eq('squarified areas ∝ sizes', nv.areas.map(a => +a.toFixed(6)), NV.FILES.map(f => +(f[1] / tot * 0.6).toFixed(6))); }
+  eq('worst aspect: slice-and-dice 60, squarified < 3', [Math.round(nv.sd), nv.sq < 3], [60, true]);
+  eq('rates per 1 000 people', nv.rates.map(v => +v.toFixed(2)), [0.4, 0.32, 0.45, 0.3, 0.5, 0.25, 0.5, 0.2, 0.5]);
+  eq('quantile classes hold 3 provinces each', [0, 1, 2].map(k => nv.qu.filter(c => c === k).length), [3, 3, 3]);
+  eq('equal-interval classes (width 0.1 from 0.2)', nv.eq, nv.rates.map(v => Math.min(2, Math.floor(Math.round((v - 0.2) * 1000) / 100))));
+  const iv = VCS.content['interactive-views'].G().verify, IV = VCS.interact;
+  eq('brush size 180–240 counted directly', iv.sel, IV.HOUSES.filter(h => h.size >= 180 && h.size <= 240).length);
+  eq('linked histogram: totals 48 and selected sum', [iv.all.reduce((a, b) => a + b, 0), iv.s.reduce((a, b) => a + b, 0)], [48, iv.sel]);
+  eq('filter age < 20 counted directly', iv.flt, IV.HOUSES.filter(h => h.age < 20).length);
+  [4 / 7, 0.8, 1].forEach((w, k) => close(`fisheye d = 3: g(${[0.25, 0.5, 1][k]})`, iv.g[k], w, 1e-12));
+  { const h = 1e-6, num = (IV.fisheye(h, 3) - IV.fisheye(0, 3)) / h, num1 = (IV.fisheye(1, 3) - IV.fisheye(1 - h, 3)) / h; close('fisheye magnification at focus = numerical derivative', num, iv.m[0], 1e-4); close('fisheye magnification at edge = numerical derivative', num1, iv.m[1], 1e-4); }
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
