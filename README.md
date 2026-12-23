@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-155-6366f1)
+![Topics](https://img.shields.io/badge/topics-159-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **155 topics, 10 subjects, 39 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **159 topics, 10 subjects, 39 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **1676 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **1720 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -70,7 +70,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🧭 Algorithms & Data Structures | Theory of Computation | [Finite Automata: Products, Minimisation & Myhill–Nerode](topics/algorithms-theory/finite-automata-theory.html) · [Pushdown Automata: Stacks, Nondeterminism & CFG → PDA](topics/algorithms-theory/pushdown-automata.html) · [Chomsky Normal Form & the CYK Algorithm](topics/algorithms-theory/cnf-cyk.html) · [Turing Machines: Tapes, Runs & Universality](topics/algorithms-theory/turing-machines.html) · [Decidability: The Halting Problem, Reductions & Rice](topics/algorithms-theory/decidability.html) |
 | 📊 Data Science | Data Preparation | [Data Cleaning & Pre-processing](topics/data-science/data-preprocessing.html) |
 |  | Exploration & Visualisation | [Data Visualisation & Dashboards](topics/data-science/data-visualization.html) |
-|  | Data Mining | [Data Mining & KDD](topics/data-mining/data-mining.html) · [Clustering Overview](topics/data-mining/clustering.html) · [K-Means Clustering](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical Clustering](topics/data-mining/hierarchical-clustering.html) · [Apriori Algorithm](topics/data-mining/apriori.html) · [Association Rules](topics/data-mining/association-rules.html) · [Time Series Analysis](topics/data-mining/time-series.html) |
+|  | Data Mining | [Data Mining & KDD](topics/data-mining/data-mining.html) · [Apriori Algorithm](topics/data-mining/apriori.html) · [FP-Growth](topics/data-mining/fp-growth.html) · [Association Rules](topics/data-mining/association-rules.html) · [Clustering Overview](topics/data-mining/clustering.html) · [K-Means Clustering](topics/data-mining/kmeans.html) · [DBSCAN](topics/data-mining/dbscan.html) · [Hierarchical Clustering](topics/data-mining/hierarchical-clustering.html) · [Grid-Based Clustering](topics/data-mining/grid-clustering.html) · [Evaluating Clusters](topics/data-mining/cluster-evaluation.html) · [Outlier Detection](topics/data-mining/outlier-detection.html) · [Time Series Analysis](topics/data-mining/time-series.html) |
 |  | Decisions & Ethics | [Prescriptive Analytics & Linear Programming](topics/data-science/prescriptive-analytics.html) · [Data Ethics, Bias & Fairness Metrics](topics/data-science/data-ethics.html) |
 |  | Big Data Engineering | [Hadoop Ecosystem](topics/data-engineering/hadoop.html) · [HDFS](topics/data-engineering/hdfs.html) · [MapReduce](topics/data-engineering/mapreduce.html) · [Apache Spark](topics/data-engineering/spark.html) · [Apache Kafka](topics/data-engineering/kafka.html) · [Data Warehousing](topics/data-engineering/data-warehousing.html) |
 | 🤖 Machine Learning | Supervised Learning | [Linear & Polynomial Regression](topics/machine-learning/regression.html) · [Logistic Regression](topics/machine-learning/logistic-regression.html) · [Classification & Evaluation](topics/machine-learning/classification.html) · [Decision Trees](topics/machine-learning/decision-trees.html) · [Random Forest](topics/machine-learning/random-forest.html) · [K-Nearest Neighbours](topics/machine-learning/knn.html) · [Support Vector Machines](topics/machine-learning/svm.html) · [Naive Bayes](topics/machine-learning/naive-bayes.html) · [Boosting: Gradient Boosting & AdaBoost](topics/machine-learning/gradient-boosting.html) |

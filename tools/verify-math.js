@@ -635,5 +635,32 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('CVP: BEP 4 000, MOS 2 000, target 7 000; absorption − marginal = 10 000', [cp.beU, cp.mos, cp.targetU, mv.diff, mv.check], [4000, 2000, 7000, 10000, 10000]);
 }
 
+// --- Data mining: FP-growth, outliers, cluster evaluation, grid clustering ---
+{
+  const F = VCS.fpg, fg = VCS.content['fp-growth'].G().verify, T = F.build(F.DB, 3);
+  eq('FP-tree: f-list fcabmp, 11 nodes; p base {fcam:2, cb:1}', [T.h.items.join(''), fg.nodes, JSON.stringify(F.cpb(T, 'p'))], ['fcabmp', 11, JSON.stringify([{ path: ['f', 'c', 'a', 'm'], count: 2 }, { path: ['c', 'b'], count: 1 }])]);
+  eq('FP-growth = brute-force subset counting (min_sup 3: 18 itemsets)', [fg.n, fg.keys], [18, fg.bkeys]);
+  [2, 4].forEach(ms => { const a = F.mine(F.DB, ms).out.map(o => F.key(o.set) + o.sup).sort(), b = F.brute(F.DB, ms).map(o => F.key(o.set) + o.sup).sort(); eq(`FP-growth = brute force at min_sup ${ms}`, a, b); });
+  const ov = VCS.content['outlier-detection'].G().verify;
+  // reference values from scikit-learn LocalOutlierFactor(n_neighbors=5 / 3), computed on the points rounded to 3 decimals
+  [3.5049, 5.618, 3.0949, 1.4272].forEach((w, i) => close(`LOF k=5 point ${[70, 71, 72, 0][i]} (scikit-learn)`, ov.lof[i], w, 5e-3));
+  [4.3257, 9.4475, 2.6311].forEach((w, i) => close(`LOF k=3 point ${70 + i} (scikit-learn)`, ov.lof3[i], w, 5e-3));
+  close('masking: z(24.0) = −2.83 (sample s)', ov.z, -2.8320, 1e-3);
+  close('box-plot lower fence 28.5125', ov.lo, 28.5125, 1e-9);
+  eq('IQR flags 24.0, 3σ flags nothing; local outlier rank 5 (k-dist) vs 3 (LOF)', [ov.iqrOut, ov.zOut, ov.rankLocal], [[24], [], [5, 3]]);
+  const ce = VCS.content['cluster-evaluation'].G().verify;
+  // silhouette and Rand index reference values from scikit-learn on the same labels
+  [0.4748, 0.6663, 0.5664, 0.4693].forEach((w, i) => close(`mean silhouette k=${i + 2} (scikit-learn)`, ce.sil[i], w, 1e-4));
+  close('Rand index k=3 (scikit-learn)', ce.ext3[3], 0.982, 1e-3); close('Rand index k=4 (scikit-learn)', ce.ext4[2], 0.930, 1e-3);
+  eq('k=3 purity 74/75; WCSS decreasing; Hopkins clustered < uniform', [Math.round(ce.ext3[0] * 75), ce.wcss.every((v, i) => !i || v < ce.wcss[i - 1]), ce.H < 0.45 && ce.Hu > 0.5], [74, true, true]);
+  const E = VCS.clEval, bc = E.external([0, 0, 0, 1, 1], [0, 0, 1, 1, 1]);
+  close('BCubed precision on 5-object example = 11/15', bc.bp, 11 / 15, 1e-12); close('BCubed recall = 11/15', bc.br, 11 / 15, 1e-12);
+  const gc = VCS.content['grid-clustering'].G().verify;
+  gc.top.forEach((v, i) => close(`STING top cell from children = direct (${['n', 'mean', 'sd', 'min', 'max'][i]})`, v, gc.direct[i], 1e-9));
+  const G = VCS.gridc, Sg = G.sting();
+  for (let d = 1; d <= 8; d++) { const q = G.query(Sg, d), need = q.need, exhaustive = Sg.levels[3].flat().filter(c => c.n >= need).length; eq(`STING pruning loses no dense cell (δ = ${d})`, q.cells.length, exhaustive); }
+  eq('CLIQUE τ=8: 35 candidates, 6 dense units, 2 clusters', [gc.cand, gc.dense, gc.clusters], [35, 6, 2]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

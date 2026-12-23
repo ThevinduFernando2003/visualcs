@@ -675,13 +675,29 @@
     T('cvp-costing', 'Costing & CVP: Overheads, ABC, Break-even & Margin of Safety', 'humanities-management', '🎯', '#a16207', '#7c3aed',
       'Management accounting for decisions: classify costs, allocate, apportion and reapportion overheads, compute absorption rates and job costs with under/over absorption, compare activity-based and traditional costing, and use contribution for break-even, margin of safety, target profit and marginal vs absorption profit.',
       ['management accounting', 'overhead absorption', 'apportionment', 'reapportionment', 'absorption rate', 'job costing', 'under absorption', 'activity based costing', 'cost driver', 'marginal costing', 'contribution', 'break even', 'margin of safety', 'cvp analysis', 'absorption costing'],
-      ['production-costs', 'financial-statements'], ['production-costs', 'cost-estimation', 'financial-statements'], 40)
+      ['production-costs', 'financial-statements'], ['production-costs', 'cost-estimation', 'financial-statements'], 40),
+    T('fp-growth', 'FP-Growth', 'data-mining', '🌲', '#047857', '#65a30d',
+      'Two scans, no candidates: build an FP-tree with node-links and mine conditional pattern bases recursively.',
+      ['fp-tree', 'fp growth', 'frequent pattern', 'conditional pattern base', 'header table', 'node link', 'pattern growth'],
+      ['apriori'], ['apriori', 'association-rules'], 35),
+    T('outlier-detection', 'Outlier Detection', 'data-mining', '🦄', '#be123c', '#7c3aed',
+      'Global, contextual and collective outliers; z-scores and box-plot fences, k-NN distance, DB(r, π) and the local outlier factor.',
+      ['outlier', 'anomaly', 'lof', 'local outlier factor', 'z-score', 'iqr', 'reachability distance', 'fraud detection'],
+      ['clustering', 'descriptive-statistics'], ['dbscan', 'data-preprocessing', 'imbalanced-data'], 35),
+    T('cluster-evaluation', 'Evaluating Clusters', 'data-mining', '📐', '#6d28d9', '#0891b2',
+      'Hopkins statistic for clustering tendency, the elbow method, silhouette coefficients and extrinsic measures (purity, BCubed, Rand).',
+      ['silhouette', 'hopkins statistic', 'elbow method', 'bcubed', 'purity', 'rand index', 'clustering tendency', 'number of clusters'],
+      ['kmeans'], ['kmeans', 'hierarchical-clustering', 'dbscan'], 35),
+    T('grid-clustering', 'Grid-Based Clustering', 'data-mining', '🔲', '#0f766e', '#4338ca',
+      'Quantise space into cells: STING’s statistical cell hierarchy and CLIQUE’s dense units, Apriori-style subspace search and DNF descriptions.',
+      ['sting', 'clique', 'grid', 'dense unit', 'subspace clustering', 'statistical information grid', 'wavecluster'],
+      ['clustering', 'apriori'], ['dbscan', 'cluster-evaluation'], 30)
   ];
 
   VCS.paths = [
     { id: 'bigdata', name: 'Big Data path', desc: 'Distributed storage → distributed compute → streaming.', steps: ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka'] },
     { id: 'ml', name: 'Machine Learning path', desc: 'From fitting a line to deep networks.', steps: ['regression', 'logistic-regression', 'decision-trees', 'random-forest', 'neural-networks'] },
-    { id: 'mining', name: 'Data Mining path', desc: 'Patterns first, then groups.', steps: ['data-mining', 'apriori', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering'] },
+    { id: 'mining', name: 'Data Mining path', desc: 'Patterns first, then groups.', steps: ['data-mining', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection'] },
     { id: 'classifiers', name: 'Classifier toolbox', desc: 'Every major classifier and how to evaluate it.', steps: ['classification', 'knn', 'naive-bayes', 'logistic-regression', 'svm', 'decision-trees'] },
     { id: 'streaming', name: 'Real-time analytics pipeline', desc: 'Ingest events, process them, analyse them.', steps: ['kafka', 'spark', 'data-warehousing', 'time-series'] },
     { id: 'deep', name: 'Into deep learning', desc: 'From one neuron to the architecture behind LLMs.', steps: ['logistic-regression', 'neural-networks', 'cnn', 'transformers'] },
@@ -735,7 +751,7 @@
     { id: 'data-science', name: 'Data Science', icon: '📊', color: '#0891b2', blurb: 'From raw data to decisions: preparation, exploration, visualisation, mining patterns and handling data at scale.', areas: [
       A('preparation', 'Data Preparation', ['data-preprocessing'], ['sampling', 'feature-engineering']),
       A('exploration', 'Exploration & Visualisation', ['data-visualization'], ['descriptive-statistics', 'correlation']),
-      A('data-mining', 'Data Mining', ['data-mining', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'apriori', 'association-rules', 'time-series']),
+      A('data-mining', 'Data Mining', ['data-mining', 'apriori', 'fp-growth', 'association-rules', 'clustering', 'kmeans', 'dbscan', 'hierarchical-clustering', 'grid-clustering', 'cluster-evaluation', 'outlier-detection', 'time-series']),
       A('decisions', 'Decisions & Ethics', ['prescriptive-analytics', 'data-ethics']),
       A('big-data', 'Big Data Engineering', ['hadoop', 'hdfs', 'mapreduce', 'spark', 'kafka', 'data-warehousing'])
     ], plan: ['Data visualisation design'] },
@@ -902,6 +918,11 @@
     ['market-structures', 'integer-programming', 'Entry and plant-location decisions with fixed costs are integer programmes.'],
     ['financial-statements', 'transactions', 'Double entry is the original ACID transaction: every debit has a matching credit.'],
     ['cash-flow-ratios', 'descriptive-statistics', 'Ratios turn raw figures into comparable measures across firms and years.'],
+    ['fp-growth', 'apriori', 'Same frequent itemsets: Apriori tests level-wise candidates, FP-growth grows patterns from conditional FP-trees with two scans.'],
+    ['grid-clustering', 'apriori', 'CLIQUE prunes candidate dense units with the same downward-closure property Apriori uses for itemsets.'],
+    ['outlier-detection', 'dbscan', 'DBSCAN noise points and LOF both judge an object by the density of its neighbourhood.'],
+    ['cluster-evaluation', 'kmeans', 'The elbow of the WCSS curve and the mean silhouette are the usual ways to choose k for k-means.'],
+    ['outlier-detection', 'descriptive-statistics', 'Box-plot fences use quartiles, which resist the masking that inflates the mean and standard deviation.'],
     ['cvp-costing', 'lp-duality-sensitivity', 'Contribution per unit and shadow prices both value an extra unit of output or resource.'],
     ['space-curves', 'ode-ivp', 'A trajectory r(t) is the solution of an ODE system; its velocity is the right-hand side.'],
     ['space-curves', 'cubic-splines', 'Splines are smooth parametric curves; curvature checks their smoothness.'],
@@ -961,6 +982,7 @@
   VCS.topicReading = {
     kafka: 'Apache_Kafka', hadoop: 'Apache_Hadoop', hdfs: 'Apache_Hadoop', mapreduce: 'MapReduce', spark: 'Apache_Spark', 'data-warehousing': 'Data_warehouse',
     'data-mining': 'Data_mining', clustering: 'Cluster_analysis', kmeans: 'K-means_clustering', dbscan: 'DBSCAN', 'hierarchical-clustering': 'Hierarchical_clustering', apriori: 'Apriori_algorithm', 'association-rules': 'Association_rule_learning', 'time-series': 'Time_series',
+    'fp-growth': 'Association_rule_learning#FP-growth_algorithm', 'outlier-detection': 'Local_outlier_factor', 'cluster-evaluation': 'Silhouette_(clustering)', 'grid-clustering': 'Subspace_clustering',
     sampling: 'Sampling_(statistics)', 'data-preprocessing': 'Data_preprocessing', 'descriptive-statistics': 'Descriptive_statistics', correlation: 'Correlation', 'data-visualization': 'Data_and_information_visualization', 'prescriptive-analytics': 'Prescriptive_analytics', 'data-ethics': 'Big_data_ethics',
     regression: 'Linear_regression', 'logistic-regression': 'Logistic_regression', classification: 'Statistical_classification', 'decision-trees': 'Decision_tree_learning', 'random-forest': 'Random_forest', knn: 'K-nearest_neighbors_algorithm', svm: 'Support_vector_machine', 'naive-bayes': 'Naive_Bayes_classifier',
     'bayes-optimal': 'Bayes_classifier', 'cross-validation': 'Cross-validation_(statistics)', 'bias-variance': 'Bias%E2%80%93variance_tradeoff', 'feature-engineering': 'Feature_engineering', 'gradient-descent': 'Gradient_descent', 'gradient-boosting': 'Gradient_boosting', 'imbalanced-data': 'Oversampling_and_undersampling_in_data_analysis', 'shap-explainability': 'Shapley_value',
@@ -989,6 +1011,7 @@
     kafka: 'Intermediate', hadoop: 'Beginner', hdfs: 'Intermediate', mapreduce: 'Intermediate', spark: 'Advanced',
     'data-warehousing': 'Beginner', 'data-mining': 'Beginner', clustering: 'Beginner', kmeans: 'Beginner', dbscan: 'Intermediate',
     'hierarchical-clustering': 'Intermediate', apriori: 'Intermediate', 'association-rules': 'Beginner', 'time-series': 'Intermediate',
+    'fp-growth': 'Intermediate', 'outlier-detection': 'Intermediate', 'cluster-evaluation': 'Intermediate', 'grid-clustering': 'Advanced',
     regression: 'Beginner', 'logistic-regression': 'Intermediate', classification: 'Beginner', 'decision-trees': 'Intermediate',
     'random-forest': 'Intermediate', knn: 'Beginner', svm: 'Advanced', 'naive-bayes': 'Intermediate', 'neural-networks': 'Intermediate',
     cnn: 'Advanced', transformers: 'Advanced', embeddings: 'Intermediate', rag: 'Intermediate', 'sql-joins': 'Beginner', 'er-modeling': 'Beginner', normalization: 'Intermediate', transactions: 'Intermediate',
