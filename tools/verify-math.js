@@ -1035,5 +1035,23 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const ie = G('information-extraction'); eq('nlp entity PRF', ie.prf, [3, 0.6, 0.75, 0.6667]); eq('nlp IR ranking', ie.score.map(x => x > 0.5 ? 'top' : x > 0 ? 'mid' : 'zero'), ['top', 'mid', 'zero']); eq('nlp bootstrap drift', ie.r2.tuples.map(x => x[0]), ['Lima', 'Pluto']);
 }
 
+// --- Advanced machine learning: hand-checkable values recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify, A = VCS.aml;
+  const pl = G('perceptron-lms'); eq('aml perceptron AND weights/epochs', [pl.andW, pl.andEpochs], [[-0.2, 0.2, 0.1], 4]); eq('aml perceptron XOR never converges', [pl.xorAcc, pl.xorConv], [0.5, false]); eq('aml LMS on AND separates', pl.lmsAcc, 1);
+  // independent single LMS step: w = (0.5, −1, 1), x = (1, 2, 1), d = 1, η = 0.1 → (0.65, −0.7, 1.15)
+  const one = A.trainNeuron([[2, 1, 1]], { rule: 'lms', eta: 0.1, epochs: 1, w0: [0.5, -1, 1] }); eq('aml LMS one step', one.w.map(v => +v.toFixed(4)), [0.65, -0.7, 1.15]);
+  const dr = G('dimensionality-reduction'); eq('aml FastMap axis 1 (slide example)', [dr.piv1, dr.x1], [[0, 3], [0, 0.005, 0.005, 100, 99.995]]); eq('aml FastMap axis-2 pivots O5, O2', dr.piv2, [4, 1]);
+  close('aml FastMap cosine law 3.6', (36 + 100 - 64) / 20, A.fastmap([[0, 10, 6], [10, 0, 8], [6, 8, 0]], 1, 1).iters[0].x[2], 1e-9);
+  eq('aml JL bound M = 20, eps 0.5', dr.jl, Math.ceil(4 * Math.log(20) / (0.125 - 0.125 / 3))); eq('aml contrast falls with d', dr.rc.every((v, k) => !k || v < dr.rc[k - 1]), true);
+  const tl = G('transfer-learning'); eq('aml transfer: frozen and fine-tuned beat scratch', [tl.frozen < tl.scratch, tl.fine < tl.scratch], [true, true]); eq('aml zero-shot', tl.zs, 'zebra');
+  const ae = G('autoencoders'); eq('aml linear AE ≈ PCA (angle < 1°, loss ≈ λ2)', [ae.angle < 1, Math.abs(ae.loss - ae.l2) < 0.01], [true, true]);
+  const gn = G('gans'); close('aml GAN −log 4', gn.v4, -Math.log(4), 1e-4); close('aml GAN custom loss', gn.E, 0.78, 1e-9); close('aml bilinear spiral', gn.spiral, Math.pow(1.04, 20), 1e-3);
+  const lp = G('learning-paradigms'); close('aml MAML init', lp.maml, (0.16 * 1 + 0.64 * 3 + 0.405 * 5) / 1.205, 1e-4); close('aml pretrain init', lp.pre, 9.5 / 5.5, 1e-4); eq('aml active 6 labels', lp.al[0], 6); close('aml FedAvg', lp.fed, 1.04, 1e-9);
+  const cd = G('concept-drift'); close('aml PSI', cd.psi, [[0.10, 0.05], [0.20, 0.15], [0.25, 0.20], [0.20, 0.25], [0.15, 0.20], [0.10, 0.15]].reduce((s, [e, a]) => s + (a - e) * Math.log(a / e), 0), 1e-4); eq('aml CUSUM alarm at reading 8, g 4.8', cd.cusum, [7, 4.8]); eq('aml DDM fires after the change', cd.ddm[1] > 500 && cd.ddm[1] < 650, true);
+  const lf = G('llm-fundamentals'); eq('aml PE(1), d = 4', lf.pe1, [+Math.sin(1).toFixed(3), +Math.cos(1).toFixed(3), 0.01, 1]); eq('aml top-p 0.9 tokens', lf.topP, ['mat', 'rug', 'floor']); eq('aml LoRA r=8 4096²', lf.lora, 8 * 8192); eq('aml KV cache 2 GiB', lf.kvGiB, 2);
+  const ml = G('mlops'); eq('aml canary outcomes', [ml.good, ml.bad[0], ml.bad[1]], ['promoted to 100%', 'rolled back', 0.5]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

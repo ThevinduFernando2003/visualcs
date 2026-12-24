@@ -1609,3 +1609,286 @@
 
   VCS.nlp = { DATA, HMM, splitLex, joinLex, leftmost, trainSGNS, maskTokens, tokens, freq, freqOfFreq, zipfFit, heaps, bpeLearn, bpeSegment, editDistance, singleEdit, noisyChannel, ngramModel, ngramProb, sentenceProb, perplexity, unigramPhrase, goodTuring, interpolate, viterbi, forward, hmmTrain, isNT, topDown, bracket, earley, shiftReduce, pcky, treeProb, arcStandard, projective, attachment, ppmi, cosine, dot, tfidf, sgnsStep, selfAttention, analogy, STOP, lesk, leskPair, naiveBayes, prf, ibm1, bleu, beamSearch, attend, bio, spans, spanPRF, bootstrap, r4 };
 })();
+
+/* ---- Advanced machine learning: perceptron & LMS, dimensionality reduction (distance concentration, MDS, FastMap, random projection), transfer learning with a tiny MLP, linear autoencoder, 1-D GAN, MAML on quadratic tasks, active learning and self-training, concept-drift detectors (DDM, Page–Hinkley, CUSUM, ADWIN-style window, PSI, KS), LLM arithmetic (positional encoding, sampling, MoE gating, LoRA, KV cache) and MLOps rollouts ---- */
+(function () {
+  const VCS = window.VCS;
+  const sum = a => a.reduce((s, v) => s + v, 0), mean = a => (a.length ? sum(a) / a.length : 0), sig = z => 1 / (1 + Math.exp(-z));
+  const dist = (a, b) => Math.sqrt(sum(a.map((v, i) => (v - b[i]) ** 2)));
+
+  /* ---------- perceptron and LMS (Widrow–Hoff delta rule) ---------- */
+  const GATES = { AND: [[0, 0, 0], [0, 1, 0], [1, 0, 0], [1, 1, 1]], OR: [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]], XOR: [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0]], NAND: [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]] };
+  /** Train on rows [x1, x2, t] (t ∈ {0,1}); rule 'perceptron' uses the thresholded output, 'lms' the linear output with targets ±1. Bias input is +1. */
+  function trainNeuron(rows, o = {}) {
+    const eta = o.eta == null ? 0.1 : o.eta, epochs = o.epochs || 20, rule = o.rule || 'perceptron';
+    let w = (o.w0 || [0, 0, 0]).slice(); const hist = [{ epoch: 0, w: w.slice(), errors: null, mse: null }], steps = [];
+    for (let ep = 1; ep <= epochs; ep++) {
+      let errs = 0, se = 0;
+      rows.forEach(([x1, x2, t]) => {
+        const x = [1, x1, x2], v = sum(x.map((xi, i) => xi * w[i]));
+        if (rule === 'perceptron') { const y = v >= 0 ? 1 : 0, e = t - y; if (e) { errs++; w = w.map((wi, i) => wi + eta * e * x[i]); } steps.push({ ep, x, t, v, y, e, w: w.slice() }); }
+        else { const d = t ? 1 : -1, e = d - v; se += e * e; if ((v >= 0 ? 1 : 0) !== t) errs++; w = w.map((wi, i) => wi + eta * e * x[i]); steps.push({ ep, x, t: d, v, y: v, e, w: w.slice() }); }
+      });
+      hist.push({ epoch: ep, w: w.slice(), errors: errs, mse: rule === 'lms' ? se / rows.length : null });
+      if (rule === 'perceptron' && errs === 0 && !o.full) break;
+    }
+    const acc = mean(rows.map(([x1, x2, t]) => ((w[0] + w[1] * x1 + w[2] * x2 >= 0 ? 1 : 0) === t ? 1 : 0)));
+    return { w, hist, steps, acc, converged: rule === 'perceptron' ? hist[hist.length - 1].errors === 0 : null };
+  }
+
+  /* ---------- dimensionality reduction ---------- */
+  /** Relative contrast (Dmax − Dmin) / Dmin of distances from a query to n uniform points, for each dimension d. */
+  function contrast(dims, n = 200, seed = 11) {
+    return dims.map(d => { const r = VCS.rng(seed + d), q = Array.from({ length: d }, () => r.next()), ds = []; for (let i = 0; i < n; i++) ds.push(dist(q, Array.from({ length: d }, () => r.next()))); const mx = Math.max(...ds), mn = Math.min(...ds); return { d, min: mn, max: mx, rc: (mx - mn) / mn }; });
+  }
+  /** FastMap (Faloutsos & Lin 1995) on a distance matrix: k coordinates, pivots by the furthest-point heuristic starting from object `start`. */
+  function fastmap(D, k = 2, start = 0) {
+    const n = D.length, X = Array.from({ length: n }, () => []), iters = [];
+    const d2 = (a, b, c) => { let v = D[a][b] ** 2; for (let j = 0; j < c; j++) v -= (X[a][j] - X[b][j]) ** 2; return v; };
+    for (let c = 0; c < k; c++) {
+      const far = a => { let b = a, best = -1; for (let i = 0; i < n; i++) { const v = d2(a, i, c); if (v > best) { best = v; b = i; } } return b; };
+      const a = far(start), b = far(a), dab2 = d2(a, b, c);
+      if (dab2 <= 1e-12) { for (let i = 0; i < n; i++) X[i][c] = 0; iters.push({ a, b, dab: 0, x: X.map(r => r[c]) }); continue; }
+      const dab = Math.sqrt(dab2); for (let i = 0; i < n; i++) X[i][c] = (d2(a, i, c) + dab2 - d2(b, i, c)) / (2 * dab);
+      iters.push({ a, b, dab, x: X.map(r => r[c]) });
+    }
+    return { X, iters };
+  }
+  /** Classical-stress MDS by gradient descent on Kruskal stress-1; returns snapshots. */
+  function mds(D, k = 2, o = {}) {
+    const n = D.length, r = VCS.rng(o.seed || 5), steps = o.steps || 200, eta = o.eta || 0.05; let Y = Array.from({ length: n }, () => Array.from({ length: k }, () => r.range(-1, 1)));
+    const den = sum(D.flatMap((row, i) => row.slice(i + 1).map(v => v * v)));
+    const stress = () => { let s = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) s += (dist(Y[i], Y[j]) - D[i][j]) ** 2; return Math.sqrt(s / den); };
+    const snaps = [{ it: 0, Y: Y.map(p => p.slice()), stress: stress() }];
+    for (let it = 1; it <= steps; it++) {
+      const G = Y.map(() => new Array(k).fill(0));
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i === j) continue; const dij = Math.max(dist(Y[i], Y[j]), 1e-9), f = (dij - D[i][j]) / dij; for (let c = 0; c < k; c++) G[i][c] += f * (Y[i][c] - Y[j][c]); }
+      Y = Y.map((p, i) => p.map((v, c) => v - eta * G[i][c]));
+      if (it % (o.every || 20) === 0 || it === steps) snaps.push({ it, Y: Y.map(p => p.slice()), stress: stress() });
+    }
+    return { Y, snaps, stress: stress() };
+  }
+  /** Gaussian random projection R (k × n) / √k; returns the pairwise distance ratios ‖f(u) − f(v)‖ / ‖u − v‖. */
+  function randomProjection(X, k, seed = 3) {
+    const n = X[0].length, r = VCS.rng(seed), R = Array.from({ length: k }, () => Array.from({ length: n }, () => r.normal(0, 1) / Math.sqrt(k)));
+    const P = X.map(x => R.map(row => sum(row.map((v, j) => v * x[j])))), ratios = [];
+    for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) ratios.push(dist(P[i], P[j]) / dist(X[i], X[j]));
+    return { P, ratios, min: Math.min(...ratios), max: Math.max(...ratios), mean: mean(ratios) };
+  }
+  /** Johnson–Lindenstrauss target dimension k ≥ 4 ln M / (ε²/2 − ε³/3). */
+  const jlDim = (M, eps) => Math.ceil(4 * Math.log(M) / (eps * eps / 2 - eps ** 3 / 3));
+  function highDim(m, n, seed = 9) { const r = VCS.rng(seed); return Array.from({ length: m }, () => Array.from({ length: n }, () => r.normal(0, 1))); }
+
+  /* ---------- tiny 1-hidden-layer tanh MLP for transfer learning ---------- */
+  function mlpInit(h, seed) { const r = VCS.rng(seed); return { W: Array.from({ length: h }, () => r.normal(0, 1.5)), b: Array.from({ length: h }, () => r.normal(0, 1)), v: Array.from({ length: h }, () => r.normal(0, 0.3)), c: 0 }; }
+  const mlpClone = m => ({ W: m.W.slice(), b: m.b.slice(), v: m.v.slice(), c: m.c });
+  function mlpPred(m, x) { let y = m.c; for (let j = 0; j < m.W.length; j++) y += m.v[j] * Math.tanh(m.W[j] * x + m.b[j]); return y; }
+  const mlpMSE = (m, xs, ys) => mean(xs.map((x, i) => (mlpPred(m, x) - ys[i]) ** 2));
+  /** Full-batch gradient descent; freeze: 'none' | 'body' (only the head v, c trains). */
+  function mlpTrain(m, xs, ys, o = {}) {
+    const eta = o.eta || 0.05, epochs = o.epochs || 500, freeze = o.freeze || 'none', H = m.W.length, n = xs.length, curve = [], a = new Float64Array(H);
+    const gW = new Float64Array(H), gb = new Float64Array(H), gv = new Float64Array(H);
+    for (let ep = 0; ep < epochs; ep++) {
+      gW.fill(0); gb.fill(0); gv.fill(0); let gc = 0;
+      for (let i = 0; i < n; i++) { const x = xs[i]; let y = m.c; for (let j = 0; j < H; j++) { a[j] = Math.tanh(m.W[j] * x + m.b[j]); y += a[j] * m.v[j]; } const e = y - ys[i]; gc += e; for (let j = 0; j < H; j++) { gv[j] += e * a[j]; const d = e * m.v[j] * (1 - a[j] * a[j]); gW[j] += d * x; gb[j] += d; } }
+      m.c -= eta * gc / n; for (let j = 0; j < H; j++) { m.v[j] -= eta * gv[j] / n; if (freeze !== 'body') { m.W[j] -= eta * gW[j] / n; m.b[j] -= eta * gb[j] / n; } }
+      if (o.every && (ep % o.every === 0 || ep === epochs - 1)) curve.push({ ep, mse: mlpMSE(m, xs, ys) });
+    }
+    return { m, curve };
+  }
+  /** Transfer experiment: source f_s on many points, target f_t on a few; compare scratch, feature extraction (frozen body) and full fine-tuning. */
+  function transferExperiment(o = {}) {
+    const fs = x => Math.sin(x), ft = o.ft || (x => 1.3 * Math.sin(x) + 0.4), seed = o.seed || 5, r = VCS.rng(seed + 100), H = o.H || 10, nT = o.nT || 5, span = o.span || [-3, 0];
+    const xs = Array.from({ length: 41 }, (_, i) => -3 + 6 * i / 40), ys = xs.map(fs);
+    const xt = Array.from({ length: nT }, (_, i) => span[0] + (span[1] - span[0]) * (i + 0.5) / nT), yt = xt.map(x => ft(x) + r.normal(0, 0.05));
+    const xtest = Array.from({ length: 61 }, (_, i) => -3 + i * 0.1), ytest = xtest.map(ft);
+    const src = mlpTrain(mlpInit(H, seed), xs, ys, { eta: 0.1, epochs: o.srcEpochs || 2500 }).m;
+    const ep = o.tEpochs || 600;
+    const scratch = mlpTrain(mlpInit(H, seed + 1), xt, yt, { eta: 0.1, epochs: ep }).m;
+    const frozen = mlpTrain(mlpClone(src), xt, yt, { eta: 0.1, epochs: ep, freeze: 'body' }).m;
+    const fine = mlpTrain(mlpClone(src), xt, yt, { eta: 0.02, epochs: ep }).m;
+    const ev = m => ({ train: mlpMSE(m, xt, yt), test: mlpMSE(m, xtest, ytest), curve: xtest.map(x => mlpPred(m, x)) });
+    return { xs, ys, xt, yt, xtest, ytest, src: ev(src), srcOnSource: mlpMSE(src, xs, ys), scratch: ev(scratch), frozen: ev(frozen), fine: ev(fine) };
+  }
+  /** Zero-shot classification by attribute vectors: nearest class (cosine) to a predicted attribute vector. */
+  function zeroShot(classes, pred) { const cos = (a, b) => sum(a.map((v, i) => v * b[i])) / (Math.sqrt(sum(a.map(v => v * v))) * Math.sqrt(sum(b.map(v => v * v))) || 1); const s = classes.map(c => ({ name: c.name, s: cos(c.attr, pred) })); return { scores: s, best: s.reduce((a, b) => (b.s > a.s ? b : a)).name }; }
+
+  /* ---------- linear autoencoder 2 → 1 → 2 ---------- */
+  function corrData(n = 40, seed = 4, ang = 0.6, s1 = 2, s2 = 0.4) { const r = VCS.rng(seed), c = Math.cos(ang), s = Math.sin(ang); return Array.from({ length: n }, () => { const u = r.normal(0, s1), v = r.normal(0, s2); return [c * u - s * v, s * u + c * v]; }); }
+  /** Train encoder e (2-vector) and decoder d (2-vector) on centred data by gradient descent on reconstruction MSE. */
+  function linearAE(X, o = {}) {
+    const r = VCS.rng(o.seed || 8), eta = o.eta || 0.02, steps = o.steps || 300; let e = [r.range(-1, 1), r.range(-1, 1)], d = [r.range(-1, 1), r.range(-1, 1)];
+    const mu = [mean(X.map(p => p[0])), mean(X.map(p => p[1]))], Z = X.map(p => [p[0] - mu[0], p[1] - mu[1]]);
+    const loss = () => mean(Z.map(p => { const h = e[0] * p[0] + e[1] * p[1]; return (d[0] * h - p[0]) ** 2 + (d[1] * h - p[1]) ** 2; }));
+    const snaps = [{ it: 0, e: e.slice(), d: d.slice(), loss: loss() }];
+    for (let it = 1; it <= steps; it++) {
+      const ge = [0, 0], gd = [0, 0];
+      Z.forEach(p => { const h = e[0] * p[0] + e[1] * p[1], r0 = d[0] * h - p[0], r1 = d[1] * h - p[1]; gd[0] += 2 * r0 * h; gd[1] += 2 * r1 * h; const gh = 2 * (r0 * d[0] + r1 * d[1]); ge[0] += gh * p[0]; ge[1] += gh * p[1]; });
+      e = e.map((v, i) => v - eta * ge[i] / Z.length); d = d.map((v, i) => v - eta * gd[i] / Z.length);
+      if (it % (o.every || 15) === 0 || it === steps) snaps.push({ it, e: e.slice(), d: d.slice(), loss: loss() });
+    }
+    const cxx = mean(Z.map(p => p[0] * p[0])), cyy = mean(Z.map(p => p[1] * p[1])), cxy = mean(Z.map(p => p[0] * p[1]));
+    const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, l1 = tr / 2 + Math.sqrt(tr * tr / 4 - det), l2 = tr - l1, pc = Math.abs(cxy) > 1e-12 ? [l1 - cyy, cxy] : (cxx >= cyy ? [1, 0] : [0, 1]), pn = Math.hypot(...pc), pc1 = pc.map(v => v / pn);
+    const dn = Math.hypot(...d), angle = Math.acos(Math.min(1, Math.abs((d[0] * pc1[0] + d[1] * pc1[1]) / dn))) * 180 / Math.PI;
+    const recon = p => { const q = [p[0] - mu[0], p[1] - mu[1]], h = e[0] * q[0] + e[1] * q[1]; return [mu[0] + d[0] * h, mu[1] + d[1] * h]; };
+    return { e, d, mu, snaps, loss: loss(), pc1, lambda: [l1, l2], angle, recon, err: p => { const q = recon(p); return (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; } };
+  }
+
+  /* ---------- GANs ---------- */
+  /** GAN value V(D, G) = E_real[log D(x)] + E_fake[log(1 − D(G(z)))] from given discriminator outputs. */
+  const ganValue = (dReal, dFake) => mean(dReal.map(Math.log)) + mean(dFake.map(v => Math.log(1 - v)));
+  /** Optimal discriminator D*(x) = p_data / (p_data + p_g); at p_g = p_data the value is −log 4. */
+  const optimalD = (pd, pg) => pd / (pd + pg);
+  /** 1-D GAN: G(z) = a z + b, D(x) = σ(w1 x + w2 x² + c). Alternating minibatch SGD, non-saturating generator loss. */
+  function gan1d(o = {}) {
+    const r = VCS.rng(o.seed || 13), real = o.real || (() => r.normal(4, 0.6)), iters = o.iters || 1500, m = o.batch || 32, lrD = o.lrD || 0.02, lrG = o.lrG || 0.02, kD = o.kD || 1;
+    let a = 1, b = 0, w1 = 0, w2 = 0, c = 0; const snaps = [], sc = 0.25;
+    const D = x => sig(w1 * x * sc + w2 * (x * sc) ** 2 + c);
+    for (let it = 0; it <= iters; it++) {
+      if (it % (o.every || 100) === 0) { const zs = Array.from({ length: 400 }, () => r.normal()), xr = Array.from({ length: 400 }, real); snaps.push({ it, a, b, w: [w1, w2, c], fake: zs.map(z => a * z + b), real: xr, V: ganValue(xr.map(x => Math.min(1 - 1e-9, Math.max(1e-9, D(x)))), zs.map(z => Math.min(1 - 1e-9, Math.max(1e-9, D(a * z + b))))) }); }
+      if (it === iters) break;
+      for (let k = 0; k < kD; k++) {
+        let g1 = 0, g2 = 0, gc = 0;
+        for (let i = 0; i < m; i++) { const x = real(), s = x * sc, dr = D(x); g1 += (1 - dr) * s; g2 += (1 - dr) * s * s; gc += 1 - dr; const xf = a * r.normal() + b, sf = xf * sc, df = D(xf); g1 -= df * sf; g2 -= df * sf * sf; gc -= df; }
+        w1 += lrD * g1 / m; w2 += lrD * g2 / m; c += lrD * gc / m;
+      }
+      let ga = 0, gb = 0;
+      for (let i = 0; i < m; i++) { const z = r.normal(), xf = a * z + b, sf = xf * sc, df = D(xf), dx = (w1 * sc + 2 * w2 * sf * sc); ga += (1 - df) * dx * z; gb += (1 - df) * dx; }
+      a += lrG * ga / m; b += lrG * gb / m;
+    }
+    return { a, b, w: [w1, w2, c], snaps, D };
+  }
+  /** Simultaneous gradient play on V(x, y) = x·y: x descends, y ascends; the radius grows by √(1 + η²) each step. */
+  function bilinearGame(x0 = 1, y0 = 0, eta = 0.2, steps = 40) { const P = [[x0, y0]]; let x = x0, y = y0; for (let t = 0; t < steps; t++) { const nx = x - eta * y, ny = y + eta * x; x = nx; y = ny; P.push([x, y]); } return { P, r0: Math.hypot(x0, y0), r: Math.hypot(x, y), factor: Math.sqrt(1 + eta * eta) }; }
+  function histogram(xs, lo, hi, bins) { const h = new Array(bins).fill(0), w = (hi - lo) / bins; xs.forEach(x => { const k = Math.floor((x - lo) / w); if (k >= 0 && k < bins) h[k]++; }); return h.map(v => v / (xs.length * w)); }
+
+  /* ---------- learning paradigms ---------- */
+  /** MAML vs joint pre-training on 1-D quadratic task losses L_t(w) = ½ h_t (w − w_t)², one inner step of size α. */
+  function mamlQuadratic(tasks, alpha, o = {}) {
+    const post = w => mean(tasks.map(([wt, h]) => 0.5 * h * (1 - alpha * h) ** 2 * (w - wt) ** 2)), pre = w => mean(tasks.map(([wt, h]) => 0.5 * h * (w - wt) ** 2));
+    const wm = sum(tasks.map(([wt, h]) => h * (1 - alpha * h) ** 2 * wt)) / sum(tasks.map(([, h]) => h * (1 - alpha * h) ** 2)), wp = sum(tasks.map(([wt, h]) => h * wt)) / sum(tasks.map(([, h]) => h));
+    const beta = o.beta || 0.5, steps = o.steps || 30; let w = o.w0 == null ? 0 : o.w0; const path = [{ k: 0, w, post: post(w) }];
+    for (let k = 1; k <= steps; k++) { const g = mean(tasks.map(([wt, h]) => h * (1 - alpha * h) ** 2 * (w - wt))); w -= beta * g; path.push({ k, w, post: post(w) }); }
+    const adapt = w0 => tasks.map(([wt, h]) => { const w1 = w0 - alpha * h * (w0 - wt); return { wt, h, w1, before: 0.5 * h * (w0 - wt) ** 2, after: 0.5 * h * (w1 - wt) ** 2 }; });
+    return { wMaml: wm, wPre: wp, postMaml: post(wm), postPre: post(wp), preMaml: pre(wm), prePre: pre(wp), path, adaptMaml: adapt(wm), adaptPre: adapt(wp) };
+  }
+  /** Active learning on a 1-D threshold: uncertainty sampling (query nearest the current boundary = binary search) vs random queries. */
+  function activeThreshold(n = 64, theta = 0.37, seed = 2) {
+    const xs = Array.from({ length: n }, (_, i) => (i + 0.5) / n), lab = x => (x >= theta ? 1 : 0), r = VCS.rng(seed);
+    let lo = 0, hi = n - 1; const act = [];
+    if (lab(xs[lo]) === lab(xs[hi])) return { act, rnd: [] };
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; const y = lab(xs[mid]); if (y) hi = mid; else lo = mid; act.push({ i: mid, x: xs[mid], y, lo: xs[lo], hi: xs[hi] }); }
+    const order = xs.map((_, i) => i).sort(() => r.next() - 0.5), rnd = []; let L = -1, H = n; 
+    for (const i of order) { rnd.push({ i, x: xs[i], y: lab(xs[i]) }); if (lab(xs[i])) H = Math.min(H, i); else L = Math.max(L, i); if (H - L === 1) break; }
+    return { xs, theta, act, rnd, boundary: [xs[lo], xs[hi]] };
+  }
+  /** Self-training on 1-D data: nearest-centroid classifier, add the most confident pseudo-labels each round. */
+  function selfTrain(pts, labelled, rounds = 4, per = 3) {
+    let L = labelled.map(i => ({ i, y: pts[i][1], pseudo: false })); const hist = [];
+    for (let rd = 0; rd < rounds; rd++) {
+      const cen = [0, 1].map(c => mean(L.filter(l => l.y === c).map(l => pts[l.i][0]))), used = new Set(L.map(l => l.i));
+      const cand = pts.map((p, i) => ({ i, d0: Math.abs(p[0] - cen[0]), d1: Math.abs(p[0] - cen[1]) })).filter(c => !used.has(c.i)).map(c => ({ i: c.i, y: c.d1 < c.d0 ? 1 : 0, conf: Math.abs(c.d0 - c.d1) })).sort((a, b) => b.conf - a.conf).slice(0, per);
+      cand.forEach(c => L.push({ i: c.i, y: c.y, pseudo: true })); hist.push({ round: rd + 1, cen, added: cand, correct: cand.filter(c => c.y === pts[c.i][1]).length });
+    }
+    return { L, hist };
+  }
+
+  /* ---------- concept drift ---------- */
+  function errorStream(n = 1000, at = 500, p0 = 0.1, p1 = 0.3, seed = 17) { const r = VCS.rng(seed); return Array.from({ length: n }, (_, t) => (r.next() < (t < at ? p0 : p1) ? 1 : 0)); }
+  /** DDM (Gama et al. 2004): warning at p + s ≥ p_min + 2 s_min, drift at ≥ p_min + 3 s_min (after minN samples). */
+  function ddm(errs, minN = 30) {
+    let n = 0, k = 0, pmin = Infinity, smin = Infinity, warn = null; const trace = [];
+    for (let t = 0; t < errs.length; t++) {
+      n++; k += errs[t]; const p = k / n, s = Math.sqrt(p * (1 - p) / n);
+      if (n >= minN && p + s < pmin + smin) { pmin = p; smin = s; }
+      const lvl = n < minN ? 'in-control' : p + s >= pmin + 3 * smin ? 'drift' : p + s >= pmin + 2 * smin ? 'warning' : 'in-control';
+      trace.push({ t, p, s, ps: p + s, w: pmin + 2 * smin, d: pmin + 3 * smin, lvl });
+      if (lvl === 'warning' && warn == null) warn = t; if (lvl === 'in-control') warn = null;
+      if (lvl === 'drift') return { trace, drift: t, warning: warn };
+    }
+    return { trace, drift: null, warning: warn };
+  }
+  /** Page–Hinkley test for an increase in the mean: m_T = Σ (x_t − x̄_t − δ), alarm when m_T − min m_t > λ. */
+  function pageHinkley(xs, delta = 0.005, lambda = 5) {
+    let m = 0, M = 0, s = 0; const trace = [];
+    for (let t = 0; t < xs.length; t++) { s += xs[t]; const xb = s / (t + 1); m += xs[t] - xb - delta; M = Math.min(M, m); const ph = m - M; trace.push({ t, xb, m, M, ph }); if (ph > lambda) return { trace, drift: t }; }
+    return { trace, drift: null };
+  }
+  /** One-sided tabular CUSUM: g_t = max(0, g_{t−1} + x_t − μ0 − k), alarm when g_t > h. */
+  function cusum(xs, mu0, k, h) { let g = 0; const trace = []; for (let t = 0; t < xs.length; t++) { g = Math.max(0, g + xs[t] - mu0 - k); trace.push({ t, x: xs[t], g }); if (g > h) return { trace, drift: t }; } return { trace, drift: null }; }
+  /** ADWIN-style check: for the current window, find a split whose means differ by more than ε_cut (Hoeffding bound); drop the old part. */
+  function adwin(xs, delta = 0.002, minSub = 10) {
+    let W = []; const cuts = [], widths = [];
+    for (let t = 0; t < xs.length; t++) {
+      W.push(xs[t]);
+      if (W.length >= 2 * minSub && t % 5 === 0) {
+        const n = W.length, pre = [0]; W.forEach(v => pre.push(pre[pre.length - 1] + v));
+        for (let s = minSub; s <= n - minSub; s += 5) { const n0 = s, n1 = n - s, m0 = pre[s] / n0, m1 = (pre[n] - pre[s]) / n1, mH = 1 / (1 / n0 + 1 / n1), eps = Math.sqrt(Math.log(4 * n / delta) / (2 * mH)); if (Math.abs(m0 - m1) > eps) { cuts.push({ t, drop: s, m0, m1, eps }); W = W.slice(s); break; } }
+      }
+      widths.push(W.length);
+    }
+    return { cuts, widths };
+  }
+  /** Population stability index Σ (A − E) ln(A / E) over bins (fractions). */
+  function psi(expected, actual) { const rows = expected.map((e, i) => { const a = actual[i], v = (a - e) * Math.log(a / e); return { e, a, diff: a - e, ln: Math.log(a / e), v }; }); const tot = sum(rows.map(r => r.v)); return { rows, psi: tot, band: tot < 0.1 ? 'no significant shift' : tot < 0.25 ? 'moderate shift' : 'significant shift' }; }
+  /** Two-sample Kolmogorov–Smirnov statistic and the 5% critical value 1.36 √((n+m)/(nm)). */
+  function ks(a, b) { const A = a.slice().sort((x, y) => x - y), B = b.slice().sort((x, y) => x - y), all = [...new Set(A.concat(B))].sort((x, y) => x - y); let D = 0, at = null; const cdf = (S, x) => { let lo = 0, hi = S.length; while (lo < hi) { const m = (lo + hi) >> 1; if (S[m] <= x) lo = m + 1; else hi = m; } return lo / S.length; }; all.forEach(x => { const d = Math.abs(cdf(A, x) - cdf(B, x)); if (d > D) { D = d; at = x; } }); const crit = 1.36 * Math.sqrt((A.length + B.length) / (A.length * B.length)); return { D, at, crit, reject: D > crit }; }
+
+  /* ---------- LLM arithmetic ---------- */
+  /** Sinusoidal positional encoding PE(pos, 2i) = sin(pos / 10000^(2i/d)), PE(pos, 2i+1) = cos(…). */
+  const posEnc = (pos, d) => Array.from({ length: d }, (_, j) => { const i = Math.floor(j / 2), ang = pos / Math.pow(10000, 2 * i / d); return j % 2 ? Math.cos(ang) : Math.sin(ang); });
+  function softmaxT(logits, T = 1) { const z = logits.map(l => l / Math.max(T, 1e-6)), m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = sum(e); return e.map(v => v / s); }
+  /** Sampling filters: temperature softmax, then top-k and/or top-p (nucleus) truncation and renormalisation. */
+  function sampleDist(tokens, logits, o = {}) {
+    const p = softmaxT(logits, o.T == null ? 1 : o.T), idx = p.map((v, i) => i).sort((a, b) => p[b] - p[a]); let keep = new Set(idx);
+    if (o.k) keep = new Set(idx.slice(0, o.k));
+    if (o.p != null && o.p < 1) { let c = 0; const ks2 = new Set(); for (const i of idx) { if (!keep.has(i)) continue; ks2.add(i); c += p[i]; if (c >= o.p - 1e-12) break; } keep = ks2; }
+    const z = sum([...keep].map(i => p[i])), q = p.map((v, i) => (keep.has(i) ? v / z : 0));
+    const ent = -sum(q.filter(v => v > 0).map(v => v * Math.log2(v)));
+    return { p, q, kept: idx.filter(i => keep.has(i)).map(i => tokens[i]), greedy: tokens[idx[0]], entropy: ent };
+  }
+  /** Mixture-of-experts top-k gating: softmax over the k largest router logits. */
+  function moeGate(logits, k = 2) { const idx = logits.map((v, i) => i).sort((a, b) => logits[b] - logits[a]).slice(0, k), g = softmaxT(idx.map(i => logits[i])); return { experts: idx, weights: g, combine: outs => sum(idx.map((e, j) => g[j] * outs[e])) }; }
+  /** LoRA: trainable parameters r(d + k) instead of d·k for a d × k weight matrix. */
+  const lora = (d, k, r) => ({ full: d * k, lora: r * (d + k), ratio: r * (d + k) / (d * k) });
+  /** KV-cache bytes = 2 (K and V) × layers × kv-heads × head-dim × sequence × batch × bytes per value. */
+  const kvCache = (o) => 2 * o.layers * o.heads * o.dHead * o.seq * o.batch * o.bytes;
+  /** Approximate decoder-only transformer parameters: 12 L d² (attention 4d² + MLP 8d²) plus the embedding V·d. */
+  const tParams = (L, d, V) => ({ blocks: 12 * L * d * d, emb: V * d, total: 12 * L * d * d + V * d });
+
+  /* ---------- MLOps: staged canary rollout ---------- */
+  /** Canary: route traffic stages to the new model; two-proportion z-test of error rates at each stage, roll back if z > zCrit. */
+  function canary(o = {}) {
+    const r = VCS.rng(o.seed || 31), stages = o.stages || [0.05, 0.25, 0.5, 1], perStage = o.perStage || 2000, pOld = o.pOld == null ? 0.04 : o.pOld, pNew = o.pNew == null ? 0.04 : o.pNew, zCrit = o.zCrit || 2.33; const log = [];
+    for (const f of stages) {
+      const nN = Math.round(perStage * f), nO = perStage - nN; let eN = 0, eO = 0; for (let i = 0; i < nN; i++) if (r.next() < pNew) eN++; for (let i = 0; i < nO; i++) if (r.next() < pOld) eO++;
+      const p1 = nN ? eN / nN : 0, p0 = nO ? eO / nO : pOld; let z = 0;
+      if (nN && nO) { const pp = (eN + eO) / (nN + nO), se = Math.sqrt(pp * (1 - pp) * (1 / nN + 1 / nO)); z = se ? (p1 - p0) / se : 0; }
+      const fail = nN && nO && z > zCrit; log.push({ f, nN, nO, eN, eO, p1, p0, z, fail });
+      if (fail) return { log, outcome: 'rolled back', at: f };
+    }
+    return { log, outcome: 'promoted to 100%', at: 1 };
+  }
+  const STRATEGIES = [
+    { name: 'Recreate', traffic: 'All at once after shutting the old version down', risk: 'Downtime; no comparison', rollback: 'Redeploy old' },
+    { name: 'Blue–green', traffic: 'Two identical environments; switch the router', risk: 'Double infrastructure', rollback: 'Switch back instantly' },
+    { name: 'Canary', traffic: 'Small share first (5% → 25% → 100%)', risk: 'Some users see errors', rollback: 'Route share to 0' },
+    { name: 'Shadow', traffic: 'Mirror requests; responses discarded', risk: 'Extra compute; no user impact', rollback: 'Nothing to roll back' },
+    { name: 'A/B test', traffic: 'Split users to compare a business metric', risk: 'Needs sample size', rollback: 'End the test' },
+    { name: 'Rolling', traffic: 'Replace instances one by one', risk: 'Mixed versions for a while', rollback: 'Roll forward or back' },
+    { name: 'Multi-armed bandit', traffic: 'Shift traffic toward the better model as evidence arrives', risk: 'Complex', rollback: 'Automatic' }
+  ];
+
+  const DATA = {
+    fastmap: [[0, 1, 1, 100, 100], [1, 0, 1, 100, 100], [1, 1, 0, 100, 100], [100, 100, 100, 0, 1], [100, 100, 100, 1, 0]],
+    cities: { names: ['Colombo', 'Kandy', 'Galle', 'Jaffna', 'Trincomalee', 'Anuradhapura'], D: [[0, 94, 116, 305, 233, 177], [94, 0, 210, 251, 160, 120], [116, 210, 0, 420, 340, 290], [305, 251, 420, 0, 170, 130], [233, 160, 340, 170, 0, 105], [177, 120, 290, 130, 105, 0]] },
+    zsl: { attrs: ['furry', '4 legs', 'tail', 'stripes', 'mane', 'hooves'], classes: [{ name: 'cat', attr: [1, 1, 1, 0, 0, 0] }, { name: 'zebra', attr: [1, 1, 1, 1, 1, 1] }, { name: 'horse', attr: [1, 1, 1, 0, 1, 1] }, { name: 'tiger', attr: [1, 1, 1, 1, 0, 0] }, { name: 'chimp', attr: [1, 0, 0, 0, 0, 0] }], pred: [0.9, 0.8, 0.9, 0.85, 0.7, 0.8] },
+    maml: { tasks: [[1, 4], [3, 1], [5, 0.5]], alpha: 0.2 },
+    psi: { bins: ['< 20', '20–30', '30–40', '40–50', '50–60', '≥ 60'], expected: [0.10, 0.20, 0.25, 0.20, 0.15, 0.10], actual: [0.05, 0.15, 0.20, 0.25, 0.20, 0.15] },
+    cusum: { xs: [10.1, 9.8, 10.3, 10.6, 11.2, 11.5, 11.9, 12.1], mu0: 10, k: 0.5, h: 4 },
+    llm: { tokens: ['mat', 'rug', 'floor', 'sofa', 'moon', 'piano'], logits: [3.2, 2.5, 2.1, 1.4, -0.5, -1.2], prompt: 'The cat sat on the' },
+    pe: { words: ['I', 'love', 'AI'], emb: [[0.1, 0.5, -0.3, 0.2], [0.7, -0.1, 0.4, 0.6], [0.9, 0.3, 0.8, -0.2]] }
+  };
+
+  VCS.aml = { GATES, DATA, STRATEGIES, trainNeuron, contrast, fastmap, mds, randomProjection, jlDim, highDim, mlpInit, mlpClone, mlpPred, mlpMSE, mlpTrain, transferExperiment, zeroShot, corrData, linearAE, ganValue, optimalD, gan1d, bilinearGame, histogram, mamlQuadratic, activeThreshold, selfTrain, errorStream, ddm, pageHinkley, cusum, adwin, psi, ks, posEnc, softmaxT, sampleDist, moeGate, lora, kvCache, tParams, canary };
+})();
