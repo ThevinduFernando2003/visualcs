@@ -1892,3 +1892,271 @@
 
   VCS.aml = { GATES, DATA, STRATEGIES, trainNeuron, contrast, fastmap, mds, randomProjection, jlDim, highDim, mlpInit, mlpClone, mlpPred, mlpMSE, mlpTrain, transferExperiment, zeroShot, corrData, linearAE, ganValue, optimalD, gan1d, bilinearGame, histogram, mamlQuadratic, activeThreshold, selfTrain, errorStream, ddm, pageHinkley, cusum, adwin, psi, ks, posEnc, softmaxT, sampleDist, moeGate, lora, kvCache, tParams, canary };
 })();
+
+/* ============================================================
+   Advanced operations research — VCS.aor
+   Stage-wise dynamic programming (allocation, stage networks, production planning, probabilistic DP,
+   reject allowance), Markov chains (n-step, steady state, absorbing chains, simulation), classical
+   optimisation (Hessian test, Lagrange multipliers, KKT, economic dispatch), inventory models (EOQ,
+   discounts, shortages, EBQ, safety stock, newsvendor), Monte Carlo simulation (random-number tables,
+   single-server queue, ferry, (Q, R) inventory policy), replacement analysis (average annual cost,
+   discounting, group replacement), sequencing (SPT / WSPT / EDD, Johnson's rule) and decision analysis
+   (criteria under uncertainty, EMV / EOL / EVPI, Bayesian revision and EVSI).
+   ============================================================ */
+(function () {
+  const VCS = window.VCS;
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  const r2 = (v, d = 4) => +(+v).toFixed(d);
+
+  /* ---------- dynamic programming ---------- */
+  /** Resource allocation: ret[j][u] = return of giving u units to activity j; maximise the total with Σu ≤ B (backward recursion). */
+  function allocDP(ret, B, minEach = 0) {
+    const n = ret.length, f = Array.from({ length: n + 1 }, () => new Array(B + 1).fill(0)), dec = Array.from({ length: n }, () => new Array(B + 1).fill(0)), tables = [];
+    for (let j = n - 1; j >= 0; j--) {
+      const rows = [];
+      for (let s = 0; s <= B; s++) {
+        let best = -Infinity, arg = -1; const cand = [];
+        for (let u = minEach; u <= s && u < ret[j].length; u++) { const v = ret[j][u] + f[j + 1][s - u]; if (!isFinite(v)) continue; cand.push([u, ret[j][u], f[j + 1][s - u], v]); if (v > best) { best = v; arg = u; } }
+        f[j][s] = best; dec[j][s] = arg; rows.push({ s, cand, best, arg });
+      }
+      tables.unshift({ stage: j + 1, rows });
+    }
+    const plan = []; let s = B; for (let j = 0; j < n; j++) { const u = dec[j][s]; plan.push(u); s -= u; }
+    return { best: f[0][B], plan, tables, f };
+  }
+  /** Stage-network shortest / longest path by backward recursion. stages: [[node…]…], arcs: {from: {to: w}}. */
+  function stageNet(stages, arcs, mode = 'min') {
+    const better = mode === 'min' ? (a, b) => a < b : (a, b) => a > b, f = {}, nx = {}, steps = [];
+    stages[stages.length - 1].forEach(v => { f[v] = 0; });
+    for (let k = stages.length - 2; k >= 0; k--) {
+      const rows = [];
+      stages[k].forEach(v => {
+        let best = null, arg = null; const cand = [];
+        Object.entries(arcs[v] || {}).forEach(([w, c]) => { if (f[w] == null) return; const val = c + f[w]; cand.push([w, c, f[w], val]); if (best == null || better(val, best)) { best = val; arg = w; } });
+        f[v] = best; nx[v] = arg; rows.push({ v, cand, best, arg });
+      });
+      steps.unshift({ stage: k + 1, rows });
+    }
+    const path = [stages[0][0]]; while (nx[path[path.length - 1]]) path.push(nx[path[path.length - 1]]);
+    const count = v => (stages[stages.length - 1].includes(v) ? 1 : sum(Object.keys(arcs[v] || {}).map(count))), paths = count(stages[0][0]);
+    const adds = sum(steps.map(s => sum(s.rows.map(r => r.cand.length)))), comps = sum(steps.map(s => sum(s.rows.map(r => Math.max(0, r.cand.length - 1)))));
+    return { best: f[stages[0][0]], path, f, steps, paths, adds, comps, enumAdds: paths * (stages.length - 2), enumComps: paths - 1 };
+  }
+  /** Deterministic production planning: DP over the inventory at the start of each period. */
+  function productionDP({ demand, setup, unit, hold, cap, store, i0 = 0 }) {
+    const T = demand.length, f = Array.from({ length: T + 1 }, () => ({})), dec = Array.from({ length: T }, () => ({})), tables = [];
+    for (let i = 0; i <= store; i++) f[T][i] = i === 0 ? 0 : Infinity;
+    for (let t = T - 1; t >= 0; t--) {
+      const rows = [];
+      for (let i = 0; i <= store; i++) {
+        let best = Infinity, arg = null; const cand = [];
+        for (let x = 0; x <= cap; x++) { const e = i + x - demand[t]; if (e < 0 || e > store || !isFinite(f[t + 1][e])) continue; const pc = x > 0 ? setup + unit * x : 0, c = pc + hold * e + f[t + 1][e]; cand.push([x, e, pc, hold * e, f[t + 1][e], c]); if (c < best - 1e-12) { best = c; arg = x; } }
+        f[t][i] = best; dec[t][i] = arg; if (cand.length) rows.push({ i, cand, best, arg });
+      }
+      tables.unshift({ t: t + 1, rows });
+    }
+    const plan = []; let inv = i0; for (let t = 0; t < T; t++) { const x = dec[t][inv]; plan.push({ t: t + 1, start: inv, x, end: inv + x - demand[t] }); inv = inv + x - demand[t]; }
+    return { best: f[0][i0], plan, tables };
+  }
+  /** Probabilistic inventory DP: demand ∈ dem with probabilities pr; production cost(x); holding per unit of end inventory; salvage per unit after the last period. */
+  function stochInvDP({ periods, dem, pr, cost, hold, salvage, cap, store, i0 }) {
+    const f = Array.from({ length: periods + 1 }, () => ({})), dec = Array.from({ length: periods }, () => ({})), tables = [];
+    for (let i = 0; i <= store; i++) f[periods][i] = -salvage * i;
+    const dmax = Math.max(...dem), dmin = Math.min(...dem);
+    for (let t = periods - 1; t >= 0; t--) {
+      const rows = [];
+      for (let i = 0; i <= store; i++) {
+        let best = Infinity, arg = null; const cand = [];
+        for (let x = 0; x <= cap; x++) { if (i + x < dmax || i + x - dmin > store) continue; let eh = 0, ef = 0; dem.forEach((d, k) => { const e = i + x - d; eh += pr[k] * hold * e; ef += pr[k] * f[t + 1][e]; }); const c = cost(x) + eh + ef; cand.push([x, cost(x), r2(eh), r2(ef), r2(c)]); if (c < best - 1e-12) { best = c; arg = x; } }
+        if (cand.length) { f[t][i] = best; dec[t][i] = arg; rows.push({ i, cand, best: r2(best), arg }); }
+      }
+      tables.unshift({ t: t + 1, rows });
+    }
+    return { best: r2(f[0][i0]), x1: dec[0][i0], f, dec, tables };
+  }
+  /** Reject allowance: each item is defective with probability q; lot size L costs K (setup, if L > 0) + cL; penalty if no good item after the last run. */
+  function rejectAllowance({ q = 0.5, c = 100, K = 300, penalty = 1600, runs = 3, Lmax = 6 } = {}) {
+    const Ks = Array.isArray(K) ? K : new Array(runs).fill(K); let next = penalty; const stages = [];
+    for (let n = runs; n >= 1; n--) {
+      const cand = []; let best = Infinity, arg = 0;
+      for (let L = 0; L <= Lmax; L++) { const v = (L ? Ks[n - 1] + c * L : 0) + Math.pow(q, L) * next; cand.push([L, r2(v, 2)]); if (v < best - 1e-9) { best = v; arg = L; } }
+      stages.unshift({ n, cand, best: r2(best, 2), arg, ties: cand.filter(cv => Math.abs(cv[1] - best) < 1e-6).map(cv => cv[0]) }); next = best;
+    }
+    return { best: stages[0].best, lots: stages.map(s => s.arg), stages };
+  }
+
+  /* ---------- Markov chains ---------- */
+  const matMul = (A, B) => A.map(r => B[0].map((_, j) => sum(r.map((v, k) => v * B[k][j]))));
+  const vecMat = (p, P) => P[0].map((_, j) => sum(p.map((v, i) => v * P[i][j])));
+  function solve(A, b) { const n = A.length, M = A.map((r, i) => [...r, b[i]]); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]]; for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map((r, i) => r[n] / r[i]); }
+  function inverse(A) { const n = A.length, out = A.map(r => r.map(() => 0)); for (let j = 0; j < n; j++) solve(A, A.map((_, i) => (i === j ? 1 : 0))).forEach((v, i) => { out[i][j] = v; }); return out; }
+  function mcPower(P, p0, n) { const hist = [p0.slice()]; let p = p0.slice(); for (let k = 0; k < n; k++) { p = vecMat(p, P); hist.push(p); } return hist; }
+  function matPow(P, n) { let R = P.map((r, i) => r.map((_, j) => (i === j ? 1 : 0))); for (let k = 0; k < n; k++) R = matMul(R, P); return R; }
+  /** Steady state: solve π(P − I) = 0 with Σπ = 1 replacing the last equation. */
+  function steady(P) { const n = P.length, A = Array.from({ length: n }, (_, j) => P.map((r, i) => r[j] - (i === j ? 1 : 0))); A[n - 1] = new Array(n).fill(1); const b = new Array(n).fill(0); b[n - 1] = 1; return solve(A, b); }
+  /** Absorbing chain: transient indices T, absorbing indices Ab → fundamental matrix N = (I − Q)⁻¹, expected steps t = N1, absorption probabilities B = NR. */
+  function absorbing(P, T, Ab) { const Q = T.map(i => T.map(j => P[i][j])), R = T.map(i => Ab.map(j => P[i][j])), N = inverse(Q.map((r, i) => r.map((v, j) => (i === j ? 1 : 0) - v))); return { Q, R, N, t: N.map(r => sum(r)), B: matMul(N, R) }; }
+  /** Mean first-passage times into state j (the recurrence time m_jj = 1/π_j). */
+  function firstPassage(P, j) { const n = P.length, idx = [...Array(n).keys()].filter(i => i !== j), m = solve(idx.map(i => idx.map(k => (i === k ? 1 : 0) - P[i][k])), idx.map(() => 1)), out = new Array(n); idx.forEach((i, k) => { out[i] = m[k]; }); out[j] = 1 / steady(P)[j]; return out; }
+  function mcSimulate(P, s0, n, seed = 3) { const r = VCS.rng(seed), path = [s0]; let s = s0; for (let k = 0; k < n; k++) { const u = r.next(); let c = 0, nx = P.length - 1; for (let j = 0; j < P.length; j++) { c += P[s][j]; if (u < c) { nx = j; break; } } s = nx; path.push(s); } return { path, freq: P.map((_, i) => path.filter(v => v === i).length / path.length) }; }
+
+  /* ---------- classical optimisation ---------- */
+  function hessClassify(H) { const [[a, b], [, d]] = H, D = a * d - b * b; return { D, type: D > 0 ? (a > 0 ? 'minimum' : 'maximum') : D < 0 ? 'saddle point' : 'inconclusive' }; }
+  /** f(x, y) = x³ + y³ − 3xy: critical points (0, 0) and (1, 1). */
+  function cubicCrit() { const f = (x, y) => x ** 3 + y ** 3 - 3 * x * y, H = (x, y) => [[6 * x, -3], [-3, 6 * y]]; return [[0, 0], [1, 1]].map(([x, y]) => ({ x, y, f: f(x, y), H: H(x, y), ...hessClassify(H(x, y)) })); }
+  /** Minimise ½xᵀQx + cᵀx subject to Ax = b by solving the Lagrange (KKT) linear system; ∇f = λ∇g convention. */
+  function eqQP(Q, c, A, b) { const n = Q.length, m = A.length, K = [], rhs = []; for (let i = 0; i < n; i++) { K.push([...Q[i], ...A.map(r => r[i])]); rhs.push(-c[i]); } for (let i = 0; i < m; i++) { K.push([...A[i], ...new Array(m).fill(0)]); rhs.push(b[i]); } const z = solve(K, rhs); return { x: z.slice(0, n), lambda: z.slice(n).map(v => -v) }; }
+  /** Economic dispatch: C_i = a + bP + cP², ΣP = load → all generators run at the same incremental cost λ. */
+  function dispatch(gens, load) { const lam = (load + sum(gens.map(g => g.b / (2 * g.c)))) / sum(gens.map(g => 1 / (2 * g.c))), P = gens.map(g => (lam - g.b) / (2 * g.c)); return { lam, P, cost: sum(gens.map((g, i) => g.a + g.b * P[i] + g.c * P[i] ** 2)) }; }
+  /** KKT for max Σ(−q_i x_i² + l_i x_i) subject to Σ a_i x_i ≤ b. */
+  function kktOne({ q = [1, 1], l = [8, 10], a = [3, 2], b = 6 } = {}) {
+    const uncon = l.map((v, i) => v / (2 * q[i])), val = x => sum(x.map((xi, i) => -q[i] * xi * xi + l[i] * xi)), lhs = sum(a.map((v, i) => v * uncon[i]));
+    if (lhs <= b) return { x: uncon, lambda: 0, active: false, uncon, lhs, f: val(uncon) };
+    const lam = (lhs - b) / sum(a.map((v, i) => v * v / (2 * q[i]))), x = l.map((v, i) => (v - lam * a[i]) / (2 * q[i]));
+    return { x, lambda: lam, active: true, uncon, lhs, f: val(x) };
+  }
+
+  /* ---------- inventory ---------- */
+  const eoq = (D, S, H) => Math.sqrt(2 * D * S / H);
+  const invCost = (D, S, H, Q, price = 0) => ({ order: D / Q * S, hold: Q / 2 * H, purchase: D * price, total: D / Q * S + Q / 2 * H + D * price });
+  /** Quantity discounts: breaks [{min, price}], holding cost = i × price. */
+  function discounts(D, S, i, breaks) {
+    const rows = breaks.map((br, k) => { const H = i * br.price, q0 = eoq(D, S, H), max = k + 1 < breaks.length ? breaks[k + 1].min : Infinity, Q = q0 < br.min ? br.min : q0 >= max ? null : q0; return { ...br, H, eoq: q0, feasible: q0 >= br.min && q0 < max, Q, total: Q == null ? null : invCost(D, S, H, Q, br.price).total }; });
+    return { rows, best: rows.filter(r => r.total != null).reduce((a, b) => (b.total < a.total ? b : a)) };
+  }
+  /** EOQ with planned shortages (backorders); B = shortage cost per unit per year. */
+  function eoqShort(D, S, H, B) { const Q = Math.sqrt(2 * D * S / H * (H + B) / B), Imax = Q * B / (H + B), Smax = Q - Imax; return { Q, Imax, Smax, T: Q / D, t1: Imax / D, t2: Smax / D, cost: Math.sqrt(2 * D * S * H * B / (H + B)) }; }
+  /** Economic batch quantity: production rate P > demand rate D. */
+  function ebq(D, S, H, P) { const Q = Math.sqrt(2 * D * S / (H * (1 - D / P))); return { Q, cycle: Q / D, run: Q / P, Imax: Q * (1 - D / P) }; }
+  /** Inverse standard normal CDF (Acklam's rational approximation, |error| < 1.2e-9). */
+  function normInv(p) {
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572], c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], pl = 0.02425;
+    const tail = q => (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    if (p < pl) return tail(Math.sqrt(-2 * Math.log(p)));
+    if (p > 1 - pl) return -tail(Math.sqrt(-2 * Math.log(1 - p)));
+    const q = p - 0.5, r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  const safety = (sigma, service) => { const z = normInv(service); return { z, ss: z * sigma }; };
+  /** Newsvendor: critical ratio cu / (cu + co); discrete (vals, probs) or normal (mu, sd) demand. */
+  function newsvendor({ price, cost, salvage, vals, probs, mu, sd }) {
+    const cu = price - cost, co = cost - salvage, cr = cu / (cu + co);
+    if (vals) { let c = 0; const cum = vals.map((_, k) => r2(c += probs[k])), Q = vals[cum.findIndex(v => v >= cr - 1e-12)], exp = Qx => sum(vals.map((dd, j) => probs[j] * (price * Math.min(dd, Qx) + salvage * Math.max(0, Qx - dd) - cost * Qx))); return { cu, co, cr, cum, Q, profit: vals.map(v => [v, exp(v)]) }; }
+    const z = normInv(cr); return { cu, co, cr, z, Q: mu + z * sd };
+  }
+
+  /* ---------- Monte Carlo ---------- */
+  /** Random-number intervals 00–99 from frequencies. */
+  function rnTable(vals, freq) { const tot = sum(freq); let c = 0; return vals.map((v, k) => { const lo = c; c += freq[k]; return { v, p: freq[k] / tot, cum: c / tot, lo: Math.round(lo / tot * 100), hi: Math.round(c / tot * 100) - 1 }; }); }
+  const draw = (tab, u) => { const n = Math.floor(u * 100); return tab.find(t => n >= t.lo && n <= t.hi).v; };
+  /** Single-server queue simulated by hand: inter-arrival and service times drawn from tables. */
+  function queueSim({ arr, svc, n = 10, seed = 11 }) {
+    const r = VCS.rng(seed), A = rnTable(arr.vals, arr.freq), S = rnTable(svc.vals, svc.freq); let clock = 0, free = 0; const rows = [];
+    for (let k = 0; k < n; k++) { const ua = r.next(), us = r.next(), ia = draw(A, ua), st = draw(S, us); clock += ia; const start = Math.max(clock, free), end = start + st; rows.push({ k: k + 1, ra: Math.floor(ua * 100), ia, arrive: clock, rs: Math.floor(us * 100), st, start, end, wait: start - clock, idle: Math.max(0, clock - free) }); free = end; }
+    const span = rows[rows.length - 1].end;
+    return { A, S, rows, avgWait: sum(rows.map(x => x.wait)) / n, idlePct: sum(rows.map(x => x.idle)) / span * 100, waitPct: rows.filter(x => x.wait > 0).length / n * 100, span };
+  }
+  /** Ferry: daily production X against capacity cap; cars left waiting max(0, X − cap), empty spaces max(0, cap − X). */
+  function ferry({ vals, probs, cap, days, seed = 5 }) {
+    const tab = rnTable(vals, probs.map(p => Math.round(p * 100))), r = VCS.rng(seed), rows = [], run = []; let sw = 0, se = 0;
+    for (let d = 1; d <= days; d++) { const u = r.next(), x = draw(tab, u), w = Math.max(0, x - cap), e = Math.max(0, cap - x); sw += w; se += e; rows.push({ d, rn: Math.floor(u * 100), x, w, e }); run.push([d, sw / d, se / d]); }
+    return { tab, rows, run, avgW: sw / days, avgE: se / days, ew: sum(vals.map((v, k) => probs[k] * Math.max(0, v - cap))), ee: sum(vals.map((v, k) => probs[k] * Math.max(0, cap - v))) };
+  }
+  /** (Q, R) reorder-point policy with random lead time and lost sales; average cost over replications. */
+  function qrSim({ Q, R, days = 25, reps = 200, seed = 7, demand = { vals: [0, 1, 2, 3, 4, 5], freq: [15, 30, 60, 120, 45, 30] }, lead = [1, 3], K = 20, h = 0.02, p = 8, I0 = 7 }) {
+    const tab = rnTable(demand.vals, demand.freq); let tot = 0, tr = null;
+    for (let rep = 0; rep < reps; rep++) {
+      const r = VCS.rng(seed + rep * 7919); let I = I0, due = -1, cost = 0, orders = 0, lost = 0; const log = [];
+      for (let d = 1; d <= days; d++) {
+        let arrived = false; if (due === d) { I += Q; due = -1; arrived = true; }
+        const dem = draw(tab, r.next()), sold = Math.min(I, dem), short = dem - sold; I -= sold; lost += short; cost += short * p + I * h;
+        let ord = 0; if (I <= R && due < 0) { ord = lead[0] + Math.floor(r.next() * (lead[1] - lead[0] + 1)); due = d + ord + 1; cost += K; orders++; }
+        if (rep === 0) log.push({ d, dem, I, short, ord, arrived });
+      }
+      tot += cost; if (rep === 0) tr = { log, orders, lost, cost };
+    }
+    return { avg: tot / reps, trace: tr };
+  }
+  function qrGrid(Qs, Rs, opt = {}) { const grid = Qs.map(Q => Rs.map(R => qrSim({ ...opt, Q, R }).avg)); let best = { cost: Infinity }; Qs.forEach((Q, i) => Rs.forEach((R, j) => { if (grid[i][j] < best.cost) best = { Q, R, cost: grid[i][j] }; })); return { Qs, Rs, grid, best }; }
+
+  /* ---------- replacement ---------- */
+  /** Average annual cost of keeping a machine n years: (C − S(n) + Σ maintenance) / n. */
+  function replaceAvg(C, maint, resale) { const rows = []; let cum = 0; maint.forEach((m, k) => { cum += m; const n = k + 1, S = typeof resale === 'function' ? resale(n) : resale[k], tc = C - S + cum; rows.push({ n, m, cum, S, tc, avg: tc / n }); }); return { rows, best: rows.reduce((a, b) => (b.avg < a.avg ? b : a)) }; }
+  /** With money worth r: weighted average annual cost W(n) = (C + Σ R_i v^(i−1)) / Σ v^(i−1), no salvage. */
+  function replaceDisc(C, run, r) { const v = 1 / (1 + r), rows = []; let num = C, den = 0; run.forEach((R, k) => { const d = Math.pow(v, k); num += R * d; den += d; rows.push({ n: k + 1, R, d, num, den, W: num / den }); }); return { rows, best: rows.reduce((a, b) => (b.W < a.W ? b : a)), v }; }
+  /** Group replacement: N0 items, p[k] = P(fail in period k+1); individual cost ci, group cost cg per item. */
+  function groupReplace(N0, p, ci, cg) {
+    const Nk = [N0]; for (let k = 1; k <= p.length + 3; k++) { let s = 0; for (let j = 1; j <= Math.min(k, p.length); j++) s += p[j - 1] * Nk[k - j]; Nk.push(s); }
+    const life = sum(p.map((q, k) => q * (k + 1))), rows = []; let cum = 0;
+    for (let t = 1; t <= p.length + 2; t++) { cum += Nk[t]; rows.push({ t, Nt: Nk[t], cum, cost: N0 * cg + ci * cum, avg: (N0 * cg + ci * cum) / t }); }
+    return { Nk, life, indiv: N0 / life * ci, rows, best: rows.reduce((a, b) => (b.avg < a.avg ? b : a)) };
+  }
+
+  /* ---------- sequencing ---------- */
+  function singleMachine(jobs, rule) {
+    const key = { FCFS: j => j.i, SPT: j => j.p, WSPT: j => j.p / (j.w || 1), EDD: j => j.due, LPT: j => -j.p }[rule];
+    const seq = jobs.slice().sort((a, b) => key(a) - key(b) || a.i - b.i); let t = 0; const rows = seq.map(j => { t += j.p; return { ...j, C: t, L: t - j.due, T: Math.max(0, t - j.due) }; });
+    return { rule, seq: rows.map(r => r.name), rows, meanFlow: sum(rows.map(r => r.C)) / rows.length, weightedFlow: sum(rows.map(r => (r.w || 1) * r.C)), totalTard: sum(rows.map(r => r.T)), maxLate: Math.max(...rows.map(r => r.L)), tardy: rows.filter(r => r.T > 0).length, wip: sum(rows.map(r => r.C)) / t };
+  }
+  /** Johnson's rule for two machines (ties: prefer machine 1, then the lower job index). */
+  function johnson(a, b) {
+    const n = a.length, left = [], right = [], used = new Set(), log = [];
+    while (used.size < n) {
+      let best = null;
+      for (let i = 0; i < n; i++) if (!used.has(i)) { if (!best || a[i] < best.v) best = { i, v: a[i], m: 1 }; if (b[i] < best.v) best = { i, v: b[i], m: 2 }; }
+      used.add(best.i); if (best.m === 1) left.push(best.i); else right.unshift(best.i); log.push({ job: best.i, m: best.m, v: best.v, left: left.slice(), right: right.slice() });
+    }
+    const seq = [...left, ...right]; return { seq, log, ...flowShop(seq, [a, b]) };
+  }
+  /** Flow-shop schedule for a sequence: machines M[k][job]. */
+  function flowShop(seq, M) { const m = M.length, end = M.map(() => 0), sched = M.map(() => []), idle = M.map(() => 0); seq.forEach(j => { for (let k = 0; k < m; k++) { const st = Math.max(end[k], k ? end[k - 1] : 0); idle[k] += st - end[k]; end[k] = st + M[k][j]; sched[k].push({ j, s: st, e: end[k] }); } }); return { makespan: end[m - 1], sched, idle: idle.map((v, k) => v + end[m - 1] - end[k]) }; }
+  function permutations(a) { if (a.length <= 1) return [a]; const out = []; a.forEach((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).forEach(p => out.push([x, ...p]))); return out; }
+  function bruteFlow(M) { let best = Infinity, cnt = 0, worst = 0; permutations([...Array(M[0].length).keys()]).forEach(p => { cnt++; const v = flowShop(p, M).makespan; best = Math.min(best, v); worst = Math.max(worst, v); }); return { best, worst, cnt }; }
+  /** Three machines reduced to two fictitious machines G = A + B, H = B + C (valid if min A ≥ max B or min C ≥ max B). */
+  function johnson3(A, B, Cc) { const valid = Math.min(...A) >= Math.max(...B) || Math.min(...Cc) >= Math.max(...B), G = A.map((v, i) => v + B[i]), H = B.map((v, i) => v + Cc[i]), j = johnson(G, H), fs = flowShop(j.seq, [A, B, Cc]); return { valid, G, H, seq: j.seq, makespan: fs.makespan, sched: fs.sched, idle: fs.idle }; }
+
+  /* ---------- decision analysis ---------- */
+  function criteria(pay, alpha = 0.5) {
+    const m = pay[0].length, colMax = [...Array(m).keys()].map(j => Math.max(...pay.map(r => r[j]))), regret = pay.map(r => r.map((v, j) => colMax[j] - v));
+    const rows = pay.map((r, i) => ({ i, max: Math.max(...r), min: Math.min(...r), avg: sum(r) / m, hur: alpha * Math.max(...r) + (1 - alpha) * Math.min(...r), maxReg: Math.max(...regret[i]), sumReg: sum(regret[i]) }));
+    const argBy = (k, dir = 1) => rows.reduce((a, b) => (dir * b[k] > dir * a[k] + 1e-12 ? b : a)).i;
+    return { rows, regret, colMax, pick: { maximax: argBy('max'), maximin: argBy('min'), laplace: argBy('avg'), hurwicz: argBy('hur'), minimaxRegret: argBy('maxReg', -1), minSumRegret: argBy('sumReg', -1) } };
+  }
+  function emv(pay, pr) { const c = criteria(pay), e = pay.map(r => sum(r.map((v, j) => v * pr[j]))), eol = c.regret.map(r => sum(r.map((v, j) => v * pr[j]))), best = e.indexOf(Math.max(...e)), evwpi = sum(c.colMax.map((v, j) => v * pr[j])); return { emv: e, eol, best, evwpi, evpi: evwpi - e[best] }; }
+  /** Bayesian revision with an imperfect report: like[s][k] = P(report k | state s). */
+  function evsi(pay, prior, like) {
+    const base = emv(pay, prior), reps = like[0].map((_, k) => { const joint = prior.map((p, s) => p * like[s][k]), pk = sum(joint), post = joint.map(v => v / pk), e = pay.map(r => sum(r.map((v, j) => v * post[j]))), best = e.indexOf(Math.max(...e)); return { k, pk, joint, post, emv: e, best, value: e[best] }; });
+    const evwsi = sum(reps.map(r => r.pk * r.value)), v = evwsi - base.emv[base.best];
+    return { base, reps, evwsi, evsi: v, efficiency: v / base.evpi };
+  }
+
+  const DATA = {
+    alloc: { names: ['Ad campaign', 'New branch', 'Staff training'], ret: [[0, 3, 5, 6, 7], [0, 1, 4, 6, 7], [0, 3, 4, 5, 8]], B: 4 },
+    net: { stages: [['A'], ['B', 'C', 'D'], ['E', 'F', 'G'], ['H', 'I'], ['J']], arcs: { A: { B: 2, C: 4, D: 3 }, B: { E: 7, F: 4, G: 6 }, C: { E: 3, F: 2, G: 4 }, D: { E: 4, F: 1, G: 5 }, E: { H: 1, I: 4 }, F: { H: 6, I: 3 }, G: { H: 3, I: 3 }, H: { J: 3 }, I: { J: 4 } } },
+    prod: { demand: [1, 3, 2, 4], setup: 3, unit: 1, hold: 0.5, cap: 5, store: 4, i0: 0 },
+    stoch: { periods: 3, dem: [1, 2], pr: [0.5, 0.5], cost: x => (x > 0 ? 3 + 2 * x : 0), hold: 1, salvage: 2, cap: 4, store: 3, i0: 1 },
+    brand: { names: ['A', 'B', 'C'], P: [[0.8, 0.1, 0.1], [0.2, 0.7, 0.1], [0.1, 0.3, 0.6]], p0: [0.3, 0.4, 0.3] },
+    weather: { names: ['Sunny', 'Rainy'], P: [[0.7, 0.3], [0.4, 0.6]] },
+    student: { names: ['Year 1', 'Year 2', 'Graduated', 'Dropped out'], P: [[0.15, 0.75, 0, 0.1], [0, 0.1, 0.8, 0.1], [0, 0, 1, 0], [0, 0, 0, 1]], T: [0, 1], Ab: [2, 3] },
+    dispatch: { gens: [{ a: 500, b: 5.3, c: 0.004 }, { a: 400, b: 5.5, c: 0.006 }, { a: 200, b: 5.8, c: 0.009 }], load: 800 },
+    eoq: { D: 5400, S: 250, H: 30 },
+    disc: { D: 6000, S: 600, i: 0.18, breaks: [{ min: 0, price: 20 }, { min: 2000, price: 15 }, { min: 4000, price: 9 }] },
+    short: { D: 7200, S: 1500, H: 500, B: 2000 },
+    ebq: { D: 14000, S: 500, H: 1.5, P: 35000 },
+    bread: { price: 11, cost: 8, salvage: 4, vals: [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35], probs: [0.2, 0.11, 0.1, 0.09, 0.08, 0.12, 0.14, 0.05, 0.04, 0.04, 0.03] },
+    fish: { price: 180, cost: 120, salvage: 100, mu: 500, sd: 50 },
+    queue: { arr: { vals: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5], freq: [2, 6, 10, 25, 20, 14, 10, 7, 4, 2] }, svc: { vals: [0.5, 1, 1.5, 2, 2.5, 3], freq: [12, 21, 36, 19, 7, 5] } },
+    ferry: { vals: [95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105], probs: [0.03, 0.05, 0.07, 0.1, 0.15, 0.2, 0.15, 0.1, 0.07, 0.05, 0.03], cap: 101 },
+    machine: { C: 10000, maint: [1000, 1200, 1400, 1700, 2000, 2500, 3000, 3500], resale: [6000, 4000, 3200, 2600, 2500, 2400, 2000, 1600] },
+    disc10: { C: 15000, run: [2500, 3000, 4000, 5000, 6500, 8000, 10000], r: 0.1 },
+    qr: { days: 100, reps: 100, Qs: [10, 20, 30, 40, 50, 60, 70, 80], Rs: [4, 6, 8, 10, 12, 14] },
+    bulbs: { N: 1000, cumFail: [0.1, 0.25, 0.5, 0.8, 1], ci: 2, cg: 0.5 },
+    johnson: { names: ['J1', 'J2', 'J3', 'J4', 'J5'], a: [5, 1, 9, 3, 10], b: [2, 6, 7, 8, 4] },
+    johnson3: { names: ['P1', 'P2', 'P3', 'P4', 'P5'], A: [8, 10, 6, 7, 11], B: [5, 6, 2, 3, 4], C: [4, 9, 8, 6, 5] },
+    single: [{ i: 0, name: 'A', p: 6, due: 8, w: 1 }, { i: 1, name: 'B', p: 2, due: 6, w: 2 }, { i: 2, name: 'C', p: 8, due: 18, w: 1 }, { i: 3, name: 'D', p: 3, due: 15, w: 3 }, { i: 4, name: 'E', p: 9, due: 23, w: 2 }],
+    projects: { names: ['Large plant', 'Medium plant', 'Small plant', 'Government bonds'], states: ['High demand', 'Moderate', 'Low demand'], pay: [[180, 40, -120], [110, 60, -30], [60, 45, 10], [30, 30, 30]], pr: [0.3, 0.5, 0.2], alpha: 0.6 },
+    invest: { names: ['Stocks', 'Mutual funds', 'Bonds'], states: ['Growing', 'Declining'], pay: [[80, -20], [50, -5], [18, 18]], prior: [0.4, 0.6], like: [[0.8, 0.2], [0.3, 0.7]], reports: ['Favourable', 'Unfavourable'] }
+  };
+  DATA.bulbs.p = DATA.bulbs.cumFail.map((c, k) => r2(c - (k ? DATA.bulbs.cumFail[k - 1] : 0), 6));
+
+  VCS.aor = { DATA, allocDP, stageNet, productionDP, stochInvDP, rejectAllowance, matMul, vecMat, solve, inverse, mcPower, matPow, steady, absorbing, firstPassage, mcSimulate, hessClassify, cubicCrit, eqQP, dispatch, kktOne, eoq, invCost, discounts, eoqShort, ebq, normInv, safety, newsvendor, rnTable, draw, queueSim, ferry, qrSim, qrGrid, replaceAvg, replaceDisc, groupReplace, singleMachine, johnson, flowShop, bruteFlow, johnson3, criteria, emv, evsi };
+})();

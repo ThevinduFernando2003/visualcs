@@ -1053,5 +1053,21 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const ml = G('mlops'); eq('aml canary outcomes', [ml.good, ml.bad[0], ml.bad[1]], ['promoted to 100%', 'rolled back', 0.5]);
 }
 
+// --- Advanced operations research: textbook answers and independent recomputations ---
+{
+  const G = id => VCS.content[id].G().verify, O = VCS.aor, D = O.DATA;
+  const dp = G('or-dynamic-programming'); eq('aor stagecoach shortest = 11 (Hillier)', [dp.net[0], dp.net[2]], [11, 18]); eq('aor allocation optimum', dp.alloc, [10, [1, 2, 1]]);
+  eq('aor production plan $20 (Winston)', dp.prod, [20, [1, 5, 0, 4]]); eq('aor probabilistic inventory f1(1) = 16.25, x1 = 3', dp.stoch, [16.25, 3]); eq('aor reject allowance $675, lots 2,2,3 (Hillier)', dp.reject, [675, [2, 2, 3]]);
+  { let best = -1; for (let a = 0; a <= 4; a++) for (let b = 0; a + b <= 4; b++) { const c = 4 - a - b; best = Math.max(best, D.alloc.ret[0][a] + D.alloc.ret[1][b] + D.alloc.ret[2][c]); } eq('aor allocation = brute force', best, dp.alloc[0]); }
+  const mc = G('markov-chains'); eq('aor brand steady state', mc.pi, [0.45, 0.35, 0.2]); close('aor weather steady 4/7', mc.w, 4 / 7, 1e-4); eq('aor first passage 1/0.3, recurrence 7/3', mc.fp, [3.333, 2.333]); close('aor absorbing N11 = 1/0.85', O.absorbing(D.student.P, D.student.T, D.student.Ab).N[0][0], 1 / 0.85, 1e-9); close('aor P(graduate)', mc.B, (0.75 / 0.85) * (0.8 / 0.9), 1e-4);
+  { const pi = O.steady(D.brand.P), back = O.vecMat(pi, D.brand.P); eq('aor πP = π', back.map(v => +v.toFixed(9)), pi.map(v => +v.toFixed(9))); }
+  const co = G('classical-optimisation'); eq('aor Hessian test', co.cubic, [[-9, 'saddle point'], [27, 'minimum']]); eq('aor Lagrange 9,9,9 λ = 18', co.qp, [[9, 9, 9], 18]); close('aor KKT λ = 16/6.5', co.kkt[1], +(16 / 6.5).toFixed(4), 1e-9); eq('aor dispatch λ = 8.5, 400/250/150 (Saadat)', co.dispatch, [8.5, [400, 250, 150]]);
+  const iv = G('inventory-models'); eq('aor EOQ 300, 18 orders, Rs 9000', iv.eoq, [300, 18, 9000, 9750]); eq('aor discount best Q', iv.disc, [4000, 58140]); close('aor backorder Q', iv.short[0], Math.sqrt(54000), 0.01); close('aor EBQ', iv.ebq, Math.sqrt(14e6 / 0.9), 0.1); close('aor safety stock 1.645σ', iv.ss, 493.5, 0.1); eq('aor newsvendor bread', iv.bread, [0.4286, 28]); close('aor newsvendor fish', iv.fish, 500 + 0.6745 * 50, 0.1);
+  const ms = G('monte-carlo-simulation'); eq('aor RN intervals', ms.iv, [[0, 1], [2, 7], [8, 17]]); eq('aor ferry exact expectations', ms.ferry, [0.51, 1.51, true, true]); eq('aor (Q, R) best near EOQ', ms.qr, [70, 10]);
+  const rp = G('replacement-analysis'); eq('aor replace after 6 years at 2900', rp.avg, [6, 2900]); eq('aor discounted W min at 5 years', rp.disc[0], 5); eq('aor group every 2 weeks $510 vs $597', [rp.group[0], rp.group[1], rp.group[2], rp.group[3]], [2, 510, 597, 3.35]);
+  const sq = G('job-sequencing'); eq('aor Johnson = brute-force optimum 30', sq.johnson, ['J2J4J3J5J1', 30, 30, 45]); eq('aor 3-machine reduction optimal', sq.j3, [true, 51, 51]); eq('aor SPT minimises mean flow', Math.min(...sq.single.map(r => r[1])), sq.single[1][1]);
+  const da = G('decision-analysis'); eq('aor criteria picks', da.pick, [0, 3, 1, 0, 1, 1]); eq('aor EMV', da.emv, [50, 57, 42.5, 30]); eq('aor EVPI = min EOL', da.evpi, 33); eq('aor EVSI', da.evsi, [0.64, 31, 11, 0.4825, 22.8]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

@@ -78,7 +78,13 @@ async function main() {
     errors.length = 0;
     const url = pathToFileURL(path.join(ROOT, p.file)).href;
     await send('Page.navigate', { url });
-    await sleep(900);
+    await sleep(300);
+    for (let w = 0; w < 50; w++) {
+      const ok = await evalJS(`document.readyState === 'complete' && location.href === ${JSON.stringify(url)}`);
+      if (ok === true) break;
+      await sleep(200);
+    }
+    await sleep(600);
     { const th = DARK ? 'dark' : 'light'; await evalJS(`VCS.theme.apply('${th}'); window.dispatchEvent(new CustomEvent('vcs:theme'))`); await sleep(200); }
     let info = {};
     if (p.topic) {
@@ -104,7 +110,7 @@ async function main() {
       if (info.frames < 3) probs.push(`frames=${info.frames}`);
       if (probs.length) errors.push('CHECK ' + probs.join(', '));
     } else {
-      info = await evalJS(`({ main: !!document.querySelector('.vcs-main'), text: document.body.innerText.length })`);
+      info = (await evalJS(`({ main: !!document.querySelector('.vcs-main'), text: document.body.innerText.length })`)) || {};
       if (!info.main || info.text < 200) errors.push('CHECK page looks empty');
     }
     if (SHOTS) {
