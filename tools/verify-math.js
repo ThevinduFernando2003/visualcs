@@ -921,5 +921,31 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('et al. from three authors', CR.harvardCite(CR.REFS[2]), '(Guzmán et al., 2014)');
 }
 
+// Advanced algorithms — treaps, red-black trees, B-trees, splay trees, BDDs, amortised tables, randomised algorithms, DP, APSP, independent sets, triangles, work/span, parallel merge and scan
+{
+  const TR = VCS.treap, RB = VCS.rbt, BT = VCS.bt, SP = VCS.splay, BD = VCS.bdd, AM = VCS.amort, RA = VCS.rand, DP = VCS.dp, AP = VCS.apsp, IS = VCS.indep, TC = VCS.tri, MT = VCS.mt, PD = VCS.pdc;
+  { const t = TR.build(TR.ITEMS); eq('treap of 7 items is a valid BST-heap', TR.valid(t), true); eq('random-order BST height on 63 keys < 20', TR.avgRandomHeight(63) < 20, true); }
+  { const r = RB.makeTree(); for (let k = 1; k <= 1000; k++) r.insert(k); eq('RB: sorted 1..1000 stays valid', RB.check(r).valid, true); eq('RB: height ≤ 2 lg(1001)', RB.height(r) <= RB.bound(1000), true); }
+  { const t = BT.makeTree(2); BT.LETTERS.forEach(k => t.insert(k)); eq('B-tree t=2: valid, 21 keys, height 2', [BT.check(t), BT.count(t.root), BT.height(t)], [true, 21, 2]); }
+  eq('B-tree capacity t=1000, h=2 = 1999·(1+2000+2000²)', BT.capacity(2, 1000), 1999 * (1 + 2000 + 4000000)); eq('B-tree min keys t=3, h=2 = 17', BT.minKeys(2, 3), 17);
+  { const s = SP.chain(15); eq('splay chain: height 15', SP.height(s.root), 15); s.find(1); eq('splay of deepest key leaves it at root', s.root.key, 1); eq('splay keeps in-order', SP.inorder(s.root).join(), Array.from({ length: 15 }, (_, i) => i + 1).join()); }
+  { const M = BD.manager(['x', 'y', 'z']), f = M.build(BD.F1); eq('ROBDD z(x+y) has 5 nodes', M.size(f), 5); eq('ROBDD canonical: xz + yz', M.build(s => (s.x && s.z) || (s.y && s.z)), f); eq('satcount z(x+y) = 3', M.satcount(f), 3); }
+  eq('a1b1+…+anbn: 2n+2 interleaved, 2^(n+1) separated', [3, 4, 5].map(n => [BD.pairs(n, true).size, BD.pairs(n, false).size]), [[8, 16], [10, 32], [12, 64]]);
+  eq('doubling table: 32 inserts cost 63', AM.table(32).pop().total, 63); eq('charge 3 never negative', Math.min(...AM.table(100).map(r => r.credit)) >= 0, true);
+  eq('binary counter: 16 increments flip 31 bits', AM.counter(16).total, 31);
+  eq('LCG 7x mod 11 from 1', RA.lcg(7, 11, 1, 10), [7, 5, 2, 3, 10, 4, 6, 9, 8, 1]); eq('LCG periods a=7, a=5', [RA.period(7, 11, 1), RA.period(5, 11, 1)], [10, 5]);
+  eq('quicksort last pivot on sorted 200 = 19900', RA.quicksort(Array.from({ length: 200 }, (_, i) => i), 'last').comps, 19900);
+  close('expected quicksort comparisons n=2', RA.expectedQS(2), 1, 1e-12); close('H_10', RA.harmonic(10), 7381 / 2520, 1e-12);
+  { const k = RA.karger(8, RA.G8, RA.rng(1)); eq('Karger cut ≥ min cut 2', k.cut >= 2, true); }
+  eq('rod revenues (CLRS)', DP.rod(DP.PRICES, 10).r, [0, 1, 5, 8, 10, 13, 17, 18, 22, 25, 30]); eq('naive CUT-ROD(10) calls = 2^10', DP.naiveCalls(10), 1024);
+  { const m = DP.matrixChain(DP.CHAIN); eq('matrix chain CLRS = 15125', m.cost, 15125); eq('optimal parenthesisation', m.paren, '((A1(A2A3))((A4A5)A6))'); eq('m[2,5] = 7125', m.m[2][5], 7125); }
+  eq('0/1 knapsack W=50 = 220, greedy 160, fractional 240', [DP.knapsack(DP.ITEMS, 50).best, DP.greedy(DP.ITEMS, 50).v, DP.greedy(DP.ITEMS, 50).frac], [220, 160, 240]);
+  { const W = AP.weights(5, AP.EDGES), F = AP.floyd(W); eq('Floyd–Warshall CLRS 25.1', F.D, [[0, 1, -3, 2, -4], [3, 0, -4, 1, -1], [7, 4, 0, 5, 3], [2, -1, -5, 0, -2], [8, 5, 1, 6, 0]]); eq('path 1→3', AP.path(F.P, 0, 2), [1, 5, 4, 3]); eq('squaring = Floyd', AP.same(AP.fast(W).L, F.D), true); const J = AP.johnson(5, AP.EDGES); eq('Johnson h', J.h, [0, -1, -5, 0, -4]); eq('Johnson = Floyd', AP.same(J.D, F.D), true); }
+  { const P = IS.adjOf(10, IS.PETERSEN); eq('Petersen α = 4', IS.maximum(P).length, 4); const g = IS.adjOf(120, IS.randomGraph(120, 0.05, 3)), L = IS.luby(g, 2); eq('Luby gives a maximal independent set', IS.isMaximal(g, L.S), true); const ff = IS.firstFit(g, [...Array(120).keys()]), b = IS.balanced(g, ff); eq('balanced colouring valid, same colours', [IS.validColouring(g, b), Math.max(...b)], [true, Math.max(...ff)]); }
+  { const a = TC.adjOf(5, TC.EX), c = TC.clustering(a); eq('A–E: 5 triangles, trace(A³) = 30', [TC.listTriangles(a).length, TC.matrix(5, TC.EX).trace], [5, 30]); close('global C = 15/19', c.global, 15 / 19, 1e-12); eq('local C', c.local.map(x => +x.toFixed(4)), [1, 0.6667, 1, 1, 0.6667]); const g = TC.adjOf(200, TC.gnp(200, 0.05, 4)); eq('node iterator = forward', TC.nodeIterator(g).tri, TC.forward(g).tri); close('ring k=12 C = 30/44', TC.clustering(TC.adjOf(100, TC.ring(100, 12))).global, 30 / 44, 1e-12); }
+  { const w = MT.workSpan(MT.pfibDag(4)); eq('P-FIB(4): work 17, span 8', [w.work, w.span], [17, 8]); const G = MT.pfibDag(8), ws = MT.workSpan(G); [1, 2, 3, 5, 8].forEach(P => { const t = MT.greedy(G, P).TP; eq(`greedy P=${P} within bounds`, t >= Math.max(ws.work / P, ws.span) && t <= ws.work / P + ws.span, true); }); eq('race: 2 of 20 interleavings correct', MT.race(), { 1: 18, 2: 2 }); }
+  { const a = Array.from({ length: 300 }, (_, i) => (i * 7919) % 1000), s = PD.msort(a, true).s; eq('parallel merge sort sorts', s.join(), a.slice().sort((x, y) => x - y).join()); eq('Hillis–Steele inclusive scan', PD.scanHS([3, 1, 7, 0, 4, 1, 6, 3]).out, [3, 4, 11, 11, 15, 16, 22, 25]); eq('Blelloch exclusive scan', PD.scanBlelloch([3, 1, 7, 0, 4, 1, 6, 3]).out, [0, 3, 4, 11, 11, 15, 16, 22]); eq('reduction of 1024: 1023 ops, 10 steps', [PD.reduce(Array(1024).fill(1)).ops, PD.reduce(Array(1024).fill(1)).steps], [1023, 10]); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
