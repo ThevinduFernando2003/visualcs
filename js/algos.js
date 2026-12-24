@@ -2160,3 +2160,158 @@
 
   VCS.aor = { DATA, allocDP, stageNet, productionDP, stochInvDP, rejectAllowance, matMul, vecMat, solve, inverse, mcPower, matPow, steady, absorbing, firstPassage, mcSimulate, hessClassify, cubicCrit, eqQP, dispatch, kktOne, eoq, invCost, discounts, eoqShort, ebq, normInv, safety, newsvendor, rnTable, draw, queueSim, ferry, qrSim, qrGrid, replaceAvg, replaceDisc, groupReplace, singleMachine, johnson, flowShop, bruteFlow, johnson3, criteria, emv, evsi };
 })();
+
+/* ---------- Organisational behaviour: workforce metrics, job-attitude surveys, person–job fit, affect, attribution, biases, groups and teams (VCS.ob) ---------- */
+(function () {
+  const VCS = window.VCS;
+  const r2 = (v, d = 2) => { const p = Math.pow(10, d); return Math.round(v * p) / p; };
+  const sum = a => a.reduce((s, v) => s + v, 0);
+  const mean = a => sum(a) / a.length;
+  const varS = a => { const m = mean(a); return sum(a.map(v => (v - m) * (v - m))) / (a.length - 1); };
+
+  /* --- Foundations: workforce metrics --- */
+  /** Absenteeism rate (%) = person-days lost / (employees × scheduled days) × 100. */
+  const absenteeism = (daysLost, employees, workdays) => r2(daysLost / (employees * workdays) * 100, 2);
+  /** Turnover rate (%) = leavers / average headcount × 100. */
+  const turnover = (leavers, start, end) => r2(leavers / ((start + end) / 2) * 100, 2);
+  /** Contingency: x → y only under condition z. Effect of a team bonus on output by task interdependence. */
+  const contingency = (bonus, interdependent) => (bonus ? (interdependent ? 12 : 2) : 0);
+
+  /* --- Job attitudes: a five-facet survey (3 items each, 1–5 Likert, R = reverse-keyed) --- */
+  const FACETS = ['Work itself', 'Pay', 'Promotion', 'Supervision', 'Co-workers'];
+  const ITEMS = [
+    ['My work is interesting', 'My tasks let me learn new things', 'My job is boring (R)'],
+    ['I am paid fairly for what I do', 'My pay compares well with similar jobs', 'My pay is too low for my effort (R)'],
+    ['There is a real chance of promotion', 'Good work leads to advancement', 'Promotions here go to favourites (R)'],
+    ['My supervisor knows the job well', 'My supervisor shows interest in me', 'My supervisor is hard to approach (R)'],
+    ['My co-workers are helpful', 'I enjoy working with my colleagues', 'My co-workers are unreliable (R)']
+  ];
+  const REV = [2]; // third item of each facet is reverse-keyed
+  const reverse = (x, max = 5) => max + 1 - x;
+  /** One respondent's raw answers (5 facets × 3 items). */
+  const ANSWERS = [[4, 5, 2], [2, 3, 4], [2, 2, 4], [4, 4, 2], [5, 4, 1]];
+  function facetScores(ans = ANSWERS) { return ans.map(f => r2(mean(f.map((x, k) => (REV.includes(k) ? reverse(x) : x))), 3)); }
+  function summation(ans = ANSWERS) { const f = facetScores(ans); return { facets: f, total: r2(sum(f), 3), mean: r2(mean(f), 3) }; }
+  /** Locke's range of affect: facet satisfaction = importance-weighted gap between what is received and what is wanted. */
+  const WANT = [4, 4, 3, 4, 4], GET = [4.33, 2.33, 2.0, 4.0, 4.67], IMPORTANCE = [0.3, 0.25, 0.15, 0.15, 0.15];
+  function discrepancy(get = GET, want = WANT, w = IMPORTANCE) { const gaps = get.map((g, k) => r2(g - want[k], 2)); return { gaps, weighted: r2(sum(gaps.map((g, k) => g * w[k])), 4) }; }
+  /** Cronbach's alpha for one facet across respondents (rows = respondents, columns = items, already reverse-scored). */
+  const ALPHA_DATA = [[4, 5, 4], [2, 2, 3], [3, 4, 3], [5, 5, 4], [3, 3, 2], [4, 3, 4]];
+  function cronbach(X = ALPHA_DATA) {
+    const k = X[0].length, itemVar = Array.from({ length: k }, (_, j) => varS(X.map(r => r[j]))), totVar = varS(X.map(r => sum(r)));
+    return { k, itemVar: itemVar.map(v => r2(v, 4)), totVar: r2(totVar, 4), alpha: r2(k / (k - 1) * (1 - sum(itemVar) / totVar), 4) };
+  }
+  /** Exit–voice–loyalty–neglect: constructive/destructive × active/passive. */
+  function evln(active, constructive) { return active ? (constructive ? 'Voice' : 'Exit') : (constructive ? 'Loyalty' : 'Neglect'); }
+  const EVLN_EX = [['Suggests a better shift rota to the manager', true, true], ['Starts applying to other firms', true, false], ['Waits, trusting management to fix it', false, true], ['Arrives late and lets errors slide', false, false]];
+
+  /* --- Personality and values at work --- */
+  /** MBTI letter from a −10…+10 preference score per dichotomy (positive → first letter). */
+  const MBTI_PAIRS = [['E', 'I'], ['S', 'N'], ['T', 'F'], ['J', 'P']];
+  const mbti = scores => scores.map((s, k) => (s >= 0 ? MBTI_PAIRS[k][0] : MBTI_PAIRS[k][1])).join('');
+  /** Holland's RIASEC hexagon: distance 0 same, 1 adjacent, 2 alternate, 3 opposite. */
+  const RIASEC = ['R', 'I', 'A', 'S', 'E', 'C'];
+  const RIASEC_NAME = { R: 'Realistic', I: 'Investigative', A: 'Artistic', S: 'Social', E: 'Enterprising', C: 'Conventional' };
+  const hexDist = (a, b) => { const d = Math.abs(RIASEC.indexOf(a) - RIASEC.indexOf(b)); return Math.min(d, 6 - d); };
+  /** Brown–Gore C index for three-letter codes: Σ (3, 2, 1) × (3 − distance); 18 = perfect fit, 0 = worst. */
+  function congruence(person, job) { const w = [3, 2, 1]; const parts = [0, 1, 2].map(k => 3 - hexDist(person[k], job[k])); return { parts, C: sum(parts.map((p, k) => p * w[k])) }; }
+  const PERSON = 'IRC', JOBS = [['Software tester', 'ICR'], ['Lab scientist', 'IAR'], ['Sales manager', 'ESC'], ['Primary teacher', 'SAE'], ['Electrician', 'RCI']];
+  /** Situation strength s ∈ [0, 1]: behaviour = s × norm + (1 − s) × trait. The trait's influence shrinks as s rises. */
+  const behaviour = (trait, norm, s) => r2(s * norm + (1 - s) * trait, 3);
+  /** Hofstede's classic four dimensions (power distance, individualism, masculinity, uncertainty avoidance). */
+  const HOFSTEDE_DIMS = ['Power distance', 'Individualism', 'Masculinity', 'Uncertainty avoidance'];
+  const HOFSTEDE = [['USA', [40, 91, 62, 46]], ['Japan', [54, 46, 95, 92]], ['China', [80, 20, 66, 30]], ['Sweden', [31, 71, 5, 29]], ['India', [77, 48, 56, 40]]];
+  const cultureDist = (a, b) => r2(Math.sqrt(sum(a.map((v, k) => (v - b[k]) ** 2))), 2);
+  const TERMINAL = ['A comfortable life', 'Family security', 'Freedom', 'Self-respect', 'Wisdom', 'A sense of accomplishment'];
+  const INSTRUMENTAL = ['Ambitious', 'Honest', 'Responsible', 'Capable', 'Self-controlled', 'Logical'];
+
+  /* --- Emotions and moods --- */
+  /** Short PANAS: five positive and five negative adjectives rated 1–5 (5–25 each). */
+  const PA_ITEMS = ['enthusiastic', 'alert', 'inspired', 'determined', 'active'], NA_ITEMS = ['nervous', 'irritable', 'upset', 'afraid', 'hostile'];
+  const PANAS = { pa: [4, 3, 4, 5, 3], na: [2, 3, 1, 1, 2] };
+  function panas(p = PANAS) { const pa = sum(p.pa), na = sum(p.na); return { pa, na, balance: pa - na }; }
+  /** Affective events over a working day: emotion e_t (−1…+1) from each event; mood follows slowly, m_t = λ m_{t−1} + (1 − λ) e_t. */
+  const EVENTS = [['09:00', 'Smooth commute', 0.2], ['10:00', 'Praise from the client', 0.8], ['11:00', 'Build fails before a demo', -0.7], ['12:00', 'Lunch with colleagues', 0.4], ['13:00', 'Demo goes well', 0.9], ['14:00', 'Rude email', -0.6], ['15:00', 'Meeting overruns', -0.3], ['16:00', 'Bug fixed', 0.5], ['17:00', 'Thanked by the lead', 0.6]];
+  function moodTrace(lambda = 0.7, m0 = 0, ev = EVENTS) { let m = m0; return ev.map(([t, n, e]) => { m = lambda * m + (1 - lambda) * e; return r2(m, 4); }); }
+  /** Emotional labour over a shift. Surface acting leaves felt emotion unchanged; deep acting moves felt emotion a share k towards the display rule. Dissonance = |display − felt|. */
+  const FELT = [-0.2, -0.6, 0.1, -0.8, -0.4, 0.3, -0.7, -0.5], DISPLAY = 0.6;
+  function labour(mode = 'surface', k = 0.6, felt = FELT, display = DISPLAY) {
+    const f2 = felt.map(f => (mode === 'deep' ? f + k * (display - f) : f));
+    const d = f2.map(f => r2(Math.abs(display - f), 4));
+    return { felt: f2.map(v => r2(v, 4)), d, total: r2(sum(d), 4) };
+  }
+
+  /* --- Perception, attribution and decision biases --- */
+  /** Kelley's covariation cues: high distinctiveness and high consensus point outside the person; high consistency points to the person. */
+  function attribute(distinct, consensus, consistent) {
+    const internal = (distinct ? 0 : 1) + (consensus ? 0 : 1) + (consistent ? 1 : 0);
+    return { internal, verdict: internal >= 2 ? 'Internal' : 'External' };
+  }
+  const ATTR_CASES = [['Late every Monday; nobody else is late; also late for other meetings', false, false, true], ['Late once in a year; the whole team was late; punctual elsewhere', true, true, false], ['Late often; whole team late too (road works); punctual elsewhere', true, true, true], ['Late today, rarely before; nobody else late; often late for other commitments', false, false, false]];
+  /** Anchoring and insufficient adjustment: estimate = anchor + k (own view − anchor), 0 < k < 1. */
+  const anchored = (anchor, own, k = 0.6) => r2(anchor + k * (own - anchor), 2);
+  /** Prospect theory value (Tversky & Kahneman 1992): x^0.88 for gains, −2.25 (−x)^0.88 for losses. */
+  const pv = x => (x >= 0 ? Math.pow(x, 0.88) : -2.25 * Math.pow(-x, 0.88));
+  function gamble(win, lose, p = 0.5) { const ev = p * win - (1 - p) * lose, v = p * pv(win) + (1 - p) * pv(-lose); return { ev: r2(ev, 2), v: r2(v, 3), accept: v > 0 }; }
+  /** Smallest win (whole units) that makes a 50/50 bet against losing `lose` attractive under prospect theory. */
+  function breakEvenWin(lose) { let w = lose; while (0.5 * pv(w) + 0.5 * pv(-lose) <= 0) w++; return w; }
+  /** Belief updating in log-odds: each piece of evidence multiplies the odds by LR or 1/LR; a confirmation-biased reader discounts contrary evidence by weight w. */
+  const EVIDENCE = [1, -1, 1, -1, -1, 1, -1, -1];
+  function beliefs(prior = 0.6, lr = 2, w = 1, ev = EVIDENCE, favour = 1) {
+    let lo = Math.log(prior / (1 - prior)); const out = [r2(prior, 4)];
+    ev.forEach(e => { const weight = e === favour ? 1 : w; lo += e * weight * Math.log(lr); out.push(r2(1 / (1 + Math.exp(-lo)), 4)); });
+    return out;
+  }
+  /** Escalation: total spend if the project is continued vs abandoned; sunk cost is irrelevant to the forward-looking choice. */
+  function escalation(sunk, toFinish, payoff) { const cont = payoff - toFinish, stop = 0; return { cont, stop, rational: cont > stop ? 'Continue' : 'Stop', sunkTrap: cont <= stop && sunk > 0 }; }
+
+  /* --- Group behaviour --- */
+  /** Ringelmann's rope-pulling data (Kravitz & Martin 1986 reading): mean effort per person as a share of solo effort. */
+  const RINGELMANN = [1, 0.93, 0.85, 0.77, 0.70, 0.63, 0.56, 0.49];
+  function loafing(n) { const e = RINGELMANN[n - 1]; return { e, output: r2(n * e, 2), loss: r2(n - n * e, 2) }; }
+  const links = n => n * (n - 1) / 2;
+  /** Asch (1955): conformity on critical trials by number of unanimous confederates. */
+  const ASCH = [[1, 3.6], [2, 13.6], [3, 31.8], [4, 35.1], [8, 32.0], [16, 31.2]];
+  /** Cohesiveness × performance norms → expected productivity. */
+  function cohesionNorms(cohesive, highNorms) { return cohesive ? (highNorms ? 'High productivity' : 'Low productivity') : (highNorms ? 'Moderate productivity' : 'Low-to-moderate productivity'); }
+  /** Condorcet jury theorem: probability a simple majority of n independent members (each right with p) is right. */
+  function choose(n, k) { let c = 1; for (let i = 1; i <= k; i++) c = c * (n - k + i) / i; return c; }
+  function majority(n, p) { let s = 0; for (let k = Math.floor(n / 2) + 1; k <= n; k++) s += choose(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k); return r2(s, 4); }
+  /** Punctuated equilibrium: progress over a project with a burst at the midpoint and a final rush (illustrative). */
+  const PUNCTUATED = [0, 0.04, 0.08, 0.11, 0.15, 0.19, 0.22, 0.42, 0.5, 0.57, 0.63, 0.7, 1]; // share of the work done at each of 12 weekly meetings: inertia, a midpoint transition, a second phase and a last-minute burst
+  /** Nominal group technique: members rank ideas (1 = best); lowest rank-sum wins. */
+  const NGT_IDEAS = ['Flexible hours', 'New canteen', 'Mentoring scheme', 'Bonus for referrals'];
+  const NGT_RANKS = [[2, 4, 1, 3], [1, 3, 2, 4], [3, 4, 1, 2], [2, 3, 1, 4], [1, 4, 2, 3]];
+  function ngt(ranks = NGT_RANKS) { const s = NGT_IDEAS.map((_, j) => sum(ranks.map(r => r[j]))); return { sums: s, win: s.indexOf(Math.min(...s)) }; }
+  /** Faultline strength for a 4-person group: the most attributes that a 2–2 split separates perfectly. */
+  function faultline(members) {
+    const splits = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]; let best = 0;
+    splits.forEach(([a, b]) => { let n = 0; for (let k = 0; k < members[0].length; k++) { const A = new Set(a.map(i => members[i][k])), B = new Set(b.map(i => members[i][k])); if (A.size === 1 && B.size === 1 && [...A][0] !== [...B][0]) n++; } best = Math.max(best, n); });
+    return best;
+  }
+  const STRONG = [['young', 'female', 'Asian'], ['young', 'female', 'Asian'], ['senior', 'male', 'European'], ['senior', 'male', 'European']];
+  const WEAK = [['young', 'female', 'Asian'], ['young', 'male', 'European'], ['senior', 'female', 'European'], ['senior', 'male', 'Asian']];
+  const TUCKMAN = [['Forming', 'Polite, unsure, depend on the leader'], ['Storming', 'Conflict over roles and direction'], ['Norming', 'Shared norms, trust, clear roles'], ['Performing', 'Self-managing, productive'], ['Adjourning', 'Wrap up, celebrate, disband']];
+
+  /* --- Work teams --- */
+  /** Toy size model: each member gives 1 − 0.075 (n − 1) of solo effort, so output = n (1.075 − 0.075 n), peaking at n ≈ 7. */
+  const teamOutput = n => r2(n * (1.075 - 0.075 * n), 3);
+  /** Composition: mean conscientiousness, mean openness and the minimum agreeableness (one disagreeable member hurts). */
+  const TEAM = [['Analyst', 4.2, 3.9, 3.8], ['Designer', 3.6, 4.6, 4.1], ['Developer', 4.0, 3.8, 3.5], ['Tester', 4.6, 3.2, 3.9], ['Marketer', 3.4, 4.3, 4.4], ['Lead', 4.4, 3.6, 3.7]]; // [role, C, O, A] on 1–5
+  function composition(team = TEAM) { return { C: r2(mean(team.map(m => m[1])), 3), O: r2(mean(team.map(m => m[2])), 3), minA: Math.min(...team.map(m => m[3])) }; }
+  /** Task conflict and performance: an inverted U, best at moderate conflict c = 0.5. */
+  const conflictPerf = c => r2(1 - Math.pow((c - 0.5) / 0.5, 2), 4);
+  /** Team effectiveness model: context, composition and process each scored 0–1; effectiveness is their weighted mean, capped by the weakest group. */
+  const TEM = { context: [['Adequate resources', 0.8], ['Leadership & structure', 0.7], ['Climate of trust', 0.5], ['Evaluation & rewards', 0.6]], composition: [['Abilities', 0.8], ['Personality', 0.7], ['Role allocation', 0.6], ['Diversity', 0.7], ['Size', 0.9], ['Preferences', 0.6]], process: [['Common purpose', 0.7], ['Specific goals', 0.8], ['Team efficacy', 0.6], ['Mental models', 0.5], ['Conflict levels', 0.7], ['Low social loafing', 0.7]] };
+  function effectiveness(tem = TEM) { const g = Object.fromEntries(Object.entries(tem).map(([k, v]) => [k, r2(mean(v.map(x => x[1])), 4)])); return { ...g, overall: r2(0.3 * g.context + 0.3 * g.composition + 0.4 * g.process, 4), weakest: Object.keys(g).reduce((a, b) => (g[a] <= g[b] ? a : b)) }; }
+  /** Three tests for using a team: the work benefits from more than one person, needs a common purpose, and is interdependent. */
+  const useTeam = (multi, purpose, interdep) => multi && purpose && interdep;
+  const TEAM_TYPES = [['Problem-solving', '5–10 from one department', 'Suggest improvements; no authority to act'], ['Self-managed', '10–15, take over supervision', 'Plan, schedule, even hire and appraise'], ['Cross-functional', 'Same level, different functions', 'Exchange knowledge on complex projects'], ['Virtual', 'Dispersed, linked by technology', 'Share unique information; trust is harder'], ['Multiteam system', 'A team of teams', 'Boundary spanners coordinate']];
+
+  VCS.ob = { r2, mean, absenteeism, turnover, contingency, FACETS, ITEMS, REV, reverse, ANSWERS, facetScores, summation, WANT, GET, IMPORTANCE, discrepancy, ALPHA_DATA, cronbach, evln, EVLN_EX,
+    MBTI_PAIRS, mbti, RIASEC, RIASEC_NAME, hexDist, congruence, PERSON, JOBS, behaviour, HOFSTEDE_DIMS, HOFSTEDE, cultureDist, TERMINAL, INSTRUMENTAL,
+    PA_ITEMS, NA_ITEMS, PANAS, panas, EVENTS, moodTrace, FELT, DISPLAY, labour,
+    attribute, ATTR_CASES, anchored, pv, gamble, breakEvenWin, EVIDENCE, beliefs, escalation,
+    RINGELMANN, loafing, links, ASCH, cohesionNorms, choose, majority, PUNCTUATED, NGT_IDEAS, NGT_RANKS, ngt, faultline, STRONG, WEAK, TUCKMAN,
+    teamOutput, TEAM, composition, conflictPerf, TEM, effectiveness, useTeam, TEAM_TYPES };
+})();

@@ -1069,5 +1069,23 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const da = G('decision-analysis'); eq('aor criteria picks', da.pick, [0, 3, 1, 0, 1, 1]); eq('aor EMV', da.emv, [50, 57, 42.5, 30]); eq('aor EVPI = min EOL', da.evpi, 33); eq('aor EVSI', da.evsi, [0.64, 31, 11, 0.4825, 22.8]);
 }
 
+// --- Organisational behaviour: survey, fit, affect, bias and group arithmetic, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify, O = VCS.ob;
+  const fd = G('org-behaviour-foundations'); eq('ob absenteeism 5%, turnover 12% and 7.2%', [fd.abs, fd.tov, fd.t18], [5, 12, 7.2]);
+  const ja = G('job-attitudes'); eq('ob facet scores with reverse keys', ja.facets, [4.333, 2.333, 2, 4, 4.667]); close('ob weighted gap', ja.gap, 0.3 * 0.33 - 0.25 * 1.67 - 0.15 * 1 + 0 + 0.15 * 0.67, 1e-4);
+  { const X = O.ALPHA_DATA, k = 3, v = a => { const m = a.reduce((s, x) => s + x, 0) / a.length; return a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1); }; const iv = [0, 1, 2].map(j => v(X.map(r => r[j]))).reduce((a, b) => a + b, 0), tv = v(X.map(r => r[0] + r[1] + r[2])); close('ob Cronbach alpha', ja.alpha, k / (k - 1) * (1 - iv / tv), 1e-4); }
+  eq('ob EVLN quadrants', ja.ev, ['Voice', 'Exit', 'Loyalty', 'Neglect']);
+  const pv = G('personality-values-work'); eq('ob MBTI ENTP', pv.type, 'ENTP'); eq('ob Holland congruence', pv.fits, [15, 13, 3, 7, 11]); eq('ob IRC vs SEA = 5', pv.sea, 5); eq('ob situation strength', [pv.weak, pv.strong], [0.76, 0.34]);
+  close('ob Hofstede US–Japan', pv.dists[0], Math.hypot(14, 45, 33, 46), 0.01);
+  const em = G('emotions-moods-work'); eq('ob PANAS 19/9', [em.pa, em.na], [19, 9]); { let m = 0; O.EVENTS.forEach(e => { m = 0.7 * m + 0.3 * e[2]; }); close('ob mood EWMA end of day', em.mood[em.mood.length - 1], m, 1e-4); } eq('ob dissonance surface 7.6, deep 3.04, full 0', [em.surface, em.deep, em.full], [7.6, 3.04, 0]);
+  const pa = G('perception-attribution'); eq('ob Kelley verdicts', pa.at, ['Internal', 'External', 'External', 'Internal']); eq('ob anchoring 380/220', [pa.hi, pa.lo], [380, 220]); eq('ob loss aversion rejects +110/−100', pa.g[2], false); close('ob prospect value', pa.g[1], 0.5 * Math.pow(110, 0.88) - 0.5 * 2.25 * Math.pow(100, 0.88), 1e-3);
+  { const f = w => 0.5 * Math.pow(w, 0.88) - 0.5 * 2.25 * Math.pow(100, 0.88); eq('ob break-even win 252', [f(251) <= 0, f(252) > 0, pa.be], [true, true, 252]); }
+  close('ob unbiased belief 3 for / 5 against', pa.b1, 1 / (1 + 1 / (1.5 * Math.pow(2, -2))), 1e-4); eq('ob escalation → stop', pa.esc, 'Stop');
+  const gb = G('group-behaviour'); eq('ob Ringelmann outputs', [gb.l3, gb.l8], [2.55, [3.92, 4.08]]); eq('ob links', gb.links, [10, 28, 66]); eq('ob NGT winner mentoring', [gb.ngt, gb.win], [[9, 18, 7, 16], 2]);
+  close('ob Condorcet n=5 p=.6', gb.m5, 10 * 0.6 ** 3 * 0.4 ** 2 + 5 * 0.6 ** 4 * 0.4 + 0.6 ** 5, 1e-4); close('ob Condorcet symmetry', gb.m5 + gb.w5, 1, 1e-4); eq('ob faultlines 3 vs 1', gb.fl, [3, 1]);
+  const wt = G('work-teams'); eq('ob team effectiveness', wt.e, [0.65, 0.7167, 0.6667, 0.6767, 'context']); eq('ob min agreeableness', [wt.c[2], wt.badA], [3.5, 2]); eq('ob size peak 7 (1.075/0.15)', [wt.best, Math.round(1.075 / 0.15)], [7, 7]); eq('ob conflict inverted U', wt.cf, [0.64, 1]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
