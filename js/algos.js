@@ -1140,3 +1140,472 @@
   const drake = ({ R, fp, ne, fl, fi, fc, L }) => R * fp * ne * fl * fi * fc * L;
   VCS.astro = { K, keplerP, keplerA, keplerM, parallaxPc, fluxRatio, magDiff, absMag, distFromModulus, lumFromM, MFromLum, brightness, wien, wienT, lumRT, radiusLT, SPECTRAL, spectral, massLoss, hydrogenRate, lifetime, orbitYears, enclosedMass, redshift, vLinear, vRel, hubbleD, hubbleTime, gamma, drake };
 })();
+
+/* ---------- Natural language processing engine (VCS.nlp): tokens and Zipf, BPE, edit distance, noisy-channel spelling, n-gram models with smoothing, HMM Viterbi, top-down / Earley parsing, probabilistic CKY, arc-standard dependency parsing, PPMI and tf-idf, Lesk, naive Bayes, IBM Model 1, BLEU, beam search, BIO tagging and pattern bootstrapping ---------- */
+(function () {
+  const VCS = window.VCS;
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  /** Lower-cased word tokens (letters, digits, apostrophes inside words). */
+  const tokens = text => (String(text).toLowerCase().match(/[\p{L}\p{N}_]+(?:['’][\p{L}]+)*/gu) || []);
+  /** Word frequencies ranked by count (ties alphabetical): [{w, f, rank}]. */
+  function freq(toks) {
+    const m = new Map(); toks.forEach(t => m.set(t, (m.get(t) || 0) + 1));
+    return [...m].map(([w, f]) => ({ w, f })).sort((a, b) => b.f - a.f || (a.w < b.w ? -1 : a.w > b.w ? 1 : 0)).map((x, i) => ({ ...x, rank: i + 1 }));
+  }
+  /** Frequency of frequencies: [[f, number of word types with that frequency]] ascending by f. */
+  function freqOfFreq(fr) { const m = new Map(); fr.forEach(x => m.set(x.f, (m.get(x.f) || 0) + 1)); return [...m].sort((a, b) => a[0] - b[0]); }
+  /** Least-squares fit of log10 f = log10 C − s·log10 r (Zipf exponent s). */
+  function zipfFit(fr) {
+    const P = fr.map(x => [Math.log10(x.rank), Math.log10(x.f)]), n = P.length, mx = sum(P.map(p => p[0])) / n, my = sum(P.map(p => p[1])) / n;
+    const sxy = sum(P.map(p => (p[0] - mx) * (p[1] - my))), sxx = sum(P.map(p => (p[0] - mx) ** 2)), b = sxx ? sxy / sxx : 0;
+    return { s: -b, C: 10 ** (my - b * mx) };
+  }
+  /** Heaps' law data: vocabulary size after each token. */
+  const heaps = toks => { const seen = new Set(); return toks.map(t => (seen.add(t), seen.size)); };
+
+  /** Byte-pair encoding learner on {word: count}; words get an end marker '_'. Returns merges and the vocabulary after each. */
+  function bpeLearn(counts, k) {
+    let words = Object.entries(counts).map(([w, c]) => ({ s: [...w, '_'], c }));
+    const vocab = [...new Set(words.flatMap(x => x.s))].sort(), merges = [];
+    for (let it = 0; it < k; it++) {
+      const pc = new Map();
+      words.forEach(({ s, c }) => { for (let i = 0; i + 1 < s.length; i++) { const p = s[i] + '\u0001' + s[i + 1]; pc.set(p, (pc.get(p) || 0) + c); } });
+      if (!pc.size) break;
+      let best = null, bc = -1; for (const [p, c] of pc) if (c > bc) { best = p; bc = c; }
+      const [a, b] = best.split('\u0001'), ab = a + b;
+      words = words.map(({ s, c }) => { const o = []; for (let i = 0; i < s.length; i++) { if (i + 1 < s.length && s[i] === a && s[i + 1] === b) { o.push(ab); i++; } else o.push(s[i]); } return { s: o, c }; });
+      merges.push({ a, b, ab, count: bc }); vocab.push(ab);
+    }
+    return { merges, vocab, words };
+  }
+  /** Segment a word by replaying learned merges in order. */
+  function bpeSegment(word, merges) {
+    let s = [...word, '_'];
+    merges.forEach(({ a, b, ab }) => { const o = []; for (let i = 0; i < s.length; i++) { if (i + 1 < s.length && s[i] === a && s[i + 1] === b) { o.push(ab); i++; } else o.push(s[i]); } s = o; });
+    return s;
+  }
+
+  /** Minimum edit distance with insertion/deletion cost 1 and substitution cost sub; returns table, distance and one alignment. */
+  function editDistance(src, tgt, sub = 1) {
+    const n = src.length, m = tgt.length, D = [], B = [];
+    for (let i = 0; i <= n; i++) { D.push(new Array(m + 1).fill(0)); B.push(new Array(m + 1).fill('')); }
+    for (let i = 1; i <= n; i++) { D[i][0] = i; B[i][0] = 'del'; }
+    for (let j = 1; j <= m; j++) { D[0][j] = j; B[0][j] = 'ins'; }
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      const same = src[i - 1] === tgt[j - 1], dg = D[i - 1][j - 1] + (same ? 0 : sub), de = D[i - 1][j] + 1, in_ = D[i][j - 1] + 1, best = Math.min(dg, de, in_);
+      D[i][j] = best; B[i][j] = best === dg ? (same ? 'match' : 'sub') : best === de ? 'del' : 'ins';
+    }
+    const ops = []; let i = n, j = m;
+    while (i > 0 || j > 0) { const b = B[i][j]; ops.unshift({ op: b, a: b === 'ins' ? '*' : src[i - 1], b: b === 'del' ? '*' : tgt[j - 1] }); if (b === 'match' || b === 'sub') { i--; j--; } else if (b === 'del') i--; else j--; }
+    return { D, B, dist: D[n][m], ops };
+  }
+  /** Classify a single Damerau–Levenshtein edit turning the correct word w into typo x (null if not one edit). */
+  function singleEdit(x, w) {
+    if (x === w) return null;
+    if (x.length === w.length + 1) { for (let i = 0; i < x.length; i++) if (x.slice(0, i) + x.slice(i + 1) === w) return { type: 'insertion', detail: `${i ? x[i - 1] : '#'}→${i ? x[i - 1] : ''}${x[i]}`, ch: x[i] }; }
+    if (x.length + 1 === w.length) { for (let i = 0; i < w.length; i++) if (w.slice(0, i) + w.slice(i + 1) === x) return { type: 'deletion', detail: `${i ? w[i - 1] : '#'}${w[i]}→${i ? w[i - 1] : '#'}`, ch: w[i] }; }
+    if (x.length === w.length) {
+      const d = []; for (let i = 0; i < x.length; i++) if (x[i] !== w[i]) d.push(i);
+      if (d.length === 1) return { type: 'substitution', detail: `${w[d[0]]}→${x[d[0]]}`, ch: w[d[0]] };
+      if (d.length === 2 && d[1] === d[0] + 1 && x[d[0]] === w[d[1]] && x[d[1]] === w[d[0]]) return { type: 'transposition', detail: `${w[d[0]]}${w[d[1]]}→${x[d[0]]}${x[d[1]]}`, ch: w[d[0]] + w[d[1]] };
+    }
+    return null;
+  }
+  /** Noisy channel: rank candidates c by P(x|c)·P(c). cands: [{w, pw, pxw}]. */
+  function noisyChannel(x, cands) {
+    const rows = cands.map(c => ({ ...c, edit: singleEdit(x, c.w), score: c.pw * c.pxw })), tot = sum(rows.map(r => r.score));
+    rows.forEach(r => r.post = r.score / tot);
+    return { rows, best: rows.reduce((a, b) => (b.score > a.score ? b : a)) };
+  }
+
+  /** n-gram counts from sentences (arrays of words) with <s> and </s>. */
+  function ngramModel(sents, n = 2) {
+    const pad = s => [...new Array(n - 1).fill('<s>'), ...s, '</s>'];
+    const grams = new Map(), ctx = new Map(), uni = new Map(); let N = 0;
+    sents.forEach(s0 => { const s = pad(s0); s.forEach(w => { if (w !== '<s>') { uni.set(w, (uni.get(w) || 0) + 1); N++; } });
+      for (let i = n - 1; i < s.length; i++) { const h = s.slice(i - n + 1, i).join(' '), g = h + '|' + s[i]; grams.set(g, (grams.get(g) || 0) + 1); ctx.set(h, (ctx.get(h) || 0) + 1); } });
+    const V = uni.size;
+    return { n, grams, ctx, uni, N, V, pad };
+  }
+  /** P(w | h) under 'mle', 'laplace', 'addk' (k) or 'kn' (interpolated Kneser–Ney, bigrams, discount d). */
+  function ngramProb(M, h, w, method = 'mle', o = {}) {
+    const c = M.grams.get(h + '|' + w) || 0, ch = M.ctx.get(h) || 0;
+    if (method === 'mle') return ch ? c / ch : 0;
+    if (method === 'laplace') return (c + 1) / (ch + M.V);
+    if (method === 'addk') { const k = o.k == null ? 0.5 : o.k; return (c + k) / (ch + k * M.V); }
+    if (method === 'kn') {
+      const d = o.d == null ? 0.75 : o.d, left = new Map(), follow = new Map(); let types = 0;
+      for (const g of M.grams.keys()) { const [hh, ww] = g.split('|'); left.set(ww, (left.get(ww) || 0) + 1); if (hh === h) follow.set(ww, 1); types++; }
+      const pcont = (left.get(w) || 0) / types, lam = ch ? d * follow.size / ch : 1;
+      return (ch ? Math.max(c - d, 0) / ch : 0) + lam * pcont;
+    }
+    return 0;
+  }
+  /** Probability of a sentence (array of words) as a product of n-gram probabilities, with the factors. */
+  function sentenceProb(M, s0, method = 'mle', o = {}) {
+    const s = M.pad(s0), factors = []; let p = 1, lp = 0;
+    for (let i = M.n - 1; i < s.length; i++) { const h = s.slice(i - M.n + 1, i).join(' '), q = ngramProb(M, h, s[i], method, o); factors.push({ h, w: s[i], p: q }); p *= q; lp += Math.log2(q); }
+    return { p, factors, perplexity: Math.pow(2, -lp / factors.length) };
+  }
+  /** Perplexity of a test set of sentences: 2^(−(1/N) Σ log₂ P). */
+  function perplexity(M, test, method = 'laplace', o = {}) { let lp = 0, N = 0; test.forEach(s => sentenceProb(M, s, method, o).factors.forEach(f => { lp += Math.log2(f.p); N++; })); return Math.pow(2, -lp / N); }
+  /** Unigram model from counts with an explicit total; returns P(phrase). */
+  function unigramPhrase(counts, total, phrase) { const ps = phrase.map(w => (counts[w] || 0) / total); return { ps, p: ps.reduce((a, b) => a * b, 1) }; }
+  /** Good–Turing adjusted counts c* = (c + 1) N_{c+1} / N_c and the unseen mass N₁ / N. */
+  function goodTuring(countsOfCounts, N) { const Nc = c => countsOfCounts[c] || 0, out = {}; Object.keys(countsOfCounts).map(Number).forEach(c => { out[c] = Nc(c + 1) ? (c + 1) * Nc(c + 1) / Nc(c) : null; }); return { cstar: out, p0: Nc(1) / N }; }
+  /** Linear interpolation λ₃P(w|w₁w₂) + λ₂P(w|w₂) + λ₁P(w). */
+  const interpolate = (ps, ls) => sum(ps.map((p, i) => p * ls[i]));
+
+  /** Viterbi for an HMM: tags, pi[t], A[t][t'], B[t][word]. Returns the trellis, backpointers, best path and its probability. */
+  function viterbi(words, tags, pi, A, B) {
+    const T = words.length, V = [], BP = [];
+    V.push(tags.map(t => pi[t] * ((B[t] || {})[words[0]] || 0))); BP.push(tags.map(() => -1));
+    for (let i = 1; i < T; i++) {
+      const row = [], bp = [];
+      tags.forEach((t, j) => { let best = 0, arg = 0; tags.forEach((s, k) => { const v = V[i - 1][k] * A[s][t]; if (v > best) { best = v; arg = k; } }); row.push(best * ((B[t] || {})[words[i]] || 0)); bp.push(arg); });
+      V.push(row); BP.push(bp);
+    }
+    let last = 0; V[T - 1].forEach((v, j) => { if (v > V[T - 1][last]) last = j; });
+    const path = [last]; for (let i = T - 1; i > 0; i--) path.unshift(BP[i][path[0]]);
+    return { V, BP, path: path.map(j => tags[j]), prob: V[T - 1][last] };
+  }
+  /** Forward algorithm: total probability of the word sequence. */
+  function forward(words, tags, pi, A, B) {
+    let a = tags.map(t => pi[t] * ((B[t] || {})[words[0]] || 0));
+    for (let i = 1; i < words.length; i++) a = tags.map(t => sum(tags.map((s, k) => a[k] * A[s][t])) * ((B[t] || {})[words[i]] || 0));
+    return sum(a);
+  }
+  /** Estimate HMM parameters (MLE) from tagged sentences [[word, tag], ...]. */
+  function hmmTrain(tagged) {
+    const pi = {}, A = {}, B = {}, tc = {}, start = tagged.length;
+    tagged.forEach(s => s.forEach(([w, t], i) => { tc[t] = (tc[t] || 0) + 1; (B[t] = B[t] || {})[w] = (B[t][w] || 0) + 1; if (!i) pi[t] = (pi[t] || 0) + 1; else { const p = s[i - 1][1]; (A[p] = A[p] || {})[t] = (A[p][t] || 0) + 1; } }));
+    const tags = Object.keys(tc), from = {}; tagged.forEach(s => s.slice(0, -1).forEach(([, t]) => { from[t] = (from[t] || 0) + 1; }));
+    const P = {}, Aa = {}, Bb = {};
+    tags.forEach(t => { P[t] = (pi[t] || 0) / start; Aa[t] = {}; tags.forEach(u => { Aa[t][u] = from[t] ? ((A[t] || {})[u] || 0) / from[t] : 0; }); Bb[t] = {}; Object.entries(B[t]).forEach(([w, c]) => { Bb[t][w] = c / tc[t]; }); });
+    return { tags, pi: P, A: Aa, B: Bb };
+  }
+
+  /** Grammar helpers: rules as {LHS: [[...rhs], ...]}; a symbol is a terminal if it is not a key. */
+  const isNT = (G, x) => Object.prototype.hasOwnProperty.call(G, x);
+  /** Top-down, depth-first, left-to-right parse with backtracking; records every expansion, match and backtrack. */
+  function topDown(G, words, start = 'S', limit = 4000) {
+    const trace = []; let steps = 0;
+    function expand(sym, i, depth) {
+      if (++steps > limit || depth > 40) return [];
+      if (!isNT(G, sym)) { const ok = words[i] === sym; trace.push({ kind: ok ? 'match' : 'fail', sym, i }); return ok ? [{ end: i + 1, tree: sym, rules: [] }] : []; }
+      const out = [];
+      for (const rhs of G[sym]) {
+        if (rhs.length && !isNT(G, rhs[0]) && words[i] !== rhs[0] && rhs.length === 1) { trace.push({ kind: 'fail', sym, rule: `${sym} → ${rhs.join(' ')}`, i }); continue; }
+        trace.push({ kind: 'expand', rule: `${sym} → ${rhs.map(x => isNT(G, x) ? x : `'${x}'`).join(' ')}`, i });
+        let partial = [{ end: i, kids: [], rules: [`${sym} → ${rhs.map(x => isNT(G, x) ? x : `'${x}'`).join(' ')}`] }];
+        for (const x of rhs) { const next = []; partial.forEach(p => { if (p.end > words.length) return; expand(x, p.end, depth + 1).forEach(r => next.push({ end: r.end, kids: p.kids.concat([r.tree]), rules: p.rules.concat(r.rules) })); }); partial = next; if (!partial.length) break; }
+        if (!partial.length) trace.push({ kind: 'backtrack', rule: `${sym} → ${rhs.join(' ')}`, i });
+        partial.forEach(p => out.push({ end: p.end, tree: { label: sym, kids: p.kids }, rules: p.rules }));
+      }
+      return out;
+    }
+    const all = expand(start, 0, 0).filter(r => r.end === words.length);
+    return { parses: all, trace, steps, ok: all.length > 0, rules: all.length ? all[0].rules : [], tree: all.length ? all[0].tree : null };
+  }
+  /** Bracketed string of a tree {label, kids} (leaves are strings). */
+  const bracket = t => typeof t === 'string' ? t : `(${t.label} ${t.kids.map(bracket).join(' ')})`;
+  /** Earley chart parser. POS: {word: [tags]} for preterminals; returns charts of states {lhs, rhs, dot, start, end, op, id, from}. */
+  function earley(G, POS, words, start = 'S') {
+    const charts = words.map(() => []).concat([[]]), all = []; let id = 0;
+    const key = s => `${s.lhs}→${s.rhs.join(' ')}•${s.dot}@${s.start}`;
+    const seen = charts.map(() => new Set());
+    const add = (s, k) => { const kk = key(s); if (seen[k].has(kk)) return null; seen[k].add(kk); s.id = id++; s.end = k; charts[k].push(s); all.push(s); return s; };
+    const isPOS = x => Object.values(POS).some(ts => ts.includes(x));
+    add({ lhs: 'γ', rhs: [start], dot: 0, start: 0, op: 'Dummy start state', from: [] }, 0);
+    for (let k = 0; k <= words.length; k++) {
+      for (let q = 0; q < charts[k].length; q++) {
+        const s = charts[k][q], next = s.rhs[s.dot];
+        if (next === undefined) { // completer
+          charts[s.start].forEach(t => { if (t.rhs[t.dot] === s.lhs) add({ lhs: t.lhs, rhs: t.rhs, dot: t.dot + 1, start: t.start, op: 'Completer', from: [t.id, s.id] }, k); });
+        } else if (isPOS(next) && !isNT(G, next)) { // scanner
+          if (k < words.length && (POS[words[k]] || []).includes(next)) add({ lhs: next, rhs: [words[k]], dot: 1, start: k, op: 'Scanner', from: [s.id] }, k + 1);
+        } else if (isNT(G, next)) { // predictor
+          G[next].forEach(rhs => add({ lhs: next, rhs, dot: 0, start: k, op: 'Predictor', from: [s.id] }, k));
+        }
+      }
+    }
+    const done = charts[words.length].find(s => s.lhs === start && s.start === 0 && s.dot === s.rhs.length);
+    const byId = new Map(all.map(s => [s.id, s]));
+    function tree(s) { // rebuild from completer back-pointers
+      if (s.op === 'Scanner') return { label: s.lhs, kids: [s.rhs[0]] };
+      const kids = []; let cur = s;
+      while (cur && cur.dot > 0) { if (cur.op !== 'Completer') break; kids.unshift(tree(byId.get(cur.from[1]))); cur = byId.get(cur.from[0]); }
+      return { label: s.lhs, kids };
+    }
+    const show = s => `${s.lhs} → ${s.rhs.slice(0, s.dot).join(' ')} • ${s.rhs.slice(s.dot).join(' ')}`.replace(/\s+/g, ' ').trim() + ` [${s.start},${s.end}]`;
+    return { charts, all, ok: !!done, tree: done ? tree(done) : null, count: all.length, show };
+  }
+  /** Shift-reduce (bottom-up) parse with a greedy reduce-first strategy; returns actions and the stack after each. */
+  function shiftReduce(G, POS, words, start = 'S') {
+    const rules = []; Object.entries(G).forEach(([l, rs]) => rs.forEach(r => rules.push([l, r])));
+    // depth-first search over shift/reduce choices, reductions tried longest-first
+    const best = { acts: null }; let steps = 0;
+    function go(stack, i, acts) {
+      if (best.acts || ++steps > 20000) return;
+      if (i === words.length && stack.length === 1 && stack[0].label === start) { best.acts = acts; return; }
+      const cands = [];
+      rules.forEach(([l, r]) => { if (r.length <= stack.length && r.every((x, j) => stack[stack.length - r.length + j].label === x)) cands.push([l, r]); });
+      cands.sort((a, b) => b[1].length - a[1].length);
+      for (const [l, r] of cands) { const kids = stack.slice(stack.length - r.length); go(stack.slice(0, stack.length - r.length).concat([{ label: l, kids }]), i, acts.concat([{ op: `reduce ${l} → ${r.join(' ')}`, stack: stack.slice(0, stack.length - r.length).map(x => x.label).concat([l]).join(' ') }])); if (best.acts) return; }
+      if (i < words.length) (POS[words[i]] || []).forEach(t => { if (best.acts) return; go(stack.concat([{ label: t, kids: [words[i]] }]), i + 1, acts.concat([{ op: `shift ${words[i]}/${t}`, stack: stack.map(x => x.label).concat([t]).join(' ') }])); });
+    }
+    go([], 0, []);
+    return { ok: !!best.acts, acts: best.acts || [] };
+  }
+
+  /** Split lexical rules (A → 'word') out of a grammar: returns {G, POS} for Earley / shift-reduce. */
+  function splitLex(G) { const g = {}, POS = {}; Object.entries(G).forEach(([A, rs]) => rs.forEach(r => { if (r.length === 1 && !isNT(G, r[0])) (POS[r[0]] = POS[r[0]] || []).push(A); else (g[A] = g[A] || []).push(r); })); return { G: g, POS }; }
+  /** Merge a POS lexicon back into a grammar as lexical rules. */
+  function joinLex(G, POS) { const g = JSON.parse(JSON.stringify(G)); Object.entries(POS).forEach(([w, ts]) => ts.forEach(t => (g[t] = g[t] || []).push([w]))); return g; }
+  /** Leftmost derivation of a tree as bracketed strings, expanding one non-terminal per step: (S NP VP) → (S (NP Det N) VP) → … */
+  function leftmost(tree) {
+    const out = [], show = (t, open) => typeof t === 'string' ? t : open.has(t) ? `(${t.label} ${t.kids.map(k => show(k, open)).join(' ')})` : t.label;
+    const open = new Set(), order = []; (function walk(t) { if (typeof t === 'string') return; order.push(t); t.kids.forEach(walk); })(tree);
+    order.forEach(t => { open.add(t); out.push(show(tree, open)); });
+    return out;
+  }
+
+  /** Probabilistic CKY. lex: [[A, word, p]]; bin: [[A, B, C, p]]. Returns the chart of best (Viterbi) or total (inside) probabilities, best tree and sentence probability. */
+  function pcky(words, lex, bin, start = 'S') {
+    const n = words.length, best = [], inside = [];
+    for (let i = 0; i <= n; i++) { best.push([]); inside.push([]); for (let j = 0; j <= n; j++) { best[i].push({}); inside[i].push({}); } }
+    const order = [];
+    for (let j = 1; j <= n; j++) {
+      lex.forEach(([A, w, p]) => { if (w === words[j - 1]) { best[j - 1][j][A] = { p, tree: { label: A, kids: [w] } }; inside[j - 1][j][A] = (inside[j - 1][j][A] || 0) + p; } });
+      order.push([j - 1, j]);
+      for (let i = j - 2; i >= 0; i--) {
+        for (let k = i + 1; k < j; k++) bin.forEach(([A, B, C, p]) => {
+          const L = best[i][k][B], R = best[k][j][C];
+          if (L && R) { const v = p * L.p * R.p; if (!best[i][j][A] || v > best[i][j][A].p) best[i][j][A] = { p: v, tree: { label: A, kids: [L.tree, R.tree] }, split: k }; }
+          const iL = inside[i][k][B], iR = inside[k][j][C]; if (iL && iR) inside[i][j][A] = (inside[i][j][A] || 0) + p * iL * iR;
+        });
+        order.push([i, j]);
+      }
+    }
+    const top = best[0][n][start];
+    return { best, inside, order, p: top ? top.p : 0, tree: top ? top.tree : null, total: inside[0][n][start] || 0 };
+  }
+  /** Probability of a given tree under a PCFG {"A→B C": p}. */
+  function treeProb(t, R) { if (typeof t === 'string') return 1; const k = `${t.label}→${t.kids.map(c => typeof c === 'string' ? c : c.label).join(' ')}`; return (R[k] || 0) * t.kids.reduce((a, c) => a * treeProb(c, R), 1); }
+
+  /** Arc-standard transition parsing driven by a static oracle from gold heads (1-based, 0 = root). */
+  function arcStandard(words, heads, labels) {
+    const n = words.length, stack = [0], buf = words.map((_, i) => i + 1), arcs = [], steps = [], name = i => i ? words[i - 1] : 'root';
+    const deps = h => heads.reduce((c, x, i) => c + (x === h ? 1 : 0), 0), attached = new Map();
+    const done = h => (attached.get(h) || 0) === deps(h);
+    const snap = (op, arc) => steps.push({ op, stack: stack.map(name), buf: buf.map(name), arc: arc ? `${name(arc[0])} → ${name(arc[1])}${arc[2] ? ` (${arc[2]})` : ''}` : '' });
+    snap('init');
+    let guard = 0;
+    while ((buf.length || stack.length > 1) && guard++ < 4 * n + 4) {
+      const s1 = stack[stack.length - 1], s2 = stack[stack.length - 2];
+      if (stack.length >= 2 && s2 !== 0 && heads[s2 - 1] === s1) { stack.splice(stack.length - 2, 1); arcs.push([s1, s2, labels && labels[s2 - 1]]); attached.set(s1, (attached.get(s1) || 0) + 1); snap('LEFTARC', arcs[arcs.length - 1]); }
+      else if (stack.length >= 2 && s1 !== 0 && heads[s1 - 1] === s2 && done(s1)) { stack.pop(); arcs.push([s2, s1, labels && labels[s1 - 1]]); attached.set(s2, (attached.get(s2) || 0) + 1); snap('RIGHTARC', arcs[arcs.length - 1]); }
+      else if (buf.length) { stack.push(buf.shift()); snap('SHIFT'); }
+      else break;
+    }
+    return { steps, arcs, ok: stack.length === 1 && !buf.length, transitions: steps.length - 1 };
+  }
+  /** Is a dependency tree projective (no crossing arcs)? heads 1-based, 0 = root. */
+  function projective(heads) { const arcs = heads.map((h, i) => [Math.min(h, i + 1), Math.max(h, i + 1)]); return !arcs.some(([a, b]) => arcs.some(([c, d]) => a < c && c < b && b < d)); }
+  /** Labeled and unlabeled attachment scores. */
+  function attachment(gold, goldL, pred, predL) { let u = 0, l = 0; gold.forEach((h, i) => { if (pred[i] === h) { u++; if (!goldL || goldL[i] === predL[i]) l++; } }); return { uas: u / gold.length, las: l / gold.length }; }
+
+  /** PPMI table from a word × context count matrix. */
+  function ppmi(M, alpha = 1) {
+    const tot = sum(M.map(r => sum(r))), pw = M.map(r => sum(r) / tot);
+    const cc = M[0].map((_, j) => sum(M.map(r => r[j]) ) ** alpha), ccs = sum(cc), pc = cc.map(c => c / ccs), pc1 = M[0].map((_, j) => sum(M.map(r => r[j])) / tot);
+    const P = M.map(r => r.map(c => c / tot)), PMI = P.map((r, i) => r.map((p, j) => p > 0 ? Math.log2(p / (pw[i] * pc[j])) : -Infinity));
+    return { tot, pw, pc: alpha === 1 ? pc1 : pc, P, PMI, PPMI: PMI.map(r => r.map(v => Math.max(0, v))) };
+  }
+  const dot = (a, b) => sum(a.map((x, i) => x * b[i])), norm = a => Math.sqrt(dot(a, a));
+  const cosine = (a, b) => { const d = norm(a) * norm(b); return d ? dot(a, b) / d : 0; };
+  /** tf-idf with tf = log10(count + 1) and idf = log10(N / df). M: terms × documents. */
+  function tfidf(M) { const N = M[0].length, df = M.map(r => r.filter(c => c > 0).length), idf = df.map(d => d ? Math.log10(N / d) : 0); return { df, idf, W: M.map((r, i) => r.map(c => Math.log10(c + 1) * idf[i])) }; }
+  /** One skip-gram negative-sampling update for target w, positive context c and negatives; returns new vectors and the loss before and after. */
+  function sgnsStep(w, c, negs, eta) {
+    const sig = x => 1 / (1 + Math.exp(-x)), loss = (w_, c_, n_) => -Math.log(sig(dot(c_, w_))) - sum(n_.map(n => Math.log(sig(-dot(n, w_)))));
+    const before = loss(w, c, negs), gp = sig(dot(c, w)) - 1, gn = negs.map(n => sig(dot(n, w)));
+    const c2 = c.map((x, i) => x - eta * gp * w[i]), n2 = negs.map((n, k) => n.map((x, i) => x - eta * gn[k] * w[i]));
+    const w2 = w.map((x, i) => x - eta * (gp * c[i] + sum(negs.map((n, k) => gn[k] * n[i]))));
+    return { w: w2, c: c2, negs: n2, before, after: loss(w2, c2, n2), pPos: sig(dot(c, w)), pPos2: sig(dot(c2, w2)) };
+  }
+  /** Seeded skip-gram with negative sampling on tokenised sentences: window w, k negatives drawn from unigram^0.75; returns snapshots of the target vectors. */
+  function trainSGNS(sents, o = {}) {
+    const dim = o.dim || 2, epochs = o.epochs || 60, win = o.win || 1, k = o.k || 2, eta = o.eta || 0.08; let seed = o.seed || 7;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const vocab = [...new Set(sents.flat())], id = new Map(vocab.map((w, i) => [w, i])), cnt = vocab.map(w => sents.flat().filter(x => x === w).length);
+    const pw = cnt.map(c => Math.pow(c, 0.75)), z = sum(pw), cdf = []; pw.reduce((a, p, i) => (cdf[i] = a + p / z), 0);
+    const draw = () => { const r = rnd(); let i = cdf.findIndex(c => c >= r); return i < 0 ? vocab.length - 1 : i; };
+    const W = vocab.map(() => Array.from({ length: dim }, () => (rnd() - 0.5) * 0.5)), Cv = vocab.map(() => Array.from({ length: dim }, () => (rnd() - 0.5) * 0.5));
+    const snaps = [{ epoch: 0, W: W.map(v => v.slice()) }], every = o.every || 10; let loss = 0;
+    for (let e = 1; e <= epochs; e++) {
+      loss = 0;
+      sents.forEach(s => s.forEach((w, i) => { for (let j = Math.max(0, i - win); j <= Math.min(s.length - 1, i + win); j++) { if (j === i) continue; const t = id.get(w), c = id.get(s[j]), negs = []; while (negs.length < k) { const q = draw(); if (q !== c && q !== t) negs.push(q); }
+        const r = sgnsStep(W[t], Cv[c], negs.map(q => Cv[q]), eta); W[t] = r.w; Cv[c] = r.c; negs.forEach((q, m) => { Cv[q] = r.negs[m]; }); loss += r.before; } }));
+      if (e % every === 0 || e === epochs) snaps.push({ epoch: e, W: W.map(v => v.slice()), loss });
+    }
+    const sim = (a, b) => cosine(W[id.get(a)], W[id.get(b)]);
+    return { vocab, W, C: Cv, snaps, sim, loss };
+  }
+
+  /** BERT-style masking: choose ~rate of positions (seeded); of those 80% → [MASK], 10% → random word, 10% unchanged. */
+  function maskTokens(toks, o = {}) {
+    let seed = o.seed || 11; const rate = o.rate == null ? 0.15 : o.rate, vocab = o.vocab || toks;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const n = Math.max(1, Math.round(rate * toks.length)), idx = toks.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const pick = idx.slice(0, n).sort((a, b) => a - b), out = toks.slice(), how = {};
+    pick.forEach((i, q) => { const kind = q % 10 < 8 ? 'mask' : q % 10 === 8 ? 'random' : 'keep'; how[i] = kind; if (kind === 'mask') out[i] = '[MASK]'; else if (kind === 'random') out[i] = vocab[Math.floor(rnd() * vocab.length)]; });
+    return { out, pick, how };
+  }
+
+  /** Single-head self-attention with Q = K = V = X (scaled dot product); returns weights and contextual vectors. */
+  function selfAttention(X) {
+    const d = X[0].length, W = X.map(q => { const s = X.map(k => dot(q, k) / Math.sqrt(d)), m = Math.max(...s), e = s.map(v => Math.exp(v - m)), z = sum(e); return e.map(v => v / z); });
+    return { W, Y: W.map(r => X[0].map((_, j) => sum(r.map((a, k) => a * X[k][j])))) };
+  }
+  /** Vector analogy a : b :: c : ? by nearest cosine to b − a + c (excluding a, b, c). */
+  function analogy(E, a, b, c) { const t = E[b].map((x, i) => x - E[a][i] + E[c][i]); return Object.keys(E).filter(w => ![a, b, c].includes(w)).map(w => [w, cosine(E[w], t)]).sort((x, y) => y[1] - x[1]); }
+
+  const STOP = new Set('a an the of in on at to for from by with and or but is are was were be been being it its this that these those which who whom what as into than then there their they them he she his her i you we our your my me us may can will would should could do does did not no so if while about over under between through during before after up down out off again further once here when where why how all any both each few more most other some such only own same too very just also has have had having am'.split(' '));
+  /** Light normaliser for overlap counting: lower case, strip possessive ’s and a plural -s on longer words. */
+  const norm1 = w => { let x = w.toLowerCase().replace(/['’]s$/, ''); if (x.length > 4 && x.endsWith('s') && !x.endsWith('ss')) x = x.slice(0, -1); return x; };
+  const bag = (text, stop) => new Set(tokens(text).map(norm1).filter(w => !(stop && STOP.has(w))));
+  /** Simplified Lesk: overlap between the context and each sense's gloss (+ examples); senses [{id, gloss, ex}]. */
+  function lesk(context, senses, o = {}) {
+    const C = bag(context, o.stop); if (o.target) C.delete(norm1(o.target)); const rows = senses.map(s => { const G = bag(s.gloss + ' ' + (s.ex || []).join(' '), o.stop), ov = [...G].filter(w => C.has(w)); return { id: s.id, overlap: ov, score: ov.length }; });
+    const top = Math.max(...rows.map(r => r.score));
+    return { rows, best: rows.find(r => r.score === top).id, ties: rows.filter(r => r.score === top).map(r => r.id) };
+  }
+  /** Original Lesk for two ambiguous words: score every sense pair by gloss overlap. */
+  function leskPair(sa, sb, o = {}) { const out = []; sa.forEach(a => sb.forEach(b => { const A = bag(a.gloss, o.stop !== false), B = bag(b.gloss, o.stop !== false), ov = [...A].filter(w => B.has(w)); out.push({ a: a.id, b: b.id, overlap: ov, score: ov.length }); })); return out.sort((x, y) => y.score - x.score); }
+
+  /** Multinomial naive Bayes with add-α smoothing; docs [{c, text}], test text. Unknown words are dropped. binary: clip counts per document. */
+  function naiveBayes(docs, test, o = {}) {
+    const a = o.alpha == null ? 1 : o.alpha, classes = [...new Set(docs.map(d => d.c))], tok = t => { const x = tokens(t); return o.binary ? [...new Set(x)] : x; };
+    const vocab = new Set(docs.flatMap(d => tok(d.text))), V = vocab.size, cnt = {}, tot = {}, prior = {};
+    classes.forEach(c => { cnt[c] = {}; tot[c] = 0; prior[c] = docs.filter(d => d.c === c).length / docs.length; });
+    docs.forEach(d => tok(d.text).forEach(w => { cnt[d.c][w] = (cnt[d.c][w] || 0) + 1; tot[d.c]++; }));
+    const tw = tok(test).filter(w => vocab.has(w));
+    const rows = classes.map(c => { const lik = tw.map(w => ({ w, p: ((cnt[c][w] || 0) + a) / (tot[c] + a * V) })), score = prior[c] * lik.reduce((s, x) => s * x.p, 1); return { c, prior: prior[c], tokens: tot[c], lik, score, log: Math.log(prior[c]) + sum(lik.map(x => Math.log(x.p))) }; });
+    const z = sum(rows.map(r => r.score)); rows.forEach(r => r.post = r.score / z);
+    return { V, classes, rows, best: rows.reduce((x, y) => (y.score > x.score ? y : x)).c, dropped: tok(test).filter(w => !vocab.has(w)) };
+  }
+  /** Per-class precision, recall, F1 and macro / micro averages from a confusion matrix C[system][gold]. */
+  function prf(C, labels) {
+    const k = C.length, per = [];
+    for (let i = 0; i < k; i++) { const tp = C[i][i], sys = sum(C[i]), gold = sum(C.map(r => r[i])), p = sys ? tp / sys : 0, r = gold ? tp / gold : 0; per.push({ label: labels ? labels[i] : i, tp, fp: sys - tp, fn: gold - tp, p, r, f1: p + r ? 2 * p * r / (p + r) : 0 }); }
+    const TP = sum(per.map(x => x.tp)), FP = sum(per.map(x => x.fp)), FN = sum(per.map(x => x.fn)), mp = TP / (TP + FP), mr = TP / (TP + FN);
+    return { per, macroP: sum(per.map(x => x.p)) / k, macroR: sum(per.map(x => x.r)) / k, macroF1: sum(per.map(x => x.f1)) / k, microP: mp, microR: mr, microF1: 2 * mp * mr / (mp + mr), accuracy: TP / sum(C.map(r => sum(r))) };
+  }
+
+  /** IBM Model 1 EM (no NULL word). pairs: [[foreignWords, englishWords]]; returns t(e|f) after each iteration. */
+  function ibm1(pairs, iters = 5) {
+    const F = [...new Set(pairs.flatMap(p => p[0]))], E = [...new Set(pairs.flatMap(p => p[1]))];
+    let t = {}; F.forEach(f => { t[f] = {}; E.forEach(e => { t[f][e] = 1 / E.length; }); });
+    const hist = [JSON.parse(JSON.stringify(t))];
+    for (let it = 0; it < iters; it++) {
+      const count = {}, total = {}; F.forEach(f => { count[f] = {}; total[f] = 0; });
+      pairs.forEach(([fs, es]) => es.forEach(e => { const z = sum(fs.map(f => t[f][e])); fs.forEach(f => { const c = t[f][e] / z; count[f][e] = (count[f][e] || 0) + c; total[f] += c; }); }));
+      const nt = {}; F.forEach(f => { nt[f] = {}; E.forEach(e => { nt[f][e] = (count[f][e] || 0) / total[f]; }); });
+      t = nt; hist.push(JSON.parse(JSON.stringify(t)));
+    }
+    const align = pairs.map(([fs, es]) => es.map(e => fs.reduce((b, f) => (t[f][e] > t[b][e] ? f : b), fs[0])));
+    return { F, E, t, hist, align };
+  }
+  /** BLEU with clipped n-gram precisions p1..pN, brevity penalty and geometric mean (uniform weights). */
+  function bleu(cand, refs, N = 4) {
+    const grams = (s, n) => { const m = new Map(); for (let i = 0; i + n <= s.length; i++) { const g = s.slice(i, i + n).join(' '); m.set(g, (m.get(g) || 0) + 1); } return m; };
+    const prec = [];
+    for (let n = 1; n <= N; n++) {
+      const cg = grams(cand, n), maxRef = new Map(); refs.forEach(r => grams(r, n).forEach((c, g) => maxRef.set(g, Math.max(maxRef.get(g) || 0, c))));
+      let clip = 0, tot = 0; cg.forEach((c, g) => { clip += Math.min(c, maxRef.get(g) || 0); tot += c; }); prec.push({ n, clip, tot, p: tot ? clip / tot : 0 });
+    }
+    const c = cand.length, r = refs.map(x => x.length).reduce((b, x) => (Math.abs(x - c) < Math.abs(b - c) || (Math.abs(x - c) === Math.abs(b - c) && x < b) ? x : b)), bp = c > r ? 1 : Math.exp(1 - r / c);
+    const gm = prec.every(x => x.p > 0) ? Math.exp(sum(prec.map(x => Math.log(x.p))) / N) : 0;
+    return { prec, bp, c, r, score: bp * gm };
+  }
+  /** Beam search over a next-token table P(prefix) → {token: p}; returns beams after each step and greedy result. */
+  function beamSearch(next, k, maxLen = 4) {
+    let beams = [{ seq: [], lp: 0 }]; const steps = [], fin = [];
+    for (let t = 0; t < maxLen && beams.length; t++) {
+      const cand = [];
+      beams.forEach(b => { const dist = next(b.seq) || {}; Object.entries(dist).forEach(([w, p]) => cand.push({ seq: b.seq.concat([w]), lp: b.lp + Math.log(p) })); });
+      cand.sort((a, b) => b.lp - a.lp); const keep = cand.slice(0, k);
+      steps.push({ cand, keep: keep.map(x => x.seq.join(' ')) });
+      beams = []; keep.forEach(x => (x.seq[x.seq.length - 1] === '</s>' ? fin.push(x) : beams.push(x)));
+    }
+    const all = fin.concat(beams).sort((a, b) => b.lp - a.lp);
+    return { steps, best: all[0], finished: fin };
+  }
+  /** Scaled dot-product attention of one decoder query over encoder states. */
+  function attend(q, Ks) { const s = Ks.map(k => dot(q, k)), m = Math.max(...s), e = s.map(v => Math.exp(v - m)), z = sum(e), a = e.map(v => v / z); return { scores: s, a, ctx: Ks[0].map((_, j) => sum(a.map((w, i) => w * Ks[i][j]))) }; }
+
+  /** BIO tags from entity spans [[start, endExclusive, type]]. */
+  function bio(n, spans) { const t = new Array(n).fill('O'); spans.forEach(([s, e, ty]) => { for (let i = s; i < e; i++) t[i] = (i === s ? 'B-' : 'I-') + ty; }); return t; }
+  /** Entity spans back from BIO tags (an I- without a B- starts a span). */
+  function spans(tags) { const out = []; let cur = null; tags.forEach((t, i) => { if (t === 'O' || t.startsWith('B-') || (t.startsWith('I-') && (!cur || cur[2] !== t.slice(2)))) { if (cur) { out.push(cur); cur = null; } if (t !== 'O') cur = [i, i + 1, t.slice(2)]; } else cur[1] = i + 1; }); if (cur) out.push(cur); return out; }
+  /** Exact-match span precision / recall / F1. */
+  function spanPRF(gold, pred) { const g = new Set(gold.map(s => s.join(','))), tp = pred.filter(s => g.has(s.join(','))).length, p = pred.length ? tp / pred.length : 0, r = gold.length ? tp / gold.length : 0; return { tp, p, r, f1: p + r ? 2 * p * r / (p + r) : 0 }; }
+  /** Pattern bootstrapping for a binary relation: sentences contain [[X]] and [[Y]] style entity marks; seeds are [x, y] pairs. */
+  function bootstrap(sents, seeds, rounds = 2) {
+    const parse = s => { const m = [...s.matchAll(/\[\[([^\]]+)\]\]/g)]; if (m.length < 2) return null; const a = m[0], b = m[1]; return { x: a[1], y: b[1], mid: s.slice(a.index + a[0].length, b.index).trim().toLowerCase() }; };
+    const P = sents.map(parse).filter(Boolean), known = new Set(seeds.map(p => p.join('|'))), pats = new Set(), hist = [];
+    for (let r = 0; r < rounds; r++) {
+      const newP = []; P.forEach(p => { if (known.has(p.x + '|' + p.y) && p.mid && !pats.has(p.mid)) { pats.add(p.mid); newP.push(p.mid); } });
+      const newT = []; P.forEach(p => { if (pats.has(p.mid) && !known.has(p.x + '|' + p.y)) { known.add(p.x + '|' + p.y); newT.push([p.x, p.y]); } });
+      hist.push({ patterns: newP, tuples: newT });
+    }
+    return { hist, patterns: [...pats], tuples: [...known].map(k => k.split('|')) };
+  }
+
+  /* Shared worked examples (textbook values the topics and simulations reuse). */
+  const HMM = (() => {
+    const tags = ['NNP', 'MD', 'VB', 'JJ', 'NN', 'RB', 'DT'], words = ['Janet', 'will', 'back', 'the', 'bill'];
+    const piA = [0.2767, 0.0006, 0.0031, 0.0453, 0.0449, 0.0510, 0.2026];
+    const Am = [[0.3777, 0.0110, 0.0009, 0.0084, 0.0584, 0.0090, 0.0025], [0.0008, 0.0002, 0.7968, 0.0005, 0.0008, 0.1698, 0.0041], [0.0322, 0.0005, 0.0050, 0.0837, 0.0615, 0.0514, 0.2231], [0.0366, 0.0004, 0.0001, 0.0733, 0.4509, 0.0036, 0.0036], [0.0096, 0.0176, 0.0014, 0.0086, 0.1216, 0.0177, 0.0068], [0.0068, 0.0102, 0.1011, 0.1012, 0.0120, 0.0728, 0.0479], [0.1147, 0.0021, 0.0002, 0.2157, 0.4744, 0.0102, 0.0017]];
+    const Bm = [[0.000032, 0, 0, 0.000048, 0], [0, 0.308431, 0, 0, 0], [0, 0.000028, 0.000672, 0, 0.000028], [0, 0, 0.000340, 0, 0], [0, 0.000200, 0.000223, 0, 0.002337], [0, 0, 0.010446, 0, 0], [0, 0, 0, 0.506099, 0]];
+    const pi = {}, A = {}, B = {};
+    tags.forEach((t, i) => { pi[t] = piA[i]; A[t] = {}; tags.forEach((u, j) => { A[t][u] = Am[i][j]; }); B[t] = {}; words.forEach((w, k) => { if (Bm[i][k]) B[t][w] = Bm[i][k]; }); });
+    return { tags, words, pi, A, B, Am, Bm, piA };
+  })();
+  const DATA = {
+    hmm: HMM,
+    zipfText: 'the cat sat on the mat and the dog sat on the log . the cat saw the dog and the dog saw the cat . a cat and a dog are not the same , but the cat and the dog both like the mat .',
+    bpe: { low: 5, lowest: 2, newer: 6, wider: 3, new: 2 },
+    acress: [{ w: 'actress', pw: 0.0000231, pxw: 0.000117 }, { w: 'cress', pw: 0.000000544, pxw: 0.00000144 }, { w: 'caress', pw: 0.00000170, pxw: 0.00000164 }, { w: 'access', pw: 0.0000916, pxw: 0.000000209 }, { w: 'across', pw: 0.000299, pxw: 0.0000093 }, { w: 'acres', pw: 0.0000318, pxw: 0.0000321 }],
+    bigramCorpus: ['There is a big house', 'I buy a house', 'They buy the new house'],
+    unigram: { counts: { terminal: 6, computer: 5, printer: 6, keyboard: 8, is: 10, the: 20 }, total: 100 },
+    toyG: { S: [['NP', 'VP'], ['Aux', 'NP', 'VP'], ['VP']], NP: [['Det', 'NOM']], NOM: [['Noun'], ['Noun', 'NOM']], VP: [['Verb'], ['Verb', 'NP']], Det: [['that'], ['this'], ['a'], ['the']], Noun: [['book'], ['flight'], ['meal'], ['man']], Verb: [['book'], ['include'], ['reads']], Aux: [['does']] },
+    l1G: { S: [['NP', 'VP'], ['Aux', 'NP', 'VP'], ['VP']], NP: [['Pronoun'], ['Proper-Noun'], ['Det', 'Nominal']], Nominal: [['Noun'], ['Nominal', 'Noun'], ['Nominal', 'PP']], VP: [['Verb'], ['Verb', 'NP'], ['Verb', 'NP', 'PP'], ['Verb', 'PP'], ['VP', 'PP']], PP: [['Preposition', 'NP']] },
+    l1POS: { book: ['Noun', 'Verb'], that: ['Det'], this: ['Det'], flight: ['Noun'], include: ['Verb'], does: ['Aux'], a: ['Det'], the: ['Det'], meal: ['Noun'], from: ['Preposition'], to: ['Preposition'], houston: ['Proper-Noun'], twa: ['Proper-Noun'], i: ['Pronoun'], prefer: ['Verb'], morning: ['Noun'] },
+    pcfg1: { words: 'the flight includes a meal', lex: [['Det', 'the', 0.4], ['Det', 'a', 0.4], ['N', 'meal', 0.01], ['N', 'flight', 0.02], ['V', 'includes', 0.05]], bin: [['S', 'NP', 'VP', 0.8], ['NP', 'Det', 'N', 0.3], ['VP', 'V', 'NP', 0.2]] },
+    pcfg2: { words: 'astronomers saw stars with ears', lex: [['P', 'with', 1], ['V', 'saw', 1], ['NP', 'astronomers', 0.1], ['NP', 'ears', 0.18], ['NP', 'saw', 0.04], ['NP', 'stars', 0.18], ['NP', 'telescopes', 0.1]], bin: [['S', 'NP', 'VP', 1], ['PP', 'P', 'NP', 1], ['VP', 'V', 'NP', 0.7], ['VP', 'VP', 'PP', 0.3], ['NP', 'NP', 'PP', 0.4]] },
+    dep: { words: ['book', 'me', 'the', 'morning', 'flight'], heads: [0, 1, 5, 5, 1], labels: ['root', 'iobj', 'det', 'compound', 'obj'] },
+    ppmiJM: { rows: ['apricot', 'pineapple', 'digital', 'information'], cols: ['computer', 'data', 'pinch', 'result', 'sugar'], M: [[0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [2, 1, 0, 1, 0], [1, 6, 0, 4, 0]] },
+    ppmiExam: { rows: ['beer', 'milk', 'jungle', 'vodka'], cols: ['alcohol', 'drink', 'bottle', 'lion'], M: [[50, 80, 60, 1], [5, 90, 25, 0], [3, 11, 3, 90], [6, 7, 5, 0]] },
+    shakespeare: { rows: ['battle', 'good', 'fool', 'wit'], cols: ['As You Like It', 'Twelfth Night', 'Julius Caesar', 'Henry V'], M: [[1, 0, 7, 13], [114, 80, 62, 89], [36, 58, 1, 4], [20, 15, 2, 3]] },
+    pen: { context: 'ink leaked from a female journalist\'s pen', target: 'pen', senses: [{ id: 'pen#1', gloss: 'a writing implement with a point from which ink flows' }, { id: 'pen#2', gloss: 'an enclosure for confining livestock' }, { id: 'pen#3', gloss: 'a portable enclosure in which babies may be left to play' }, { id: 'pen#4', gloss: 'a correctional institution for those convicted of major crimes' }, { id: 'pen#5', gloss: 'a female swan' }] },
+    bank: { context: 'The bank can guarantee deposits will eventually cover future tuition costs because it invests in adjustable-rate mortgage securities', target: 'bank', senses: [{ id: 'bank¹', gloss: 'a financial institution that accepts deposits and channels the money into lending activities', ex: ['he cashed a check at the bank', 'that bank holds the mortgage on my home'] }, { id: 'bank²', gloss: 'sloping land (especially the slope beside a body of water)', ex: ['they pulled the canoe up on the bank', 'he sat on the bank of the river and watched the currents'] }] },
+    pine: [{ id: 'pine¹', gloss: 'kinds of evergreen tree with needle-shaped leaves' }, { id: 'pine²', gloss: 'waste away through sorrow or illness' }],
+    cone: [{ id: 'cone¹', gloss: 'solid body which narrows to a point' }, { id: 'cone²', gloss: 'something of this shape whether solid or hollow' }, { id: 'cone³', gloss: 'fruit of certain evergreen trees' }],
+    sentiment: { docs: [{ c: '−', text: 'just plain boring' }, { c: '−', text: 'entirely predictable and lacks energy' }, { c: '−', text: 'no surprises and very few laughs' }, { c: '+', text: 'very powerful' }, { c: '+', text: 'the most fun film of the summer' }], test: 'predictable with no fun' },
+    china: { docs: [{ c: 'China', text: 'Chinese Beijing Chinese' }, { c: 'China', text: 'Chinese Chinese Shanghai' }, { c: 'China', text: 'Chinese Macao' }, { c: 'Japan', text: 'Tokyo Japan Chinese' }], test: 'Chinese Chinese Chinese Tokyo Japan' },
+    confusion: { labels: ['urgent', 'normal', 'spam'], C: [[8, 10, 1], [5, 60, 50], [3, 30, 200]] },
+    sgnsCorpus: ['cat drinks milk', 'dog drinks water', 'cat chases mouse', 'dog chases cat', 'cat eats fish', 'dog eats meat', 'car needs fuel', 'truck needs fuel', 'car drives road', 'truck drives road', 'car carries people', 'truck carries goods', 'cat sleeps', 'dog sleeps'], sgnsOpts: { dim: 2, k: 2, epochs: 300, eta: 0.03, win: 2, every: 30 },
+    ctx: { dims: ['finance', 'water', 'function'], E: { deposit: [1.5, 0, 0.2], money: [2, 0, 0], at: [0, 0, 1], the: [0, 0, 1], bank: [0.6, 0.6, 0.3], fish: [0, 1.5, 0.2], by: [0, 0, 1], river: [0, 2, 0] }, a: ['deposit', 'money', 'at', 'the', 'bank'], b: ['fish', 'by', 'the', 'river', 'bank'] },
+    beam: { '': { I: 0.55, hungry: 0.45 }, I: { have: 0.4, am: 0.35, hunger: 0.25 }, hungry: { am: 0.4, I: 0.3, '</s>': 0.3 }, 'I have': { hunger: 0.5, a: 0.3, '</s>': 0.2 }, 'I am': { hungry: 0.9, '</s>': 0.1 }, 'I have hunger': { '</s>': 0.6, '.': 0.4 }, 'I am hungry': { '</s>': 0.95, '.': 0.05 }, 'hungry am': { I: 0.7, '</s>': 0.3 }, 'I hunger': { '</s>': 1 }, 'hungry I': { am: 1 } },
+    ibm: [[['das', 'Haus'], ['the', 'house']], [['das', 'Buch'], ['the', 'book']], [['ein', 'Buch'], ['a', 'book']]],
+    bleu: { cand: 'the cat sat on the mat', refs: ['the cat is sitting on the mat', 'there is a cat on the mat'] },
+    ir: { docs: ['the tea estates of Kandy grow fine tea', 'Kandy is a city in the hills of Sri Lanka', 'cricket is played across Sri Lanka'], q: 'Kandy tea' },
+    ner: { words: ['Ada', 'Lovelace', 'worked', 'with', 'Charles', 'Babbage', 'in', 'London', 'in', '1843', '.'], gold: [[0, 2, 'PER'], [4, 6, 'PER'], [7, 8, 'LOC'], [9, 10, 'DATE']], pred: [[0, 2, 'PER'], [5, 6, 'PER'], [7, 8, 'LOC'], [9, 10, 'DATE'], [2, 3, 'ORG']] },
+    boot: { seeds: [['Kandy', 'Sri Lanka']], sents: ['[[Kandy]] is a city in [[Sri Lanka]] known for its temple.', '[[Galle]] is a city in [[Sri Lanka]] on the south coast.', '[[Kyoto]] is a city in [[Japan]] with many shrines.', '[[Kandy]] , located in [[Sri Lanka]] , is in the hills.', '[[Porto]] , located in [[Portugal]] , sits on the Douro.', '[[Kyoto]] lies in [[Japan]] , west of Tokyo.', '[[Lima]] lies in [[Peru]] near the coast.', '[[Pluto]] lies in [[the Kuiper belt]] .', '[[Mumbai]] is the capital of [[Maharashtra]] .', '[[Lyon]] is a city in [[France]] .'] }
+  };
+
+  VCS.nlp = { DATA, HMM, splitLex, joinLex, leftmost, trainSGNS, maskTokens, tokens, freq, freqOfFreq, zipfFit, heaps, bpeLearn, bpeSegment, editDistance, singleEdit, noisyChannel, ngramModel, ngramProb, sentenceProb, perplexity, unigramPhrase, goodTuring, interpolate, viterbi, forward, hmmTrain, isNT, topDown, bracket, earley, shiftReduce, pcky, treeProb, arcStandard, projective, attachment, ppmi, cosine, dot, tfidf, sgnsStep, selfAttention, analogy, STOP, lesk, leskPair, naiveBayes, prf, ibm1, bleu, beamSearch, attend, bio, spans, spanPRF, bootstrap, r4 };
+})();

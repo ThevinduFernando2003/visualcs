@@ -1016,5 +1016,24 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   void shape;
 }
 
+// --- Natural language processing: textbook values (J&M, Koehn) recomputed by the shared engine ---
+{
+  const G = id => VCS.content[id].G().verify, N = VCS.nlp;
+  const f = G('nlp-foundations'); eq('nlp tokens/types', [f.N, f.V], [43, 16]); close('nlp zipf slope', f.s, 0.9377, 1e-3);
+  const e = G('edit-distance-spelling'); eq('nlp edit distance intention→execution (sub 2 / 1), kitten', [e.a, e.b, e.k], [8, 5, 3]); eq('nlp acress best', e.best, 'across');
+  eq('nlp edit distance kitten→sitting / flaw→lawn (sub 1)', [N.editDistance('kitten', 'sitting', 1).dist, N.editDistance('flaw', 'lawn', 1).dist], [3, 2]);
+  const n = G('ngram-language-models'); eq('nlp bigrams', n.big, [1, 1, 0.5, 0.3333, 0, 1, 0]); close('nlp P(s1)', n.s1, 1 / 12, 1e-6); close('nlp perplexity Laplace', n.ppL, 6.123, 1e-3); close('nlp perplexity interp', n.ppK, 3.862, 1e-3); eq('nlp Good-Turing', n.gt, [0.1667, 0.6667]);
+  const h = G('pos-tagging-hmm'); eq('nlp Viterbi path', h.path, ['NNP', 'MD', 'VB', 'DT', 'NN']); close('nlp Viterbi prob', h.prob / 2.01357e-15, 1, 1e-4); close('nlp v1(NNP)', h.v1 / 8.8544e-6, 1, 1e-4); close('nlp forward', h.fwd / 3.44626e-15, 1, 1e-4);
+  const g = G('nl-grammar-parsing'); eq('nlp top-down rules/backtracks/shift-reduce', [g.der, g.bt, g.sr], [11, 6, 7]); eq('nlp Earley columns', g.earley, [12, 12, 5, 11]);
+  const pc = G('pcfg-dependency-parsing'); close('nlp PCKY tree prob', pc.s1 / 2.304e-8, 1, 1e-6); close('nlp astronomers t1', pc.t1, 0.0009072, 1e-9); close('nlp astronomers t2', pc.t2, 0.0006804, 1e-9); close('nlp inside', pc.inside, 0.0015876, 1e-9); eq('nlp UAS/LAS', [pc.uas, pc.las, pc.n], [0.8, 0.6, 10]);
+  const v = G('vector-semantics'); eq('nlp J&M PPMI', [v.J[0][2], v.J[2][0], v.J[3][1], v.J[3][3]], [2.25, 1.66, 0.57, 0.47]); close('nlp cos beer-vodka', v.cos[0], 0.962, 1e-3); eq('nlp idf', v.idf, [0.125, 0, 0, 0]);
+  const c = G('contextual-embeddings'); eq('nlp BPE merges', c.merges, ['er', 'er_', 'ne', 'new', 'lo', 'low', 'newer_', 'low_']); eq('nlp BPE lower', c.lower, ['low', 'er_']);
+  const w = G('word-sense-disambiguation'); eq('nlp Lesk pen', [w.all, w.best], [[3, 0, 1, 1, 2], 'pen#1']); eq('nlp Lesk pine cone', w.pine, ['pine¹', 'cone³', 2]);
+  const t = G('text-classification'); eq('nlp NB decision', t.best, '−'); close('nlp NB −', t.sc[0], 6.106e-5, 1e-8); close('nlp NB +', t.sc[1], 3.28e-5, 1e-8); eq('nlp macro/micro', [t.macro, t.micro], [0.6, 0.73]);
+  const m = G('machine-translation'); eq('nlp IBM1 it1', m.it1, [0.5, 0.5, 0.5]); eq('nlp IBM1 it2 (7/11, 4/7, 4/7)', m.it2, [0.6364, 0.5714, 0.5714]); eq('nlp beam vs greedy', [m.greedy, m.beam], ['I have hunger </s>', 'I am hungry </s>']);
+  close('nlp BLEU BP', m.bp, Math.exp(1 - 7 / 6), 1e-4); close('nlp BLEU-2', m.bleu2, Math.exp(1 - 7 / 6) * Math.sqrt(5 / 6 * 3 / 5), 1e-4); eq('nlp BLEU clipped unigram', m.p1, [2, 7]);
+  const ie = G('information-extraction'); eq('nlp entity PRF', ie.prf, [3, 0.6, 0.75, 0.6667]); eq('nlp IR ranking', ie.score.map(x => x > 0.5 ? 'top' : x > 0 ? 'mid' : 'zero'), ['top', 'mid', 'zero']); eq('nlp bootstrap drift', ie.r2.tuples.map(x => x[0]), ['Lima', 'Pluto']);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

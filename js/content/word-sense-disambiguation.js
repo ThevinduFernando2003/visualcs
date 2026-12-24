@@ -1,0 +1,122 @@
+/* VisualCS content — word sense disambiguation: word senses, homonymy and polysemy, WordNet synsets and glosses, lexical-sample vs all-words tasks, knowledge-based methods (original Lesk, simplified Lesk with and without stop words, corpus Lesk), supervised WSD with collocational and bag-of-words features and naive Bayes, semi-supervised bootstrapping (Yarowsky: one sense per collocation, one sense per discourse), evaluation against the most-frequent-sense baseline and the effect of sense granularity, and contextual-embedding WSD (sections A–M). Simulation: js/viz/word-sense-disambiguation.js */
+(function () {
+  const VCS = window.VCS;
+  const kw = s => `<mark class="kw">${s}</mark>`;
+  const BASS = [{ c: 'fish', text: 'he caught a large bass while fishing on the lake' }, { c: 'fish', text: 'the striped bass swam near the river bottom' }, { c: 'fish', text: 'fresh grilled bass with lemon for dinner' }, { c: 'music', text: 'she plays bass guitar in a jazz band' }, { c: 'music', text: 'turn up the bass on the speaker for the song' }, { c: 'music', text: 'the band needs a new bass player for the music tour' }];
+  VCS.nlpBass = BASS;
+
+  VCS.defineTopic('word-sense-disambiguation', {
+    tagline: '“Ink leaked from a female journalist’s pen.” Which <b>pen</b>: the writing tool, the animal enclosure or the female swan? <b>Lesk</b> counts words shared between the context and each dictionary gloss. Supervised and bootstrapped classifiers learn the choice from examples.',
+    A: {
+      what: '<p>Many words have several <b>senses</b>. <b>Homonyms</b> share a form by accident: bank (river side) and bank (financial institution). <b>Polysemous</b> senses are related: bank (the institution) and bank (the building). <b>WordNet</b> lists the senses of each word as <b>synsets</b> with a <b>gloss</b> (definition) and examples. <b>Word sense disambiguation</b> (WSD) chooses the intended sense in context. In the <b>lexical-sample</b> task a few target words are disambiguated. In the <b>all-words</b> task every content word is. Headlines such as “Farmer Bill Dies in House” and “Red Tape Holds Up New Bridge” show how much depends on it.</p><p>There are three families of methods:</p><ul><li><b>Knowledge-based.</b> The <b>original Lesk</b> algorithm disambiguates two words together by the overlap of their glosses: pine¹ “kinds of evergreen tree…” and cone³ “fruit of certain evergreen trees” share evergreen and tree. <b>Simplified Lesk</b> scores each sense of one word by the number of distinct words shared between its gloss (and examples) and the sentence. Whether to count <b>stop words</b> changes the answer. With them, pen#1 scores 3 (a, from, ink). Without them, pen#1 and pen#5 tie at 1 (ink vs female), which shows that stop words were deciding. <b>Corpus Lesk</b> adds words from sense-tagged sentences and weights overlaps by idf.</li><li><b>Supervised.</b> These methods train a classifier on sense-tagged text (SemCor, Senseval). Features are <b>collocational</b> (the words and POS at fixed positions, e.g. w₋₁ = “striped”) and <b>bag-of-words</b> (content words in a window). Naive Bayes picks ŝ = argmax P(s) Π P(f | s).</li><li><b>Semi-supervised bootstrapping</b> (Yarowsky). Start from a few seed collocations (“fish” → bass¹, “play” → bass²), label the sentences they cover, learn new collocations from them and repeat. It relies on <b>one sense per collocation</b> and <b>one sense per discourse</b>.</li></ul><p>Systems are evaluated by accuracy or F1 against a gold standard. The <b>most-frequent-sense</b> baseline (WordNet’s first sense) is hard to beat, and scores depend on how finely the senses are divided. Contextual embeddings now give strong results: average the BERT vectors of each sense’s tagged examples, then label a new token with its nearest sense vector.</p>',
+      why: 'Translation (“bank” → “banque” or “rive”), search, question answering and information extraction all need the right sense, and WSD shows clearly how context resolves lexical ambiguity.',
+      problem: 'Pick the intended dictionary sense of an ambiguous word from the words around it.',
+      where: 'Machine translation, search relevance, semantic indexing, lexicography, knowledge-graph linking, reading assistants.',
+      happens: 'Target word + context → candidate senses from WordNet → score (gloss overlap, classifier or nearest embedding) → choose the best → evaluate against tagged data.',
+      model: '<b>Matching a voice to a face:</b> the word is a voice on the phone, and each sense is a photo with a short biography. You pick the person whose biography mentions the most things you heard in the conversation, ignoring filler words like “the” and “a”.',
+      outcomes: ['Distinguish homonymy and polysemy, senses and synsets.', 'Run simplified Lesk with and without stop words.', 'Run original Lesk on a word pair.', 'Build collocational and bag-of-words features and a naive Bayes WSD classifier.', 'Explain Yarowsky bootstrapping and its heuristics.', 'Evaluate against the most-frequent-sense baseline.']
+    },
+    B: {
+      title: 'The pen that leaked ink',
+      story: 'An exam asked students to disambiguate “pen” in “ink leaked from a female journalist’s pen” using five WordNet senses. Counting every shared word, pen#1 (“a writing implement with a point from which ink flows”) scored 3, because it shared a, from and ink. pen#5 (“a female swan”) scored 2, sharing a and female, and the enclosure senses scored 0 or 1, just for “a”. So pen#1 won. Without stop words the scores became 1 (ink) for pen#1 and 1 (female) for pen#5, a tie. The answer had been decided by “a” and “from”. A translation company hit the same issue with “bass”. Lesk was unreliable, so they trained naive Bayes on 600 tagged sentences with features such as “fishing”, “guitar” and the word before. Accuracy jumped from 55% to 90%, against a most-frequent-sense baseline of 70%.',
+      life: [['📞', 'Voice and photos', 'Senses with glosses.'], ['📰', 'Ambiguous headlines', 'Red tape holds up bridge.'], ['🌲', 'Pine cone', 'Gloss overlap of two words.'], ['🎣', 'Bass: fish or guitar', 'Collocations decide.'], ['📖', 'One sense per discourse', 'A fishing article stays fishy.']],
+      tech: [['WordNet / NLTK', 'Senses, glosses, Lesk', ''], ['SemCor, Senseval', 'Sense-tagged corpora', ''], ['Yarowsky algorithm', 'Bootstrapping', ''], ['BERT nearest sense', 'Contextual WSD', '']],
+      map: [['Voice on the phone', 'Target word in context', ''], ['Photo + biography', 'Sense + gloss', ''], ['Things you both mentioned', 'Overlap', ''], ['Filler words', 'Stop words', ''], ['Best match', 'Chosen sense', '']],
+      reality: 'Fine-grained WordNet senses are hard even for people (inter-annotator agreement is around 75–80%), so many systems evaluate on coarser sense groups.'
+    },
+    C: {
+      intro: 'Lesk scores, the naive Bayes rule and Yarowsky’s heuristics.',
+      math: `<div class="formula">simplified Lesk: score(s) = |words(gloss<sub>s</sub> + examples<sub>s</sub>) ∩ words(context)| &nbsp;·&nbsp; ŝ = argmax score(s) &nbsp;·&nbsp; optionally drop stop words, weight by idf</div>
+        <div class="formula">original Lesk: score(s<sub>a</sub>, s<sub>b</sub>) = |gloss(s<sub>a</sub>) ∩ gloss(s<sub>b</sub>)| over all sense pairs</div>
+        <div class="formula">naive Bayes WSD: ŝ = argmax<sub>s</sub> P(s) Π<sub>j</sub> P(f<sub>j</sub> | s), P(f | s) = (count(f, s) + 1) / (count(s) + V) &nbsp;·&nbsp; Yarowsky: one sense per collocation, one sense per discourse</div>`,
+      diagram: {
+        w: 1100, h: 210, title: 'Approaches to WSD', desc: 'Dictionary overlap, supervised classifiers or bootstrapping from seeds.',
+        nodes: [['w', 10, 75, 160, 60, 'Word in context', 'pen, bank, bass', 'blue'], ['s', 210, 75, 160, 60, 'Sense inventory', 'WordNet synsets', 'blue'], ['k', 420, 10, 190, 60, 'Knowledge-based', 'Lesk overlap', 'purple'], ['u', 420, 140, 190, 60, 'Supervised', 'features + naive Bayes', 'amber'], ['b', 650, 140, 190, 60, 'Bootstrapping', 'Yarowsky seeds', 'amber'], ['c', 650, 10, 190, 60, 'Contextual', 'nearest BERT sense', 'purple'], ['e', 890, 75, 200, 60, 'Evaluate', 'vs most frequent sense', 'green']],
+        edges: [['w', 's', ''], ['s', 'k', ''], ['s', 'u', ''], ['u', 'b', 'few labels'], ['s', 'c', ''], ['k', 'e', ''], ['b', 'e', ''], ['c', 'e', '']]
+      },
+      legend: [['purple', 'Knowledge / embeddings'], ['amber', 'Learning'], ['green', 'Evaluation']]
+    },
+    D: {
+      intro: 'Pick the exam’s “pen” or the “bank” example, or type your own context sentence. Simplified Lesk highlights the overlapping words of each gloss, with and without stop words. Then come original Lesk on pine cone and a naive Bayes classifier for “bass”.',
+      whatif: 'Type “the pigs escaped from their pen on the farm”. Which sense wins, and does removing stop words help?',
+      reality: 'Lesk alone scores about 50–60% on all-words tasks; supervised and embedding-based systems reach about 80%.'
+    },
+    E: [
+      ['Senses', 'Glosses from WordNet.', 'Candidates.', 'pen#1 … pen#5', 'Word', 'Senses', 'Context.'],
+      ['Simplified Lesk', 'Count shared words.', 'Score senses.', 'pen#1 = 3', 'Context + glosses', 'Scores', 'Stop words.'],
+      ['Without stop words', 'Content words only.', 'Robustness check.', 'tie pen#1 / pen#5', 'Scores', 'Tie', 'Original Lesk.'],
+      ['Original Lesk', 'Gloss vs gloss.', 'Two words together.', 'pine¹ + cone³', 'Two words', 'Best pair', 'Supervised.'],
+      ['Supervised naive Bayes', 'Tagged examples.', 'Learn features.', 'bass: fish vs music', 'Labelled sentences', 'Classifier', 'Bootstrapping.'],
+      ['Bootstrapping & evaluation', 'Seeds, MFS baseline.', 'Few labels.', 'one sense per discourse', 'Seeds', 'Labels', 'Done.']
+    ],
+    F: [
+      { term: 'Word sense', alias: ['word sense', 'sense', 'homonymy', 'homonym', 'polysemy', 'polysemous', 'sense inventory'], def: 'One meaning of a word; homonyms are unrelated meanings sharing a form, polysemous senses are related.', purpose: 'Units WSD chooses between.', how: 'Listed in a dictionary or WordNet.', example: 'bank (river) vs bank (money) is homonymy.', related: 'WordNet', deep: '<p>Sense boundaries are fuzzy; granularity strongly affects scores.</p>' },
+      { term: 'WordNet synset and gloss', alias: ['wordnet', 'synset', 'gloss', 'definition', 'semcor'], def: 'A synset is a set of synonyms for one sense, with a gloss (definition) and examples.', purpose: 'Sense inventory and Lesk input.', how: 'Look up senses by word and POS.', example: 'pen#5: “a female swan”.', related: 'Lesk', deep: '<p>Synsets are linked by hypernymy, meronymy and other relations.</p>' },
+      { term: 'Simplified Lesk', alias: ['lesk', 'simplified lesk', 'gloss overlap', 'stop words', 'stopwords'], def: 'Choose the sense whose gloss and examples share the most words with the context.', purpose: 'Unsupervised WSD baseline.', how: 'Count distinct overlapping words, optionally without stop words.', example: '“ink leaked from a female journalist’s pen” → pen#1 (3).', related: 'Original Lesk', deep: '<p>Short glosses give few overlaps, so stop words can dominate; corpus Lesk adds tagged examples and idf weights.</p>' },
+      { term: 'Original Lesk', alias: ['original lesk', 'pine cone', 'lesk 1986'], def: 'Disambiguate two words together by the overlap of each pair of their glosses.', purpose: 'Knowledge-based joint WSD.', how: 'Score every sense pair; choose the best pair.', example: 'pine¹ and cone³ share evergreen and tree.', related: 'Simplified Lesk', deep: '<p>The number of pairs grows multiplicatively with more words, which is why simplified Lesk compares against the context instead.</p>' },
+      { term: 'Supervised WSD features', alias: ['collocational features', 'bag of words', 'bag-of-words', 'supervised wsd', 'lexical sample', 'all-words'], def: 'Collocational features are words / POS at fixed positions; bag-of-words features are content words in a window.', purpose: 'Input for a sense classifier.', how: 'Extract from sense-tagged training sentences.', example: 'w₋₁ = striped, window contains “fishing”.', related: 'Naive Bayes', deep: '<p>Lexical-sample tasks train one classifier per target word; all-words tasks need coverage of every word.</p>' },
+      { term: 'Yarowsky bootstrapping', alias: ['yarowsky', 'bootstrapping', 'one sense per discourse', 'one sense per collocation', 'semi-supervised'], def: 'Grow labelled data from a few seed collocations, retraining each round.', purpose: 'WSD with little annotation.', how: 'Seeds → label → learn new collocations → repeat.', example: '“fish” → bass¹, “play” → bass².', related: 'Self-training', deep: '<p>One sense per discourse lets a confident label spread to all occurrences in the same document.</p>' },
+      { term: 'WSD evaluation', alias: ['most frequent sense', 'mfs baseline', 'first sense', 'granularity', 'inter-annotator agreement'], def: 'Accuracy or F1 against gold senses, compared with the most-frequent-sense baseline.', purpose: 'Know whether a method helps.', how: 'Senseval / SemEval test sets.', example: 'MFS ≈ 65–70% on all-words English.', related: 'Granularity', deep: '<p>Coarse sense groupings raise both human agreement and system scores.</p>' }
+    ],
+    G: function () {
+      const N = VCS.nlp, P = N.DATA.pen, L1 = N.lesk(P.context, P.senses, { target: P.target }), L2 = N.lesk(P.context, P.senses, { stop: true, target: P.target });
+      const B = N.DATA.bank, Lb = N.lesk(B.context, B.senses, { stop: true, target: B.target }), LP = N.leskPair(N.DATA.pine, N.DATA.cone);
+      const NB = N.naiveBayes(BASS, 'i love the deep bass sound of the band'), NB2 = N.naiveBayes(BASS, 'we went fishing and caught bass in the lake');
+      return {
+        intro: 'The exam’s five senses of “pen”, the textbook “bank” example, original Lesk on pine cone, and naive Bayes on six sense-tagged “bass” sentences.',
+        steps: [
+          ['Simplified Lesk, all words', `<div class="calc">${L1.rows.map(r => `${r.id}: ${r.score} {${r.overlap.join(', ')}}`).join('<br>')}<br>→ ${L1.best}</div>`],
+          ['Simplified Lesk, no stop words', `<div class="calc">${L2.rows.map(r => `${r.id}: ${r.score} {${r.overlap.join(', ')}}`).join('<br>')}<br>→ tie: ${L2.ties.join(', ')}</div>`],
+          ['bank (gloss + examples, no stop words, target excluded)', `<div class="calc">${Lb.rows.map(r => `${r.id}: ${r.score} {${r.overlap.join(', ')}}`).join(' · ')} → ${Lb.best}</div>`],
+          ['Original Lesk: pine cone', `<div class="calc">${LP.slice(0, 3).map(x => `${x.a} + ${x.b}: ${x.score} {${x.overlap.join(', ')}}`).join('<br>')}</div>`],
+          ['Naive Bayes: “i love the deep bass sound of the band”', `<div class="calc">${NB.rows.map(r => `${r.c}: ${r.score.toExponential(3)} (${(100 * r.post).toFixed(1)}%)`).join(' · ')} → ${NB.best}</div>`],
+          ['Naive Bayes: “we went fishing and caught bass in the lake”', `<div class="calc">${NB2.rows.map(r => `${r.c}: ${(100 * r.post).toFixed(1)}%`).join(' · ')} → ${NB2.best}</div>`]
+        ],
+        result: `<p>With every word counted, Lesk picks ${L1.best}. Without stop words, pen#1 and pen#5 tie, so the decision came from “a” and “from”. Removing stop words is not enough on its own here: it exposes how thin the evidence is.</p>`,
+        interpret: 'Glosses are short, so overlaps are tiny and fragile. Adding example sentences, idf weighting or a trained classifier gives far more evidence.',
+        tryit: ['Context “the farmer kept the pigs in a pen”, ignoring stop words: which pen sense scores highest?', '<div class="calc">none overlap → fall back to the most frequent sense, <span class="hl">pen#1</span> (or add examples to the glosses)</div>'],
+        verify: { all: L1.rows.map(r => r.score), best: L1.best, nostop: L2.rows.map(r => r.score), ties: L2.ties, bank: Lb.rows.map(r => r.score), pine: [LP[0].a, LP[0].b, LP[0].score], nb: [NB.best, NB2.best] }
+      };
+    },
+    H: {
+      tables: [
+        { title: 'Lesk scores for “ink leaked from a female journalist’s pen”', head: ['Sense', 'Gloss', 'All words', 'No stop words'], rows: [['pen#1', 'a writing implement with a point from which ink flows', '3 (a, from, ink)', '1 (ink)'], ['pen#2', 'an enclosure for confining livestock', '0', '0'], ['pen#3', 'a portable enclosure in which babies may be left to play', '1 (a)', '0'], ['pen#4', 'a correctional institution for those convicted of major crimes', '1 (a)', '0'], ['pen#5', 'a female swan', '2 (a, female)', '1 (female)']] },
+        { title: 'WSD approaches', head: ['Approach', 'Needs', 'Strength', 'Weakness'], rows: [['Simplified Lesk', 'Dictionary glosses', 'No training data', 'Few overlaps'], ['Supervised (naive Bayes)', 'Sense-tagged corpus', 'Accurate', 'Annotation cost'], ['Yarowsky bootstrapping', 'A few seeds', 'Little labelling', 'Seeds can drift'], ['Contextual embeddings', 'Tagged examples + BERT', 'State of the art', 'Compute']] }
+      ],
+      choose: { options: ['Simplified Lesk', 'Naive Bayes', 'Yarowsky bootstrapping'], questions: [['No tagged data, only WordNet', [3, 0, 1], [1, 0, 0], 'Gloss overlap.'], ['600 tagged sentences for one word', [0, 3, 1], [0, 1, 0], 'Supervised.'], ['A large untagged corpus and two seed words', [0, 1, 3], [0, 0, 1], 'Bootstrapping.']] }
+    },
+    I: {
+      adv: [['Lesk needs no training', 'Only a dictionary.'], ['Supervised is accurate', 'Learns real cues.'], ['Bootstrapping is cheap', 'Seeds only.'], ['Clear evaluation', 'Gold sense tags.']],
+      dis: [['Short glosses', 'Sparse overlaps.'], ['Annotation cost', 'Per word for lexical sample.'], ['Granularity', 'Fine senses are hard even for people.']],
+      lim: [['Stop words', 'Can decide Lesk unfairly.'], ['Domain shift', 'Sense frequencies change.'], ['MFS baseline', 'Hard to beat.']],
+      apps: [['Machine translation', ''], ['Search relevance', ''], ['Entity linking', ''], ['Lexicography', '']]
+    },
+    J: {
+      defs: [['WSD', `Choosing the ${kw('intended sense')} of a word in context.`], ['Simplified Lesk', `Pick the sense with ${kw('most gloss words in common')} with the context.`], ['One sense per discourse', `A word ${kw('keeps one sense')} throughout a document.`]],
+      two: [['Homonymy vs polysemy?', '<p>Unrelated meanings sharing a form vs related meanings.</p>'], ['Why remove stop words in Lesk?', '<p>They overlap with every gloss and carry no sense information.</p>'], ['What is the MFS baseline?', '<p>Always choose the most frequent sense (WordNet’s first).</p>']],
+      five: [['Run simplified Lesk for “pen” in “ink leaked from a female journalist’s pen”, with and without stop words.', '<p>3, 0, 1, 1, 2 → pen#1; without: 1, 0, 0, 0, 1 → tie pen#1 / pen#5.</p>'], ['Describe Yarowsky’s algorithm.', '<p>Seed collocations, label, learn a decision list, repeat; one sense per collocation and per discourse.</p>']],
+      ten: [['Compare knowledge-based, supervised and semi-supervised WSD with examples, and discuss evaluation.', '<p>Full answer.</p>']],
+      numerical: [['Gloss “a female swan” vs “ink leaked from a female journalist’s pen”: overlap with stop words?', '<div class="calc">{a, female} = <span class="hl">2</span></div>'], ['Same without stop words?', '<div class="calc">{female} = <span class="hl">1</span></div>'], ['70 of 100 test instances use sense 1: MFS accuracy?', '<div class="calc"><span class="hl">70%</span></div>']],
+      marks: '<ul class="mb-0"><li>Senses and WordNet: 2.</li><li>Lesk worked example: 4.</li><li>Supervised / bootstrapping: 3.</li><li>Evaluation: 1.</li></ul>',
+      keywords: ['word sense', 'homonymy', 'polysemy', 'WordNet', 'synset', 'gloss', 'lexical sample', 'all-words', 'original Lesk', 'simplified Lesk', 'stop words', 'corpus Lesk', 'collocational features', 'bag-of-words', 'naive Bayes', 'Yarowsky', 'one sense per collocation', 'one sense per discourse', 'most frequent sense', 'granularity']
+    },
+    K: [
+      { t: 'num', q: 'Simplified Lesk (all words): overlap of pen#1 “a writing implement with a point from which ink flows” with “ink leaked from a female journalist’s pen”?', a: 3, tol: 0, why: 'a, from, ink.' },
+      { t: 'num', q: 'Same example without stop words: score of pen#5 “a female swan”?', a: 1, tol: 0, why: 'female.' },
+      { t: 'mcq', q: 'Without stop words, which sense ties with pen#1?', o: ['pen#5', 'pen#2', 'pen#3', 'pen#4'], a: 0, why: 'female vs ink.', no: [null, '0.', '0.', '0.'] },
+      { t: 'tf', q: 'True or false: in the pen example, removing stop words gave a clearer decision.', a: false, why: 'It produced a tie.' },
+      { t: 'mcq', q: 'Which resources are commonly used in WSD?', o: ['Semantic networks such as WordNet and sense-tagged corpora', 'Image datasets', 'Speech recordings only', 'Compiler grammars'], a: 0, why: 'Knowledge bases and corpora.', no: [null, 'No.', 'No.', 'No.'] },
+      { t: 'mcq', q: 'Original Lesk disambiguates “pine cone” by…', o: ['Overlap between pine’s and cone’s glosses', 'Counting context words', 'A naive Bayes classifier', 'Word embeddings'], a: 0, why: 'Gloss vs gloss.', no: [null, 'Simplified Lesk.', 'Supervised.', 'Modern.'] },
+      { t: 'fill', q: 'Yarowsky’s heuristic: one sense per ____ (a document).', a: ['discourse'], why: 'And one sense per collocation.' },
+      { t: 'match', q: 'Match the method to what it needs.', o: [['Simplified Lesk', 'Dictionary glosses'], ['Naive Bayes WSD', 'Sense-tagged training data'], ['Yarowsky', 'A few seed collocations'], ['MFS baseline', 'Sense frequencies']], why: 'Resources.' },
+      { t: 'order', q: 'Order simplified Lesk.', o: ['Collect the context words', 'Look up each sense’s gloss and examples', 'Optionally remove stop words', 'Count overlapping words per sense', 'Choose the highest-scoring sense'], why: 'Algorithm.' },
+      { t: 'scn', q: 'All senses score 0 with simplified Lesk. What should the system do?', o: ['Back off to the most frequent sense', 'Choose randomly every time', 'Return no answer always', 'Pick the longest gloss'], a: 0, why: 'MFS is a strong default.', no: [null, 'Worse than MFS.', 'Unhelpful.', 'Arbitrary.'] },
+      { t: 'mcq', q: '“bank” (river) vs “bank” (financial institution) is an example of…', o: ['Homonymy', 'Polysemy', 'Synonymy', 'Hypernymy'], a: 0, why: 'Unrelated meanings.', no: [null, 'Related senses.', 'Same meaning, different words.', 'Is-a relation.'] }
+    ],
+    L: { scenario: 'Disambiguate “pen” in “ink leaked from a female journalist’s pen” and discuss alternatives.', model: '<p>“WordNet lists five senses. <b>Simplified Lesk</b> counts the distinct words each gloss shares with the sentence. pen#1, ‘a writing implement with a point from which ink flows’, shares a, from and ink, for 3. pen#2 shares 0, pen#3 and pen#4 share only ‘a’ for 1, and pen#5, ‘a female swan’, shares a and female for 2. So pen#1 is chosen. Without <b>stop words</b> the scores are 1, 0, 0, 0, 1: pen#1 (ink) ties with pen#5 (female), so the first answer rested on ‘a’ and ‘from’. Removing stop words is still right in principle, but glosses are too short. Better evidence comes from adding WordNet examples (corpus Lesk), training a <b>naive Bayes</b> classifier on collocational and bag-of-words features, or <b>bootstrapping</b> (Yarowsky) from seeds with one sense per collocation and per discourse. Every method should be compared with the <b>most-frequent-sense</b> baseline.”</p>', checklist: ['Senses from WordNet', 'Overlap counts', 'Choose pen#1', 'Redo without stop words', 'Tie and interpretation', 'Supervised / bootstrapping', 'MFS baseline'] },
+    M: {
+      myths: [['Removing stop words always improves Lesk.', 'It can produce ties when glosses are short.', ''], ['WSD is solved by dictionaries.', 'Lesk alone is weak.', ''], ['Every word has a clear set of senses.', 'Granularity is debated.', ''], ['The target word should be counted.', 'Exclude it from the overlap.', ''], ['Supervised WSD needs no baseline.', 'Always compare with MFS.', '']],
+      sheet: { def: 'Choose the intended sense of a word in context.', flow: 'senses → Lesk / classifier / bootstrapping → sense → evaluate vs MFS', points: ['Homonymy vs polysemy.', 'Simplified Lesk: gloss ∩ context.', 'Stop words change scores.', 'Original Lesk: gloss ∩ gloss.', 'NB with collocation and BoW features.', 'Yarowsky: one sense per discourse.'], keywords: ['Lesk', 'WordNet', 'Yarowsky', 'MFS'], formula: 'ŝ = argmax |gloss(s) ∩ context|' }
+    }
+  });
+})();
