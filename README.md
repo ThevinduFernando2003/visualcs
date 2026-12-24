@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-215-6366f1)
+![Topics](https://img.shields.io/badge/topics-223-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **215 topics, 11 subjects, 47 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **223 topics, 11 subjects, 48 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **2285 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **2372 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
@@ -84,6 +84,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🖥️ Computer Systems | Digital Logic | [Combinational Logic & K-Maps](topics/computer-systems/combinational-logic.html) · [Binary Adders & 2’s Complement](topics/computer-systems/binary-adders.html) · [Latches, Flip-Flops & Counters](topics/computer-systems/sequential-logic.html) · [Build a 4-bit Nanoprocessor](topics/computer-systems/nanoprocessor.html) |
 |  | Computer Architecture | [RISC-V Instruction Set & Addressing](topics/computer-systems/risc-v-isa.html) · [Pipelining & Hazards](topics/computer-systems/pipelining.html) · [Branch Prediction (2-bit & gshare)](topics/computer-systems/branch-prediction.html) · [Cache Memory](topics/computer-systems/cache-memory.html) · [CPU Performance & Benchmarking](topics/computer-systems/cpu-performance.html) |
 |  | Operating Systems | [CPU Scheduling](topics/computer-systems/cpu-scheduling.html) · [Process Synchronisation & Semaphores](topics/computer-systems/process-synchronization.html) · [Deadlocks & the Banker’s Algorithm](topics/computer-systems/deadlocks.html) · [Virtual Memory & Page Replacement](topics/computer-systems/virtual-memory.html) |
+|  | Parallel & Concurrent Programming | [Speedup Laws: Amdahl, Gustafson & Efficiency](topics/computer-systems/parallel-speedup.html) · [Mutual Exclusion: Dekker, Peterson & Bakery](topics/computer-systems/mutual-exclusion-algorithms.html) · [Shared Memory: Pthreads & OpenMP](topics/computer-systems/pthreads-openmp.html) · [Monitors & Condition Variables](topics/computer-systems/monitors-condition-variables.html) · [GPU Programming with CUDA](topics/computer-systems/gpu-cuda.html) · [MPI: Message Passing & Collectives](topics/computer-systems/mpi-message-passing.html) · [Concurrent Data Structures: CAS & Lock-Free Queues](topics/computer-systems/concurrent-data-structures.html) · [Parallel Design Patterns: PCAM, Pipelines & Load Balancing](topics/computer-systems/parallel-design-patterns.html) |
 |  | Embedded Systems & IoT | [IoT Architecture: Edge, Fog & Cloud](topics/iot/iot-architecture.html) · [GPIO, Pull-ups & Switch Debouncing](topics/iot/gpio-debouncing.html) · [Timers, Interrupts & PWM](topics/iot/timers-pwm.html) · [Analog-to-Digital Conversion (ADC)](topics/iot/adc-conversion.html) · [Serial Buses: UART, I²C, SPI & CAN](topics/iot/serial-buses.html) · [MQTT: Publish/Subscribe for IoT](topics/iot/mqtt.html) · [Sensors: Characteristics, Calibration & Reliability](topics/iot/sensors-reliability.html) · [Low-Power Design & Battery Life](topics/iot/iot-power.html) |
 | 🔤 Programming Languages & Compilers | Scanning & Parsing | [Lexical Analysis: Regex → NFA → DFA → Scanner](topics/languages-compilers/lexical-analysis.html) · [Grammars, Derivations, Parse Trees & Ambiguity](topics/languages-compilers/cfg-derivations.html) · [LL(1) Parsing: FIRST, FOLLOW & Parse Tables](topics/languages-compilers/ll1-parsing.html) · [Recursive-Descent Parsing](topics/languages-compilers/recursive-descent.html) |
 |  | Syntax Trees & Semantics | [Building Abstract Syntax Trees (Stack of Trees)](topics/languages-compilers/ast-construction.html) · [Attribute Grammars & Evaluation Order](topics/languages-compilers/attribute-grammars.html) |

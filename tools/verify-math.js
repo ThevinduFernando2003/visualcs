@@ -947,5 +947,40 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { const a = Array.from({ length: 300 }, (_, i) => (i * 7919) % 1000), s = PD.msort(a, true).s; eq('parallel merge sort sorts', s.join(), a.slice().sort((x, y) => x - y).join()); eq('Hillis–Steele inclusive scan', PD.scanHS([3, 1, 7, 0, 4, 1, 6, 3]).out, [3, 4, 11, 11, 15, 16, 22, 25]); eq('Blelloch exclusive scan', PD.scanBlelloch([3, 1, 7, 0, 4, 1, 6, 3]).out, [0, 3, 4, 11, 11, 15, 16, 22]); eq('reduction of 1024: 1023 ops, 10 steps', [PD.reduce(Array(1024).fill(1)).ops, PD.reduce(Array(1024).fill(1)).steps], [1023, 10]); }
 }
 
+// Parallel & concurrent programming — Amdahl/Gustafson, mutual exclusion model checking, OpenMP schedules, monitors, CUDA, MPI collectives, CAS and lock-free queues, design patterns
+{
+  const SU = VCS.speedup, MX = VCS.mutex, OM = VCS.omp, MO = VCS.monitor, CU = VCS.cuda, MP = VCS.mpi, CD = VCS.cds, PP = VCS.ppat;
+  eq('Amdahl n=10 for p = .6 .8 .9 .99', [0.6, 0.8, 0.9, 0.99].map(p => +SU.amdahl(p, 10).toFixed(2)), [2.17, 3.57, 5.26, 9.17]);
+  close('Amdahl ceiling 5% serial = 20', SU.ceiling(0.95), 20, 1e-9); close('Gustafson s=.05, n=64', SU.gustafson(0.05, 64), 60.85, 1e-9);
+  close('Karp–Flatt recovers the serial fraction 0.1', SU.karpFlatt(SU.amdahl(0.9, 10), 10), 0.1, 1e-12); close('p=.9 needs 36 processors for S=8', SU.needed(0.9, 8), 36, 1e-9);
+  { const R = Object.fromEntries(MX.PROTOCOLS.map(P => { const c = MX.check(P); return [P.id, [c.mutex, c.deadlockFree, c.starvationFree, c.aloneOK]]; }));
+    eq('attempt 1: fails only without contention', R.attempt1, [true, true, true, false]); eq('attempt 2: not mutually exclusive', R.attempt2[0], false);
+    eq('attempt 3: safe but deadlocks', R.attempt3.slice(0, 2), [true, false]); eq('attempt 4: safe, deadlock-free, livelock', R.attempt4.slice(0, 3), [true, true, false]);
+    eq('Dekker correct', R.dekker, [true, true, true, true]); eq('Peterson correct', R.peterson, [true, true, true, true]); }
+  eq('bakery tickets for arrivals 2,0,3,1', MX.bakery([2, 0, 3, 1]), [[2, 1], [0, 2], [3, 3], [1, 4]]);
+  eq('lost updates, 1 increment each: x=1 in 18, x=2 in 2 of 20', OM.lostUpdates(1), { 1: 18, 2: 2 });
+  eq('lost updates, 2 each (matches brute force in Python)', OM.lostUpdates(2), { 2: 702, 3: 216, 4: 6 });
+  eq('triangular loop N=24 P=4: static 129, static,2 93, dynamic,2 93, guided 84', [['static', 0], ['static', 2], ['dynamic', 2], ['guided', 1]].map(([k, c]) => OM.schedule(k, 24, 4, c, i => i + 1).makespan), [129, 93, 93, 84]);
+  close('trapezoid x² on [0,3], n=12 = 9.03125', OM.trapezoid(x => x * x, 0, 3, 12, 4).total, 9.03125, 1e-12);
+  eq('rwlock vs mutex finishing times', [OM.rwlock([['R', 0, 4], ['R', 1, 4], ['W', 2, 3], ['R', 3, 2], ['R', 4, 2]]).done, OM.rwlock([['R', 0, 4], ['R', 1, 4], ['W', 2, 3], ['R', 3, 2], ['R', 4, 2]], true).done], [10, 15]);
+  eq('monitor: SC+if errors, SC+while and SX+if do not', [['SC', 'if'], ['SC', 'while'], ['SX', 'if']].map(([d, g]) => !!MO.simulate(MO.SCENARIO, 1, d, g).error), [true, false, false]);
+  eq('monitor SC+if takes from empty buffer at t3 (count −1)', MO.simulate(MO.SCENARIO, 1, 'SC', 'if').error, { t: 3, who: 'C1', count: -1 });
+  eq('CUDA: 1000 elements / 256 → 4 blocks, 24 idle', [CU.launch(1000, 256).blocks, CU.launch(1000, 256).idle], [4, 24]);
+  { const g = CU.grid2d(3, 2, 4, 3), t = g.out.find(o => o.bxi === 2 && o.byi === 1 && o.tx === 1 && o.ty === 2); eq('CUDA 3×2 grid of 4×3 blocks: 72 threads, thread → (9,5), linear 69', [g.total, t.x, t.y, t.lin], [72, 9, 5, 69]); }
+  eq('divergence efficiencies', Object.keys(CU.PREDICATES).map(p => CU.divergence(p, 64, 10, 10).efficiency.toFixed(3)), ['0.500', '0.667', '1.000']);
+  eq('coalescing segments for strides 1, 2, 32 and offset 1', [CU.coalesce(1).segments, CU.coalesce(2).segments, CU.coalesce(32).segments, CU.coalesce(1, 1).segments], [1, 2, 32, 2]);
+  close('peak GFLOPS 448 × 1 × 1.15', CU.gflops(448, 1, 1.15), 515.2, 1e-9); eq('vector add never pays to offload', [1e3, 1e6, 1e9].some(n => CU.vecadd(n).wins), false);
+  { const T = MP.treeReduce(MP.VALS); eq('MPI tree sum of 5 2 −1 −3 6 5 −7 2', [T.sum, T.rounds, T.messages, T.steps[0].vals], [9, 3, 7, [7, 2, -4, -3, 11, 5, -5, 2]]); }
+  eq('butterfly: all ranks hold 9 after 3 rounds, 24 messages', [MP.butterfly(MP.VALS).vals, MP.butterfly(MP.VALS).messages], [[9, 9, 9, 9, 9, 9, 9, 9], 24]);
+  eq('block / cyclic / block-cyclic of 12 on 3', ['block', 'cyclic', 'bc'].map(k => MP.distribute(12, 3, k, 2).join('')), ['000011112222', '012012012012', '001122001122']);
+  close('MPI trapezoid x³ on [0,2] converges to 4', MP.trapezoid(x => x ** 3, 0, 2, 1024, 4).total, 4, 1e-5);
+  eq('CAS counter, no backoff: P(P+1)/2 attempts', [2, 8, 32].map(p => CD.casCounter(p, 1, false).attempts), [3, 36, 528]);
+  { const Q = CD.msQueue(CD.SCENARIO.ops, CD.SCENARIO.schedule); eq('Michael–Scott: helping, final a→b, T3 gets a, T1 tail CAS fails', [Q.chain, Q.head, Q.tail, Q.results.T3, Q.log[7].ok], [['a', 'b'], 'a', 'b', 'a', false]); }
+  eq('loop dependences', PP.LOOPS.map(l => PP.loopDeps(l.write, l.reads).parallel), [true, true, false]);
+  { const p = PP.primes(20000, 4); eq('primes ≤ 20000 split into blocks total 2262', p.stat.reduce((s, x) => s + x.primes, 0), 2262); eq('dynamic beats static on primes', p.dynamicSpan < p.staticSpan, true); }
+  eq('pipeline 4,1,3 × 6 files: serial 48, piped 28, read/write ×2 17, sort ×2 28', [PP.pipeline([4, 1, 3], 6).serial, PP.pipeline([4, 1, 3], 6).total, PP.pipeline([4, 1, 3], 6, [2, 1, 2]).total, PP.pipeline([4, 1, 3], 6, [1, 2, 1]).total], [48, 28, 17, 28]);
+  eq('word count', PP.wordCount(['the cat sat', 'the dog sat', 'the cat ran']).counts, { the: 3, cat: 2, sat: 2, dog: 1, ran: 1 });
+  close('Monte Carlo π within 0.02', PP.monteCarlo(4, 25000).pi, Math.PI, 0.02);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
