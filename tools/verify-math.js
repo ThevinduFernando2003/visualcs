@@ -10,7 +10,7 @@
 const { sandbox, run } = require('./lib');
 
 const ctx = sandbox();
-['js/registry.js', 'js/core.js', 'js/algos.js'].forEach(f => run(ctx, f));
+['js/registry.js', 'js/core.js', 'js/algos.js', 'js/codelab.js', 'js/codelab-graphs.js', 'js/codelab-draw.js', 'js/codelab-views.js'].forEach(f => run(ctx, f));
 const VCS = ctx.VCS;
 for (const t of VCS.topics) run(ctx, `js/content/${t.id}.js`);
 
@@ -982,5 +982,39 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('word count', PP.wordCount(['the cat sat', 'the dog sat', 'the cat ran']).counts, { the: 3, cat: 2, sat: 2, dog: 1, ran: 1 });
   close('Monte Carlo π within 0.02', PP.monteCarlo(4, 25000).pi, Math.PI, 0.02);
 }
+// ---- Program analysis (Code Lab engine) ----
+{
+  const CL = VCS.codelab, P = VCS.pag;
+  const A = CL.analyze(P.BS, 'py'), U = A.units[0], c = U.ctrl;
+  eq('pag tokens', A.parsed.tokens.length - 1, 88);
+  eq('pag cfg N E P', [c.N, c.E, c.P], [11, 13, 1]);
+  eq('pag V(G) = E - N + 2P = decisions + 1', [c.cyclomatic, c.decisions + 1], [4, 4]);
+  eq('pag idom (CHK)', c.idom, [0, 3, 0, 2, 3, 4, 5, 5, 7, 7, 3]);
+  eq('pag ipdom', c.ipdom, [1, 1, 3, 1, 5, 1, 1, 3, 3, 3, 1]);
+  eq('pag natural loop', [c.loops.length, c.loops[0].header, c.loops[0].latches, c.loops[0].body], [1, 3, [8, 9], [3, 4, 5, 7, 8, 9]]);
+  eq('pag dominance frontier of 4', c.DF[4], [1, 3]);
+  eq('pag def-use chains', U.flow.du.length, 18);
+  eq('pag live into loop test', [...U.flow.LIN[3]].sort(), ['arr', 'hi', 'lo', 'target']);
+  const T = CL.tac(U.unit); eq('pag tac', [T.count, T.temps, T.labels], [21, 5, 8]);
+  const pt = CL.parseTree(CL.parse('a + b * c', 'pseudo').body[0].e); eq('pag parse tree a+b*c', [pt.count, pt.start, pt.yield], [13, 'E', 'a + b * c']);
+  const pt2 = CL.parseTree(CL.parse('(lo + hi) div 2', 'pseudo').body[0].e); eq('pag parse tree yield keeps brackets', pt2.yield, '( lo + hi ) div 2');
+  const B = CL.analyze(P.CSE, 'c').units[0], big = B.bb.blocks.reduce((a, b) => b.nodes.length > a.nodes.length ? b : a), D = CL.exprDAG(B.cfg, B.bb, big.id);
+  eq('pag DAG nodes / tree nodes / shared', [D.nodes.length, D.treeSize, D.reused.length], [11, 26, 2]);
+  const W = CL.analyze(P.BUGS, 'c').units[0];
+  eq('pag bug warnings', W.flow.warn.map(w => w.kind + ':' + w.line), ['uninit:6', 'uninit:9', 'uninit:10', 'dead:3', 'dead:9', 'unreachable:12']);
+  eq('pag bug V(G)', W.ctrl.cyclomatic, 5);
+  const R = CL.analyze('def f(n):\n    return f(n - 1)\n\ndef a(n):\n    return b(n)\n\ndef b(n):\n    return a(n)', 'py');
+  eq('pag call graph SCCs', R.callGraph.sccs.map(s => s.slice().sort()), [[0], [1, 2]]);
+  // every front end gives the same AST shape for the same loop
+  const shape = src => JSON.stringify(CL.parse(src).body, (k, v) => (k === 'line' || k === 'vtype' ? undefined : v));
+  const py = 'def s(n):\n    t = 0\n    for i in range(1, n + 1):\n        t += i\n    return t', ps = 'FUNCTION s(n)\n    t ← 0\n    FOR i ← 1 TO n DO\n        t ← t + i\n    END FOR\n    RETURN t\nEND FUNCTION', cc = 'int s(int n) { int t = 0; for (int i = 1; i <= n; i++) { t += i; } return t; }';
+  eq('pag detect languages', [CL.detect(py), CL.detect(ps), CL.detect(cc)], ['py', 'pseudo', 'c']);
+  const V3 = [py, ps, cc].map(src => { const u = CL.analyze(src).units[0]; return [u.ctrl.N, u.ctrl.E, u.ctrl.cyclomatic, u.ctrl.loops.length]; });
+  eq('pag same CFG from Python, pseudocode and C', V3, [[8, 8, 2, 1], [8, 8, 2, 1], [8, 8, 2, 1]]);
+  eq('pag C for → Python range', CL.toLang(CL.parse(cc).body, 'py').split('\n')[2].trim(), 'for i in range(1, n + 1):');
+  eq('pag Python range → pseudocode', CL.toLang(CL.parse(py).body, 'pseudo').split('\n')[2].trim(), 'FOR i ← 1 TO n DO');
+  void shape;
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

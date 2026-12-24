@@ -23,6 +23,7 @@
         <a href="${VCS.url('index.html')}" class="${page === 'home' ? 'active' : ''}">${L('Library')}</a>
         <a href="${VCS.url('subjects.html')}" class="${page === 'subjects' ? 'active' : ''}">${L('Subjects')}</a>
         <a href="${VCS.url('concept-map.html')}" class="${page === 'map' ? 'active' : ''}">${L('Concept Map')}</a>
+        <a href="${VCS.url('code-lab.html')}" class="${page === 'codelab' ? 'active' : ''}">${L('Code Lab')}</a>
         <a href="${VCS.url('glossary.html')}" class="${page === 'glossary' ? 'active' : ''}">${L('Glossary')}</a>
         <a href="${VCS.url('mock-exam.html')}" class="${page === 'mock' ? 'active' : ''}">${L('Mock Exam')}</a>
         <a href="${VCS.url('cheatsheets.html')}" class="${page === 'cheats' ? 'active' : ''}">${L('Cheat Sheets')}</a>
@@ -160,7 +161,7 @@
     if (wrap && !wrap.querySelector('.site-foot')) {
       wrap.append(h('footer', { class: 'site-foot no-print' }, `
         <span>VisualCS — an open, offline-first visual textbook. Code MIT · content CC BY-SA 4.0.</span>
-        <span><a href="${VCS.url('index.html')}">Library</a> · <a href="${VCS.url('concept-map.html')}">Concept map</a> ·
+        <span><a href="${VCS.url('index.html')}">Library</a> · <a href="${VCS.url('concept-map.html')}">Concept map</a> · <a href="${VCS.url('code-lab.html')}">Code Lab</a> ·
         <a href="${VCS.url('glossary.html')}">Glossary</a> · <a href="${VCS.url('about.html')}">About & contribute</a> · Press <kbd>/</kbd> to search</span>`));
     }
     const main = document.querySelector('.vcs-main');

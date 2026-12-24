@@ -217,6 +217,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
   font-weight: 600;
   font-size: .92rem;
 }
+.vcs-top-links a { white-space: nowrap; }
+@media (max-width: 1480px) { .vcs-top-links { gap: .1rem; } .vcs-top-links a { padding: .4rem .45rem; font-size: .86rem; } }
+@media (max-width: 1240px) { .vcs-search-btn .lbl, .vcs-search-btn kbd { display: none; } }
 .vcs-top-links a:hover, .vcs-top-links a.active { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .vcs-menu-btn { display: inline-grid; }
 @media (min-width: 1001px) {

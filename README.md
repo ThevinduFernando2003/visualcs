@@ -6,7 +6,7 @@
 
 **An interactive visual textbook and exam-prep library for computer science. Free, open source, no install, works offline.**
 
-[**▶ Open the live site**](https://thevindufernando2003.github.io/visualcs/) · [Concept map](https://thevindufernando2003.github.io/visualcs/concept-map.html) · [Mock exam](https://thevindufernando2003.github.io/visualcs/mock-exam.html) · [Cheat sheets](https://thevindufernando2003.github.io/visualcs/cheatsheets.html)
+[**▶ Open the live site**](https://thevindufernando2003.github.io/visualcs/) · [Concept map](https://thevindufernando2003.github.io/visualcs/concept-map.html) · [Code Lab](https://thevindufernando2003.github.io/visualcs/code-lab.html) · [Mock exam](https://thevindufernando2003.github.io/visualcs/mock-exam.html) · [Cheat sheets](https://thevindufernando2003.github.io/visualcs/cheatsheets.html)
 
 🌐 **Live site:** https://thevindufernando2003.github.io/visualcs/
 
@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-223-6366f1)
+![Topics](https://img.shields.io/badge/topics-224-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,12 +42,13 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **223 topics, 11 subjects, 48 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **224 topics, 11 subjects, 48 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **2372 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **2384 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
+| 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
 | 🌏 **Sinhala & Tamil** | Interface, section headings and core glossary terms, always shown alongside the English term |
@@ -68,7 +69,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Operations Research | [The Simplex Method: Tableaux, Big-M, Two-Phase & Dual Simplex](topics/mathematics/simplex-method.html) · [LP Duality & Sensitivity Analysis](topics/mathematics/lp-duality-sensitivity.html) · [Integer Programming & Branch and Bound](topics/mathematics/integer-programming.html) · [Transportation & Transshipment Problems](topics/mathematics/transportation-problem.html) · [Assignment Problem: The Hungarian Method](topics/mathematics/assignment-problem.html) · [Maximum Flow & Minimum Cut](topics/algorithms-theory/max-flow.html) |
 |  | Graph Theory | [Graphs: Matrices, Walks & Isomorphism](topics/algorithms-theory/graph-representations.html) · [Euler Circuits & the Chinese Postman](topics/algorithms-theory/euler-paths.html) · [Hamiltonian Cycles & the Travelling Salesman](topics/algorithms-theory/hamiltonian-tsp.html) · [Graph Colouring & Chromatic Polynomials](topics/algorithms-theory/graph-coloring.html) · [Shortest Paths: Dijkstra & Bellman–Ford](topics/algorithms-theory/shortest-paths.html) · [Trees & Minimum Spanning Trees](topics/algorithms-theory/minimum-spanning-trees.html) · [Rooted Trees, BSTs & Traversals](topics/algorithms-theory/binary-trees.html) |
 | 🧭 Algorithms & Data Structures | Advanced Algorithms & Data Structures | [Treaps: Randomised Search Trees](topics/algorithms-theory/treaps.html) · [Red-Black Trees](topics/algorithms-theory/red-black-trees.html) · [B-Trees for Disk Storage](topics/algorithms-theory/b-trees.html) · [Splay Trees](topics/algorithms-theory/splay-trees.html) · [Binary Decision Diagrams](topics/algorithms-theory/binary-decision-diagrams.html) · [Amortised Analysis](topics/algorithms-theory/amortized-analysis.html) · [Randomised Algorithms](topics/algorithms-theory/randomized-algorithms.html) · [Dynamic Programming](topics/algorithms-theory/dynamic-programming.html) · [All-Pairs Shortest Paths](topics/algorithms-theory/all-pairs-shortest-paths.html) · [Independent Sets & Balanced Colouring](topics/algorithms-theory/independent-sets.html) · [Triangle Counting & Clustering](topics/algorithms-theory/triangle-counting.html) · [Multithreaded Algorithms: Work & Span](topics/algorithms-theory/multithreaded-algorithms.html) · [Parallel Merge Sort, Matrix Multiply & Scan](topics/algorithms-theory/parallel-divide-and-conquer.html) |
-|  | Theory of Computation | [Finite Automata: Products, Minimisation & Myhill–Nerode](topics/algorithms-theory/finite-automata-theory.html) · [Pushdown Automata: Stacks, Nondeterminism & CFG → PDA](topics/algorithms-theory/pushdown-automata.html) · [Chomsky Normal Form & the CYK Algorithm](topics/algorithms-theory/cnf-cyk.html) · [Turing Machines: Tapes, Runs & Universality](topics/algorithms-theory/turing-machines.html) · [Decidability: The Halting Problem, Reductions & Rice](topics/algorithms-theory/decidability.html) |
+|  | Theory of Computation | [Finite Automata: Products, Minimisation & Myhill–Nerode](topics/algorithms-theory/finite-automata-theory.html) · [Pushdown Automata: Stacks, Nondeterminism & CFG → PDA](topics/algorithms-theory/pushdown-automata.html) · [Chomsky Normal Form & the CYK Algorithm](topics/algorithms-theory/cnf-cyk.html) · [Turing Machines: Tapes, Runs & Universality](topics/algorithms-theory/turing-machines.html) · [Decidability: The Halting Problem, Reductions & Rice](topics/algorithms-theory/decidability.html) · [Program Analysis: Parse Trees, ASTs, CFGs & Call Graphs](topics/algorithms-theory/program-analysis-graphs.html) |
 | 📊 Data Science | Data Preparation | [Data Cleaning & Pre-processing](topics/data-science/data-preprocessing.html) |
 |  | Exploration & Visualisation | [Data Visualisation & Dashboards](topics/data-science/data-visualization.html) |
 |  | Visualisation Design | [What, Why, How & the Nested Model](topics/data-science/vis-analysis-framework.html) · [Visual Perception for Visualisation](topics/data-science/visual-perception.html) · [Charts for Tables: Keys & Values](topics/data-science/tabular-idioms.html) · [Network, Tree & Map Visualisation](topics/data-science/network-spatial-vis.html) · [Interaction & Multiple Views](topics/data-science/interactive-views.html) · [Design Principles: Tufte & van Wijk](topics/data-science/vis-design-principles.html) |
@@ -146,10 +147,11 @@ Everything works offline: no `fetch()`, no CDN, no fonts to download, no trackin
 ## How it’s built
 
 ```
-index.html, dashboard.html, concept-map.html, glossary.html, mock-exam.html, cheatsheets.html, about.html, 404.html
+index.html, dashboard.html, concept-map.html, code-lab.html, glossary.html, mock-exam.html, cheatsheets.html, about.html, 404.html
 css/   style.css · components.css · animations.css · print.css
 js/    registry.js (single source of truth) · core.js · navigation.js · search.js · i18n.js
        stepper.js (timeline + SVG flow engine) · plot.js (canvas kit) · algos.js · quiz.js · topic.js
+       codelab.js (lexer + parsers) · codelab-graphs.js (CFG, dominators, data flow, TAC) · codelab-draw.js (graph and tree layout) · codelab-views.js · code-lab.js
        content/<topic>.js (sections A–M as data) · viz/<topic>.js (the simulation)
 topics/<category>/<topic>.html (generated shells with SEO + Open Graph + JSON-LD)
 tools/ build-pages · check-topics · check-links · verify-math · smoke-test (headless Chrome) · make-og

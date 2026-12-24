@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code Lab — turn any code into a parse tree, AST, CFG, call graph and pseudocode | VisualCS</title>
+  <meta name="description" content="Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, abstract syntax tree, control-flow graph, flowchart, basic blocks, dominator tree, data-flow and dependence graphs, call graph, expression DAG and three-address code, or translate it.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/code-lab.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+</head>
+<body data-page="codelab">
+  <main class="vcs-main">
+    <div class="wrap">
+      <header class="hero" style="--tp:#4c1d95;--ts:#0d9488">
+        <h1>🧬 Code Lab</h1>
+        <p class="tagline">Paste code in <b>Python, C, C++, Java, JavaScript, Go</b> or <b>pseudocode</b>. It is parsed into one syntax tree, and every view is computed from that tree in your browser: tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominators, control and data dependence, call graph, expression DAG, three-address code and metrics. It can also print the code back as pseudocode, Python or JavaScript.</p>
+      </header>
+      <div class="cl-layout">
+        <section class="cl-side" aria-label="Source code">
+          <div class="cl-row">
+            <label for="cl-ex">Example</label><select id="cl-ex"></select>
+          </div>
+          <div class="cl-row">
+            <label for="cl-lang">Language</label>
+            <select id="cl-lang"><option value="auto">Detect automatically</option><option value="py">Python</option><option value="c">C / C++ / Java / JavaScript / Go / C#</option><option value="pseudo">Pseudocode</option></select>
+            <label for="cl-st">Labels</label>
+            <select id="cl-st"><option value="pseudo">pseudocode</option><option value="py">Python</option><option value="js">JavaScript</option></select>
+          </div>
+          <div class="cl-ed"><div class="cl-gut" id="cl-gut" aria-hidden="true"></div><textarea id="cl-code" class="cl-ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code to analyse"></textarea></div>
+          <div class="faint" id="cl-det" style="font-size:.8rem"></div>
+          <div class="cl-warn" id="cl-warn" aria-live="polite"></div>
+        </section>
+        <section aria-label="Trees and graphs">
+          <div class="cl-tabs" id="cl-tabs" role="tablist"></div>
+          <div class="cl-tool">
+            <span id="cl-unit-row" class="cl-row"><label for="cl-unit">Routine</label><select id="cl-unit"></select></span>
+            <span id="cl-extra" class="cl-row"></span>
+            <span class="grow"></span>
+            <span id="cl-ztools" class="cl-row"><button class="btn btn-sm" id="cl-zout" aria-label="Zoom out">−</button><button class="btn btn-sm" id="cl-z" title="Reset zoom">100%</button><button class="btn btn-sm" id="cl-zin" aria-label="Zoom in">+</button><button class="btn btn-sm" id="cl-zfit">Fit</button></span>
+            <button class="btn btn-sm" id="cl-dl" title="Download this view">⬇ Download</button>
+          </div>
+          <div class="cl-stage" id="cl-stage"><div class="cl-pad" id="cl-pad"></div></div>
+          <div class="faint" id="cl-status" style="font-size:.8rem;min-height:1.2em;margin-top:.3rem"></div>
+          <div class="cl-info" id="cl-info" aria-live="polite"></div>
+          <p class="faint" style="font-size:.82rem;margin-top:.8rem">Hover a node to see its source line; click it to select that line in the editor. Click a line number to light up every node from that line. Drag to pan, Ctrl + scroll to zoom. The theory behind every view is on the <a href="topics/algorithms-theory/program-analysis-graphs.html">program analysis topic page</a>.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/codelab.js"></script>
+  <script src="js/codelab-graphs.js"></script>
+  <script src="js/codelab-draw.js"></script>
+  <script src="js/codelab-views.js"></script>
+  <script src="js/code-lab.js"></script>
+</body>
+</html>

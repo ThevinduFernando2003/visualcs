@@ -15,6 +15,9 @@ const { loadRegistry, ROOT, SITE } = require('./lib');
 const VCS = loadRegistry();
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** Shared engines some topic pages load before their content and simulation. */
+const EXTRA = { 'program-analysis-graphs': ['codelab', 'codelab-graphs', 'codelab-draw', 'codelab-views'] };
+
 function shell(t) {
   const cat = VCS.catById[t.cat];
   const up = '../../';
@@ -85,7 +88,7 @@ function shell(t) {
   <script src="${up}js/algos.js"></script>
   <script src="${up}js/quiz.js"></script>
   <script src="${up}js/topic.js"></script>
-  <script src="${up}js/content/${t.id}.js"></script>
+${(EXTRA[t.id] || []).map(f => `  <script src="${up}js/${f}.js"></script>\n`).join('')}  <script src="${up}js/content/${t.id}.js"></script>
   <script src="${up}js/viz/${t.id}.js"></script>
 </body>
 </html>
