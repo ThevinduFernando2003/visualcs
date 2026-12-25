@@ -1191,5 +1191,30 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const w = G('network-management-wireless'); eq('net wireless', [w.pick, w.ok, w.fcaps], ['Zigbee', 1, 5]); close('net rssi n2', w.d2, 10 ** (20 / 20), 1e-6); close('net rssi n3', w.d3, 10 ** (20 / 30), 1e-3);
 }
 
+// --- Fuzzy logic: features and operators recomputed from the raw degrees, composition and closure by max-min Floyd-Warshall (widest paths), FCM centres by the weighted-mean formula and J monotone, Mamdani centroid by the area–centre formula ---
+{
+  const G = id => VCS.content[id].G().verify, Wm = [0, 0.2, 0.7, 1, 0.6, 0.1], Hm = [0.1, 0.3, 0.5, 0.8, 1, 0.9], Ux = [10, 15, 20, 25, 30, 35], rd = v => Math.round(v * 1e4) / 1e4;
+  const a = G('fuzzy-sets-membership');
+  eq('fz sets', [a.tri, a.trap, a.support, a.core, a.card, a.cut, a.cut8, a.very, a.veryCard], [0.7, 0.5, Ux.filter((x, i) => Wm[i] > 0), Ux.filter((x, i) => Wm[i] === 1), rd(Wm.reduce((s, v) => s + v)), Ux.filter((x, i) => Wm[i] >= 0.5), [25], 0.49, rd(Wm.reduce((s, v) => s + v * v, 0))]);
+  close('fz gauss', a.gauss, Math.exp(-0.5), 1e-4); close('fz somewhat', a.some, Math.sqrt(0.7), 1e-4);
+  const b = G('fuzzy-set-operations'), pw = f => Wm.map((v, i) => rd(f(v, Hm[i])));
+  eq('fz ops', [b.not, b.max, b.min, b.prod, b.luk, b.ps, b.bs], [Wm.map(v => rd(1 - v)), pw(Math.max), pw(Math.min), pw((x, y) => x * y), pw((x, y) => Math.max(0, x + y - 1)), pw((x, y) => x + y - x * y), pw((x, y) => Math.min(1, x + y))]);
+  eq('fz laws', [b.dm, b.cover, b.overlap], [true, Math.min(...Wm.map(v => Math.max(v, 1 - v))), Math.max(...Wm.map(v => Math.min(v, 1 - v)))]); close('fz sugeno', b.sugeno[2], 0.3 / 2.4, 1e-4);
+  const c = G('fuzzy-relations-composition'), R = [[0.6, 0.3, 0.8], [0.2, 0.9, 0.5]], S = [[0.5, 0.7], [0.8, 0.1], [0.3, 0.6]];
+  { const T = [[0, 0], [0, 0]], P = [[0, 0], [0, 0]]; for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) { T[i][k] = Math.max(T[i][k], Math.min(R[i][j], S[j][k])); P[i][k] = Math.max(P[i][k], R[i][j] * S[j][k]); }
+    eq('fz compose', [c.T, c.P.map(r => r.map(rd))], [T, P.map(r => r.map(rd))]); eq('fz proj', [c.px, c.py], [R.map(r => Math.max(...r)), [0, 1, 2].map(j => Math.max(R[0][j], R[1][j]))]);
+    const M = [[1, 0.8, 0, 0.1], [0.8, 1, 0.4, 0], [0, 0.4, 1, 0], [0.1, 0, 0, 1]].map(r => r.slice()); for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) M[i][j] = Math.max(M[i][j], Math.min(M[i][k], M[k][j]));
+    eq('fz closure = widest paths', c.closure, M); eq('fz props/classes', [c.props, c.classes], [[true, true, false], [[0, 1], [2], [3]]]);
+    const A = [0.2, 1, 0.6], B = [0.7, 0.4], Ap = [0, 0.5, 1]; eq('fz CRI', c.Bp, B.map((bv, k) => Math.max(...A.map((av, i) => Math.min(Ap[i], Math.min(av, bv)))))); }
+  const d = G('fuzzy-c-means'), X = [[1, 3], [1.5, 3.2], [1.3, 2.8], [3, 1]], u = [0.8, 0.9, 0.7, 0.1];
+  { const w = u.map(v => v * v), sw = w.reduce((s, v) => s + v), v1 = [0, 1].map(k => rd(X.reduce((s, x, i) => s + w[i] * x[k], 0) / sw)); eq('fz fcm centre', [d.s, d.V[0]], [rd(sw), v1]);
+    const w2 = u.map(v => (1 - v) ** 2), s2 = w2.reduce((s, v) => s + v); eq('fz fcm centre 2', d.V[1], [0, 1].map(k => rd(X.reduce((s, x, i) => s + w2[i] * x[k], 0) / s2)));
+    const V = [v1, d.V[1]], dd = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]); eq('fz fcm u update', d.u1, X.map(x => rd(1 / (1 + (dd(x, V[0]) / dd(x, V[1])) ** 2)))); eq('fz fcm J falls', d.Jend < d.J1 && d.iters >= 2, true); }
+  const e = G('mamdani-fuzzy-inference'), w = [0.4, 0.6, 5 / 7], ar = x => 5 * x * (2 - x), cen = [5, 15, 25];
+  eq('fz mamdani fire', [e.fz, e.fire], [[0.4, 0.6, 0, 0, rd(5 / 7)], w.map(rd)]);
+  close('fz centroid = area-centre', e.tip, w.reduce((s, x, k) => s + ar(x) * cen[k], 0) / w.reduce((s, x) => s + ar(x), 0), 0.01);
+  close('fz larsen = sugeno', e.prod, w.reduce((s, x, k) => s + x * cen[k], 0) / w.reduce((s, x) => s + x, 0), 0.01); eq('fz mom', e.mom, 25);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

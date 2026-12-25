@@ -3215,3 +3215,87 @@
 
   VCS.net = { OSI, PDU, PATHS, encapsulate, URL_PROTOCOLS, crc, crcCheck, bitStuff, byteStuff, arq, utilisation, backoffRange, contend, minFrameBits, ip2n, n2ip, cidr, vlsm, classOf, PRIVATE, v6expand, v6compress, eui64, v6subnets, HEADERS, RNET, distanceVector, dijkstra, countToInfinity, AS, PREF, bgpRoutes, reno, rtt, nagle, clark, FCAPS, WIRELESS, chooseWireless, rssiDistance };
 })();
+
+/* Fuzzy logic: membership functions and set properties (support, core, height, α-cuts, hedges), standard and parametric operations (t-norms, s-norms, Sugeno/Yager complements), fuzzy relations with max-min / max-product composition and transitive closure, fuzzy c-means (centre and membership updates, objective), and Mamdani inference with centroid defuzzification */
+(function () {
+  const VCS = window.VCS;
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  const tri = (a, b, c) => x => x < a || x > c ? 0 : x <= b ? (b === a ? 1 : (x - a) / (b - a)) : (c === b ? 1 : (c - x) / (c - b));
+  const trap = (a, b, c, d) => x => x < a || x > d ? 0 : x < b ? (x - a) / (b - a) : x <= c ? 1 : (d - x) / (d - c);
+  const gauss = (c, s) => x => Math.exp(-((x - c) ** 2) / (2 * s * s));
+  const bell = (a, b, c) => x => 1 / (1 + Math.abs((x - c) / a) ** (2 * b));
+  // discrete example: temperature universe with "warm" and "humid"
+  const U = [10, 15, 20, 25, 30, 35];
+  const WARM = [0, 0.2, 0.7, 1, 0.6, 0.1], HUMID = [0.1, 0.3, 0.5, 0.8, 1, 0.9];
+  function props(A, X = U) {
+    const height = Math.max(...A);
+    return { support: X.filter((x, i) => A[i] > 0), core: X.filter((x, i) => A[i] === 1), height, normal: height === 1, card: r4(A.reduce((s, a) => s + a, 0)), crossover: X.filter((x, i) => A[i] === 0.5) };
+  }
+  const alphaCut = (A, a, X = U, strong = false) => X.filter((x, i) => strong ? A[i] > a : A[i] >= a);
+  const convex = A => { for (let i = 1; i < A.length - 1; i++) for (let j = 0; j < i; j++) for (let k = i + 1; k < A.length; k++) if (A[i] < Math.min(A[j], A[k]) - 1e-12) return false; return true; };
+  const hedge = { very: a => r4(a * a), extremely: a => r4(a ** 3), somewhat: a => r4(Math.sqrt(a)), not: a => r4(1 - a) };
+  const TN = { min: (a, b) => Math.min(a, b), product: (a, b) => a * b, lukasiewicz: (a, b) => Math.max(0, a + b - 1), drastic: (a, b) => b === 1 ? a : a === 1 ? b : 0 };
+  const SN = { max: (a, b) => Math.max(a, b), probsum: (a, b) => a + b - a * b, bounded: (a, b) => Math.min(1, a + b), drastic: (a, b) => b === 0 ? a : a === 0 ? b : 1 };
+  const comp = (A, kind = 'std', p = 0) => A.map(a => r4(kind === 'sugeno' ? (1 - a) / (1 + p * a) : kind === 'yager' ? (1 - a ** p) ** (1 / p) : 1 - a));
+  const apply = (A, B, f) => A.map((a, i) => r4(f(a, B[i])));
+  const union = (A, B, s = 'max') => apply(A, B, SN[s]), inter = (A, B, t = 'min') => apply(A, B, TN[t]);
+  function laws(A) {
+    const nA = comp(A);
+    return { overlap: Math.max(...inter(A, nA)), cover: Math.min(...union(A, nA)), excludedMiddle: Math.min(...union(A, nA)) === 1, contradiction: Math.max(...inter(A, nA)) === 0 };
+  }
+  // relations: X = {x1,x2}, Y = {y1,y2,y3}, Z = {z1,z2}
+  const R = [[0.6, 0.3, 0.8], [0.2, 0.9, 0.5]], S = [[0.5, 0.7], [0.8, 0.1], [0.3, 0.6]];
+  const cart = (A, B, t = 'min') => A.map(a => B.map(b => r4(TN[t](a, b))));
+  function compose(P, Q, kind = 'maxmin') {
+    const f = kind === 'maxprod' ? (a, b) => a * b : (a, b) => Math.min(a, b);
+    return P.map(row => Q[0].map((_, k) => { let best = 0, arg = 0; row.forEach((p, j) => { const v = f(p, Q[j][k]); if (v > best + 1e-12) { best = v; arg = j; } }); return r4(best); }));
+  }
+  function composeTrace(P, Q, i, k, kind = 'maxmin') { const f = kind === 'maxprod' ? (a, b) => a * b : (a, b) => Math.min(a, b); return P[i].map((p, j) => ({ j, p, q: Q[j][k], v: r4(f(p, Q[j][k])) })); }
+  const project = (P, axis) => axis === 0 ? P.map(r => Math.max(...r)) : P[0].map((_, k) => Math.max(...P.map(r => r[k])));
+  // similarity-style relation on 4 elements for properties / closure
+  const SIM = [[1, 0.8, 0, 0.1], [0.8, 1, 0.4, 0], [0, 0.4, 1, 0], [0.1, 0, 0, 1]];
+  const reflexive = P => P.every((r, i) => r[i] === 1), symmetric = P => P.every((r, i) => r.every((v, j) => v === P[j][i]));
+  const transitive = P => { const P2 = compose(P, P); return P2.every((r, i) => r.every((v, j) => v <= P[i][j] + 1e-12)); };
+  function closure(P) { let C = P.map(r => r.slice()), steps = 0; for (;;) { const C2 = compose(C, C), N = C.map((r, i) => r.map((v, j) => Math.max(v, C2[i][j]))); steps++; if (JSON.stringify(N) === JSON.stringify(C)) return { C, steps }; C = N; } }
+  const alphaClasses = (P, a) => { const n = P.length, seen = new Array(n).fill(false), cls = []; for (let i = 0; i < n; i++) if (!seen[i]) { const g = []; for (let j = 0; j < n; j++) if (P[i][j] >= a) { g.push(j); seen[j] = true; } cls.push(g); } return cls; };
+  // compositional rule of inference: B' = A' ∘ R(A→B)
+  const cri = (Ap, Rel) => compose([Ap], Rel)[0];
+  // fuzzy c-means
+  const FX = [[1, 3], [1.5, 3.2], [1.3, 2.8], [3, 1]];
+  const FU0 = [[0.8, 0.9, 0.7, 0.1], [0.2, 0.1, 0.3, 0.9]]; // rows: clusters
+  const dist = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  function centres(X, Um, m = 2) { return Um.map(u => { const w = u.map(x => x ** m), s = w.reduce((a, b) => a + b, 0); return X[0].map((_, d) => r4(X.reduce((acc, x, i) => acc + w[i] * x[d], 0) / s)); }); }
+  function centreTrace(X, u, m = 2) { const w = u.map(x => r4(x ** m)), s = r4(w.reduce((a, b) => a + b, 0)); return { w, s, num: X[0].map((_, d) => r4(X.reduce((acc, x, i) => acc + w[i] * x[d], 0))) }; }
+  function memberships(X, V, m = 2) {
+    const e = 2 / (m - 1);
+    const cols = X.map(x => { const d = V.map(v => dist(x, v)); const z = d.findIndex(v => v < 1e-12); if (z >= 0) return d.map((_, j) => j === z ? 1 : 0); return d.map(dj => 1 / d.reduce((s, dk) => s + (dj / dk) ** e, 0)); });
+    return V.map((_, j) => cols.map(c => r4(c[j])));
+  }
+  const objective = (X, Um, V, m = 2) => r4(Um.reduce((s, u, j) => s + u.reduce((t, uij, i) => t + uij ** m * dist(X[i], V[j]) ** 2, 0), 0));
+  function fcm(X, U0, m = 2, iters = 20, eps = 1e-4) {
+    let Uc = U0.map(r => r.slice()); const hist = [];
+    for (let t = 0; t < iters; t++) { const V = centres(X, Uc, m), Un = memberships(X, V, m), J = objective(X, Un, V, m), delta = r4(Math.max(...Un.flatMap((r, j) => r.map((v, i) => Math.abs(v - Uc[j][i]))))); hist.push({ V, U: Un, J, delta }); Uc = Un; if (delta < eps) break; }
+    return hist;
+  }
+  function kmeansHard(X, U0) { return U0[0].map((_, i) => U0[0][i] >= U0[1][i] ? 0 : 1); }
+  // Mamdani tipping
+  const MF = {
+    service: { poor: tri(0, 0, 5), good: tri(0, 5, 10), excellent: tri(5, 10, 10) },
+    food: { rancid: tri(0, 0, 7), delicious: tri(3, 10, 10) },
+    tip: { cheap: tri(0, 5, 10), average: tri(10, 15, 20), generous: tri(20, 25, 30) }
+  };
+  const RULES = [{ ifs: [['service', 'poor'], ['food', 'rancid']], op: 'or', then: 'cheap' }, { ifs: [['service', 'good']], op: 'or', then: 'average' }, { ifs: [['service', 'excellent'], ['food', 'delicious']], op: 'or', then: 'generous' }];
+  function mamdani(s, f, opt = {}) {
+    const inp = { service: s, food: f }, impl = opt.impl || 'min', defz = opt.defuzz || 'centroid', step = opt.step || 0.05;
+    const fz = { service: {}, food: {} }; Object.keys(MF.service).forEach(k => { fz.service[k] = r4(MF.service[k](s)); }); Object.keys(MF.food).forEach(k => { fz.food[k] = r4(MF.food[k](f)); });
+    const fire = RULES.map(r => { const v = r.ifs.map(([a, l]) => fz[a][l]); return r4(r.op === 'or' ? Math.max(...v) : Math.min(...v)); });
+    const out = t => Math.max(...RULES.map((r, k) => impl === 'prod' ? fire[k] * MF.tip[r.then](t) : Math.min(fire[k], MF.tip[r.then](t))));
+    const xs = []; for (let t = 0; t <= 30 + 1e-9; t += step) xs.push(r4(t));
+    const ys = xs.map(out);
+    let crisp;
+    if (defz === 'mom') { const mx = Math.max(...ys), at = xs.filter((x, i) => Math.abs(ys[i] - mx) < 1e-9); crisp = (at[0] + at[at.length - 1]) / 2; }
+    else { let num = 0, den = 0; for (let i = 0; i < xs.length - 1; i++) { const h = xs[i + 1] - xs[i], a = (ys[i] + ys[i + 1]) / 2, ax = (xs[i] * ys[i] + xs[i + 1] * ys[i + 1]) / 2; num += ax * h; den += a * h; } crisp = den ? num / den : 0; }
+    return { fz, fire, xs, ys, tip: r4(crisp) };
+  }
+  VCS.fz = { tri, trap, gauss, bell, U, WARM, HUMID, props, alphaCut, convex, hedge, TN, SN, comp, union, inter, laws, R, S, cart, compose, composeTrace, project, SIM, reflexive, symmetric, transitive, closure, alphaClasses, cri, FX, FU0, dist, centres, centreTrace, memberships, objective, fcm, kmeansHard, MF, RULES, mamdani };
+})();
