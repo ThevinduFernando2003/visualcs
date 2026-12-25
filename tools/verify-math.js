@@ -1108,5 +1108,16 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const d = G('distributed-file-systems'); eq('ds NFS validity', d.v, [[true, false], [true, true], [false, true]]); eq('ds GFS 1000 MB', d.g, [Math.ceil(1000 / 64), 3 * Math.ceil(1000 / 64), 3000, 1000 - 15 * 64]); eq('ds access models', d.am, [12, 200, 100, 100]);
 }
 
+// --- Big data analytics: transfer and scan arithmetic, column I/O and encodings, graph hops, histogram splits, pipelines, BM25 and data quality, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const f = G('big-data-analytics-foundations'); eq('bda 1 TB over 10 Gb/s', f.t1, 8e12 / 1e10); close('bda 1 PB days', f.tp, 8e15 / 1e10 / 86400, 0.01); close('bda scan days', f.s1, 1e6 / 86400, 0.01); eq('bda disks 1 PB x3', f.m, 3000);
+  const c = G('columnar-storage'); eq('bda row vs col GB', [c.row, c.col, c.col2], [10, 1, 1]); eq('bda per block', c.pb, [128, 2048]); eq('bda RLE', c.rle, [[1, 4], [0, 3], [1, 6], [0, 3]]); eq('bda dict bits', c.dict[0], 2); eq('bda zone skip', c.skip, [true, true, false, false, true]);
+  const g = G('graph-databases'); eq('bda 2 hops from Ana', g.h2, [3, 4, 5]); eq('bda recommend Eli first', g.rec[0], [4, 2]); eq('bda native 3 hops', g.c3[0], 50 + 2500 + 125000); close('bda relational 3 hops', g.c3[1], 127550 * Math.log2(1e6), 1);
+  const s = G('scaling-ml-big-data'); { const GL = 7.8 + 3.2, GR = -2.8 - 8.2; close('bda hist gain', s.best[2], 0.5 * (GL * GL / 6 + GR * GR / 6 - 0), 1e-3); } eq('bda hist sums', s.H, [3, 2, 2, 3]); eq('bda GOSS weight', s.goss[2], 4); eq('bda PS traffic', s.ps, 2 * 8 * 4e8); close('bda ring per worker', s.ring, 2 * 7 / 8 * 4e8, 1); close('bda epoch 8 workers', s.t8, 125 + 100 * 2 * 7 / 8 * 4e8 / 1e10, 1e-6);
+  const p = G('spark-mllib-pipelines'); eq('bda NB predictions', p.p, ['pop', 'country']); eq('bda scaler mean', p.mu, [2, 30]); close('bda scaler sd', p.sd[1], Math.sqrt((400 + 100 + 900) / 2), 1e-3); eq('bda CV fits', p.fits, 3 * 6 + 1);
+  const r = G('search-engines-solr'); close('bda idf android', r.idf[0], Math.log(1 + 3.5 / 3.5), 1e-4); close('bda idf engineer', r.idf[1], Math.log(1 + 1.5 / 5.5), 1e-4); eq('bda fq page', [r.found, r.page], [3, [4, 1]]); eq('bda facets', r.facets, [['Colombo', 3], ['Kandy', 2], ['Galle', 1]]); eq('bda shard merge', r.merged, [[1, 3.2], [6, 3]]);
+  const d = G('data-quality-governance'); close('bda completeness state', d.comp[3], 3 / 7, 1e-4); close('bda uniqueness', d.uniq, 6 / 7, 1e-4); close('bda validity', d.valid, 5 / 7, 1e-4); close('bda consistency', d.cons, 1 / 3, 1e-4); eq('bda k l', d.k, [3, 3, 2]); eq('bda raw k', d.rawk, 1);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

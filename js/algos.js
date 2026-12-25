@@ -2545,3 +2545,144 @@
     twoPC, readyAction, lostUpdate, serialisable, SCHED_BAD, SCHED_OK, twoPL,
     nfsValid, gfs, accessModel, SHARING };
 })();
+
+/* Big data analytics: data movement and scan arithmetic, columnar storage (block packing, I/O saving, run-length and dictionary
+   encoding, zone maps), property-graph traversal vs relational joins, scaling ML (histogram split finding, GOSS, data-parallel
+   cost), Spark ML pipeline stages, search-engine analysis and BM25 with filters, facets and shards, and data quality and privacy. */
+(function () {
+  const VCS = window.VCS;
+  const r4 = x => Math.round(x * 1e4) / 1e4, r2 = x => Math.round(x * 100) / 100;
+
+  /* ---------- Foundations ---------- */
+  /** Seconds to move `bytes` over a `gbps` link at efficiency eff. */
+  const transfer = (bytes, gbps, eff = 1) => bytes * 8 / (gbps * 1e9 * eff);
+  /** Seconds to scan n records at `rate` records/s per machine on m machines. */
+  const scan = (n, rate, m = 1) => n / (rate * m);
+  /** Machines needed to store total bytes with per-machine capacity and replication factor. */
+  const machines = (total, cap, rep = 1) => Math.ceil(total * rep / cap);
+  const VS = [['Volume', 'Scale of data', 'Petabytes of logs'], ['Velocity', 'Speed of arrival and processing', 'Millions of events per second'], ['Variety', 'Structured, semi-structured, unstructured', 'Tables, JSON, images, text'], ['Veracity', 'Trustworthiness and quality', 'Noisy sensors, duplicates'], ['Value', 'Usefulness for decisions', 'Churn reduced by 2 %']];
+  const ANALYTICS = [['Descriptive', 'What happened?', 'Reports, dashboards, OLAP', 'Hindsight'], ['Diagnostic', 'Why did it happen?', 'Drill-down, correlation, root cause', 'Insight'], ['Predictive', 'What will happen?', 'Regression, ML, forecasting', 'Foresight'], ['Prescriptive', 'How can we make it happen?', 'Optimisation, simulation', 'Optimisation']];
+  const CLOUDS = [['Public', 'Shared by anyone, run by a provider', 'Google Drive, AWS S3'], ['Private', 'One organisation only', 'An in-house OpenStack cluster'], ['Hybrid', 'Private and public combined', 'Burst to the cloud at peak'], ['Community', 'Shared by organisations with common needs', 'A government or research cloud']];
+
+  /* ---------- Columnar storage ---------- */
+  const COLS = [['a', 4], ['b', 2], ['c', 3], ['d', 1]];
+  /** GB read by a row store (whole table) and a column store (only the needed columns) for a query on `need`. */
+  const ioRead = (cols, need, ratio = 1) => ({ row: cols.reduce((s, c) => s + c[1], 0), col: r4(cols.filter(c => need.includes(c[0])).reduce((s, c) => s + c[1], 0) / ratio) });
+  /** Values per block: whole rows vs one column. */
+  const perBlock = (block, rowBytes, colBytes) => ({ row: Math.floor(block / rowBytes), col: Math.floor(block / colBytes) });
+  /** Run-length encoding: [[value, run], …]. */
+  function rle(a) { const out = []; a.forEach(v => { const l = out[out.length - 1]; if (l && l[0] === v) l[1]++; else out.push([v, 1]); }); return out; }
+  /** Bits needed to store integers 0…max. */
+  const bits = max => Math.max(1, Math.ceil(Math.log2(max + 1)));
+  /** Dictionary encoding with a sorted dictionary: codes and sizes (bytes) before/after. */
+  function dictEncode(a) {
+    const dict = [...new Set(a)].sort(), codes = a.map(v => dict.indexOf(v)), w = bits(dict.length - 1);
+    const raw = a.reduce((s, v) => s + v.length, 0), enc = Math.ceil(a.length * w / 8) + dict.reduce((s, v) => s + v.length, 0);
+    return { dict, codes, width: w, raw, enc, ratio: r2(raw / enc) };
+  }
+  /** Zone maps: segments [min, max]; which can be skipped for predicate lo ≤ x ≤ hi. */
+  const zoneSkip = (segs, lo, hi) => segs.map(([mn, mx]) => mx < lo || mn > hi);
+  const CITY = ['Kandy', 'Kandy', 'Kandy', 'Galle', 'Galle', 'Colombo', 'Colombo', 'Colombo', 'Colombo', 'Jaffna', 'Jaffna', 'Kandy'];
+  const STATUS = [1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0];
+  const SEGS = [[3, 48], [51, 97], [102, 160], [40, 120], [161, 230]];
+
+  /* ---------- Graph databases ---------- */
+  const PEOPLE = ['Ana', 'Ben', 'Chen', 'Dara', 'Eli', 'Fay', 'Gus', 'Hana', 'Ivo'];
+  const FRIENDS = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 4], [2, 5], [3, 6], [4, 6], [5, 7], [6, 8], [7, 8]];
+  const adjOf = (n, E) => { const a = Array.from({ length: n }, () => []); E.forEach(([x, y]) => { a[x].push(y); a[y].push(x); }); a.forEach(l => l.sort((p, q) => p - q)); return a; };
+  /** People exactly k hops away (BFS levels). */
+  function hops(n, E, s, k) { const a = adjOf(n, E), d = new Array(n).fill(-1); d[s] = 0; let q = [s], steps = 0; while (q.length) { const nq = []; q.forEach(u => a[u].forEach(v => { steps++; if (d[v] < 0) { d[v] = d[u] + 1; nq.push(v); } })); q = nq; } return { at: d.map((x, i) => x === k ? i : -1).filter(i => i >= 0), dist: d, steps }; }
+  /** Friends-of-friends who are not already friends, ranked by number of mutual friends (a recommendation). */
+  function recommend(n, E, s) { const a = adjOf(n, E), f = new Set(a[s]), c = {}; a[s].forEach(u => a[u].forEach(v => { if (v !== s && !f.has(v)) c[v] = (c[v] || 0) + 1; })); return Object.entries(c).map(([v, m]) => [+v, m]).sort((x, y) => y[1] - x[1] || x[0] - y[0]); }
+  /** Rough cost of a k-hop query: relational = k joins, each an index lookup log₂(rows) per row reached; native = edges touched (index-free adjacency). */
+  function hopCost(rows, fan, k) { let reached = 1, rel = 0, nat = 0; for (let i = 0; i < k; i++) { rel += reached * fan * Math.log2(rows); nat += reached * fan; reached *= fan; } return { relational: Math.round(rel), native: Math.round(nat) }; }
+
+  /* ---------- Scaling ML ---------- */
+  const XS = [1.2, 2.5, 3.1, 4.8, 5.0, 6.7, 7.3, 8.8, 9.1, 9.9], YS = [1, 1, 1, 2, 2, 5, 5, 6, 6, 7];
+  /** Histogram split finding for squared loss from prediction p0 (g = p0 − y, h = 1), B equal-width bins, λ regularisation. */
+  function histSplit(xs, ys, B, lambda = 1, p0 = null) {
+    const n = xs.length, base = p0 == null ? ys.reduce((s, v) => s + v, 0) / n : p0, g = ys.map(y => base - y), lo = Math.min(...xs), hi = Math.max(...xs), w = (hi - lo) / B;
+    const bin = xs.map(x => Math.min(B - 1, Math.floor((x - lo) / w))), G = new Array(B).fill(0), H = new Array(B).fill(0);
+    bin.forEach((b, i) => { G[b] += g[i]; H[b] += 1; });
+    const Gt = G.reduce((s, v) => s + v, 0), Ht = n, score = (gg, hh) => gg * gg / (hh + lambda); let best = { gain: -Infinity }, GL = 0, HL = 0;
+    for (let b = 0; b < B - 1; b++) { GL += G[b]; HL += H[b]; if (!HL || HL === Ht) continue; const gain = 0.5 * (score(GL, HL) + score(Gt - GL, Ht - HL) - score(Gt, Ht)); if (gain > best.gain + 1e-12) best = { gain: r4(gain), after: b, threshold: r4(lo + (b + 1) * w), left: HL, right: Ht - HL }; }
+    return { base: r4(base), G: G.map(r4), H, best, candidates: B - 1 };
+  }
+  /** Exact split finding would test n − 1 thresholds after an O(n log n) sort. */
+  const exactCandidates = n => n - 1;
+  /** Histogram subtraction: the sibling's histogram is parent minus the computed child. */
+  const subtract = (parent, child) => parent.map((v, i) => r4(v - child[i]));
+  /** GOSS: keep the top a·n by |g|, sample b·n of the rest and weight them (1 − a)/b. */
+  function goss(gs, a, b) { const n = gs.length, ord = gs.map((g, i) => [Math.abs(g), i]).sort((x, y) => y[0] - x[0] || x[1] - y[1]), top = ord.slice(0, Math.round(a * n)).map(x => x[1]), rest = ord.slice(Math.round(a * n)).map(x => x[1]), k = Math.round(b * n), pick = rest.filter((_, j) => j % Math.max(1, Math.floor(rest.length / k)) === 0).slice(0, k); return { top, sampled: pick, weight: r4((1 - a) / b), used: top.length + pick.length }; }
+  /** Data-parallel epoch time: compute T/p plus ring all-reduce of M bytes at bandwidth B (2(p − 1)/p · M / B) per step × steps. */
+  const dataParallel = (T, p, M, B, steps) => r4(T / p + steps * (p > 1 ? 2 * (p - 1) / p * M / B : 0));
+  /** Parameter server traffic per step: each of p workers pushes and pulls M → server handles 2pM; ring all-reduce sends 2(p − 1)/p · M per worker. */
+  const traffic = (p, M) => ({ server: 2 * p * M, ringPerWorker: r4(2 * (p - 1) / p * M) });
+  const PARALLELISM = [['Data', 'Split the data; every worker holds the whole model', 'Gradients all-reduced each step'], ['Model', 'Split the model’s layers across devices', 'Activations passed between devices'], ['Pipeline', 'Model split into stages; micro-batches flow through', 'Bubbles at start and end'], ['Tensor', 'Split single large matrix multiplies across devices', 'Partial results combined per layer']];
+
+  /* ---------- Spark ML pipelines ---------- */
+  const DOCS = [['love the night sky and the stars', 'pop'], ['dance all night dance all day', 'pop'], ['broken roads and lonely trains', 'country'], ['whisky trains and dusty roads', 'country'], ['love and dance under stars', 'pop'], ['lonely nights on dusty trains', 'country']];
+  const tokenize = s => s.toLowerCase().split(/\s+/).filter(Boolean);
+  const STOP = new Set(['the', 'and', 'a', 'on', 'all', 'under', 'of', 'is', 'to', 'in']);
+  const removeStop = t => t.filter(w => !STOP.has(w));
+  /** Deterministic string hash for HashingTF. */
+  const hash = (w, n) => { let h = 0; for (const c of w) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % n; };
+  const hashingTF = (t, n) => { const v = new Array(n).fill(0); t.forEach(w => v[hash(w, n)]++); return v; };
+  /** CountVectorizer: vocabulary of terms by corpus frequency (ties alphabetical), then count vectors. */
+  function countVectorizer(docsTok, vocab = 8) { const f = {}; docsTok.forEach(t => t.forEach(w => { f[w] = (f[w] || 0) + 1; })); const voc = Object.keys(f).sort((a, b) => f[b] - f[a] || (a < b ? -1 : 1)).slice(0, vocab); return { vocab: voc, vecs: docsTok.map(t => voc.map(w => t.filter(x => x === w).length)) }; }
+  /** StandardScaler (z-score per column, sample standard deviation). */
+  function standardize(M) { const d = M[0].length, n = M.length, mu = [], sd = []; for (let j = 0; j < d; j++) { const c = M.map(r => r[j]), m = c.reduce((s, v) => s + v, 0) / n, v = c.reduce((s, x) => s + (x - m) ** 2, 0) / (n - 1); mu.push(r4(m)); sd.push(r4(Math.sqrt(v))); } return { mu, sd, Z: M.map(r => r.map((x, j) => sd[j] ? r4((x - mu[j]) / sd[j]) : 0)) }; }
+  const assemble = (...cols) => cols[0].map((_, i) => [].concat(...cols.map(c => c[i])));
+  /** Multinomial naive Bayes with Laplace smoothing on count vectors. */
+  function naiveBayes(X, y, alpha = 1) {
+    const cls = [...new Set(y)].sort(), d = X[0].length, prior = {}, like = {};
+    cls.forEach(c => { const rows = X.filter((_, i) => y[i] === c), tot = rows.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0); prior[c] = rows.length / X.length; like[c] = Array.from({ length: d }, (_, j) => (rows.reduce((s, r) => s + r[j], 0) + alpha) / (tot + alpha * d)); });
+    const predict = x => cls.map(c => [c, Math.log(prior[c]) + x.reduce((s, v, j) => s + v * Math.log(like[c][j]), 0)]).sort((a, b) => b[1] - a[1])[0][0];
+    return { cls, prior, like, predict };
+  }
+  /** Models trained by grid-search cross-validation: folds × grid size (+1 final refit). */
+  const cvFits = (folds, grid) => folds * grid.reduce((a, b) => a * b, 1) + 1;
+
+  /* ---------- Search engines ---------- */
+  const STEMS = [['ing', ''], ['ers', 'er'], ['ies', 'y'], ['es', 'e'], ['s', '']];
+  const stem = w => { for (const [suf, rep] of STEMS) if (w.length > suf.length + 2 && w.endsWith(suf)) return w.slice(0, -suf.length) + rep; return w; };
+  const analyze = s => removeStop(tokenize(s.replace(/[^\w\s]/g, ' '))).map(stem);
+  const JOBS = [{ id: 1, title: 'Android engineers wanted', city: 'Colombo', rating: 4.5 }, { id: 2, title: 'Senior Android engineer', city: 'Kandy', rating: 3.9 }, { id: 3, title: 'Data engineer for streaming', city: 'Colombo', rating: 4.1 }, { id: 4, title: 'iOS and Android developer', city: 'Colombo', rating: 4.8 }, { id: 5, title: 'Engineering manager', city: 'Galle', rating: 4.0 }, { id: 6, title: 'Streaming data engineers', city: 'Kandy', rating: 4.6 }];
+  function index(docs, field = 'title') { const inv = {}, len = {}; docs.forEach(d => { const t = analyze(d[field]); len[d.id] = t.length; t.forEach(w => { (inv[w] = inv[w] || {})[d.id] = (inv[w][d.id] || 0) + 1; }); }); const avg = Object.values(len).reduce((a, b) => a + b, 0) / docs.length; return { inv, len, avg, N: docs.length }; }
+  /** BM25 score of each document for a query. */
+  function bm25(ix, q, k1 = 1.2, b = 0.75) { const sc = {}; analyze(q).forEach(t => { const post = ix.inv[t]; if (!post) return; const df = Object.keys(post).length, idf = Math.log(1 + (ix.N - df + 0.5) / (df + 0.5)); Object.entries(post).forEach(([id, tf]) => { sc[id] = (sc[id] || 0) + idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * ix.len[id] / ix.avg)); }); }); return Object.entries(sc).map(([id, s]) => [+id, r4(s)]).sort((x, y) => y[1] - x[1] || x[0] - y[0]); }
+  /** A Solr-style request: q (scored), fq (filter, unscored), sort, start, rows, fl. */
+  function solr(docs, { q, fq = null, sort = 'score desc', start = 0, rows = 10, fl = ['id', 'score'] }) {
+    const ix = index(docs), scored = bm25(ix, q), byId = Object.fromEntries(docs.map(d => [d.id, d]));
+    let hits = scored.map(([id, s]) => ({ ...byId[id], score: s })).filter(d => !fq || d[fq[0]] === fq[1]);
+    const [f, dir] = sort.split(' '); hits.sort((x, y) => (dir === 'desc' ? y[f] - x[f] : x[f] - y[f]) || x.id - y.id);
+    return { numFound: hits.length, docs: hits.slice(start, start + rows).map(d => Object.fromEntries(fl.map(k => [k, d[k]]))) };
+  }
+  const facet = (docs, field, ids) => { const c = {}; docs.filter(d => !ids || ids.includes(d.id)).forEach(d => { c[d[field]] = (c[d[field]] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); };
+  /** Distributed search: each shard returns its local top k; the coordinator merges them. */
+  function shardedTopK(scoreLists, k) { const local = scoreLists.map(l => l.slice().sort((a, b) => b[1] - a[1]).slice(0, k)); return { local, merged: [].concat(...local).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, k) }; }
+
+  /* ---------- Data quality and privacy ---------- */
+  const CUSTOMERS = [[1, 'Asha', 'San Diego', 'California', 'US', 'asha@x.com'], [2, 'Brian', 'Pune', '', 'India', 'brian@x'], [3, 'Chidi', 'Leeds', '', '', 'chidi@x.com'], [4, 'Dmitri', 'Pune', '', 'Pakistan', 'dmitri@x.com'], [5, 'Elena', 'Leeds', '', 'UK', ''], [6, 'Farid', '', 'Califonia', 'US', 'farid@x.com'], [6, 'Farid', '', 'Califonia', 'US', 'farid@x.com']];
+  const CUST_COLS = ['id', 'name', 'city', 'state', 'country', 'email'];
+  /** Quality dimensions: completeness per column, uniqueness of id, validity of e-mail, consistency of state names. */
+  function quality(rows, states = ['California', 'Texas', 'New York']) {
+    const n = rows.length, comp = CUST_COLS.map((_, j) => r4(rows.filter(r => r[j] !== '').length / n)), ids = rows.map(r => r[0]);
+    const uniq = r4(new Set(ids).size / n), valid = r4(rows.filter(r => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(r[5])).length / n), st = rows.filter(r => r[3] !== ''), cons = r4(st.filter(r => states.includes(r[3])).length / st.length);
+    return { completeness: comp, overall: r4(comp.reduce((a, b) => a + b, 0) / comp.length), uniqueness: uniq, validity: valid, consistency: cons, duplicates: n - new Set(rows.map(r => r.join('|'))).size };
+  }
+  const PATIENTS = [[23, '10115', 'Flu'], [27, '10117', 'Flu'], [25, '10118', 'Asthma'], [34, '10215', 'Diabetes'], [38, '10216', 'Flu'], [36, '10218', 'Diabetes'], [52, '10315', 'Cancer'], [57, '10316', 'Asthma'], [55, '10317', 'Flu']];
+  /** Generalise age to a decade range and suppress the last two postcode digits. */
+  const generalise = rows => rows.map(([a, z, d]) => [`${Math.floor(a / 10) * 10}–${Math.floor(a / 10) * 10 + 9}`, z.slice(0, 3) + '**', d]);
+  /** k = smallest equivalence class on the quasi-identifiers; l = fewest distinct sensitive values in a class. */
+  function kl(rows, qi = [0, 1], s = 2) { const g = {}; rows.forEach(r => { const k = qi.map(i => r[i]).join('|'); (g[k] = g[k] || []).push(r[s]); }); const cls = Object.values(g); return { classes: Object.keys(g).length, k: Math.min(...cls.map(c => c.length)), l: Math.min(...cls.map(c => new Set(c).size)), groups: g }; }
+  const PRIVACY = [['Suppression', 'Replace a value with a wild card such as *', '10115 → 101**'], ['Generalisation', 'Replace a value with a broader category', '23 → 20–29'], ['Perturbation', 'Replace or add noise to make values fake but statistically similar', 'salary + random noise'], ['Swapping', 'Exchange values of an attribute between records', 'swap postcodes of two patients'], ['Anatomization', 'Split quasi-identifiers and sensitive values into separate linked tables', 'group id links two tables']];
+
+  VCS.bda = { transfer, scan, machines, VS, ANALYTICS, CLOUDS,
+    COLS, ioRead, perBlock, rle, bits, dictEncode, zoneSkip, CITY, STATUS, SEGS,
+    PEOPLE, FRIENDS, adjOf, hops, recommend, hopCost,
+    XS, YS, histSplit, exactCandidates, subtract, goss, dataParallel, traffic, PARALLELISM,
+    DOCS, tokenize, STOP, removeStop, hash, hashingTF, countVectorizer, standardize, assemble, naiveBayes, cvFits,
+    stem, analyze, JOBS, index, bm25, solr, facet, shardedTopK,
+    CUSTOMERS, CUST_COLS, quality, PATIENTS, generalise, kl, PRIVACY };
+})();
