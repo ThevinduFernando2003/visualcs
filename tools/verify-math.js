@@ -1087,5 +1087,26 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const wt = G('work-teams'); eq('ob team effectiveness', wt.e, [0.65, 0.7167, 0.6667, 0.6767, 'context']); eq('ob min agreeableness', [wt.c[2], wt.badA], [3.5, 2]); eq('ob size peak 7 (1.075/0.15)', [wt.best, Math.round(1.075 / 0.15)], [7, 7]); eq('ob conflict inverted U', wt.cf, [0.64, 1]);
 }
 
+// --- Distributed systems: availability, retries, clocks, elections, quorums, Chord, DNS and commit, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const f = G('ds-foundations'); close('ds chain 0.999^3', f.s3, 0.997003, 1e-6); close('ds replicas 1-0.01^3', f.r3, 0.999999, 1e-7); close('ds 3 of 5 at 0.9', f.q, 10 * 0.729 * 0.01 + 5 * 0.6561 * 0.1 + 0.59049, 1e-4); eq('ds longest 0.99 chain >= 0.9', [f.n, 0.99 ** 10 >= 0.9, 0.99 ** 11 < 0.9], [10, true, true]);
+  const r = G('rpc-gossip'); close('ds reply within 3 tries', r.a.pReply, 1 - 0.19 ** 3, 1e-4); close('ds at-least-once executions', r.a.atLeastOnce, 0.9 * (1 + 0.19 + 0.0361), 1e-4); close('ds at-most-once ran', r.a.atMostOnce, 0.999, 1e-6);
+  { let s = 0.5; for (let i = 0; i < 1000; i++) s = Math.exp(-2 * (1 - s)); close('ds rumour k=1 residue', r.ru[0], s, 1e-4); } eq('ds push-pull fastest', r.g[2] < r.g[1] && r.g[1] < r.g[0], true);
+  const c = G('clock-synchronization'); eq('ds NTP sample 1', [c.one.theta, c.one.delta], [((1063 - 1000) + (1064 - 1031)) / 2, ((1031 - 1000) - (1064 - 1063)) / 2]); eq('ds NTP min-delay pick', [c.bi, c.best], [1, ((2055 - 2000) + (2056 - 2013)) / 2]);
+  eq('ds Berkeley adjustments', c.b, [185 - 180, 185 - 205, 185 - 170]); eq('ds Berkeley outlier excluded', c.bo[3], 185 - 240); eq('ds resync interval', c.rs, 0.001 / 2e-5); eq('ds Cristian', c.cr, 510);
+  const l = G('logical-clocks'); eq('ds Lamport stamps', l.L, [1, 1, 2, 3, 4, 5, 5, 6, 7]); eq('ds vector stamps', l.V, ['100', '001', '200', '210', '220', '222', '230', '223', '323']); eq('ds f || i', l.conc.includes('fi'), true); eq('ds total order', l.total, 'agbdefhic'); eq('ds drift jumps 56->61, 54->70', l.adj, [[1, 7, 56, 61], [0, 9, 54, 70]]); eq('ds causal delivery', l.cd, [false, true, false]);
+  const e = G('election-distributed-mutex'); eq('ds bully n=8 crash 8 start 4', e.b1, [3 + 2 + 1 + 4, 3 + 2 + 1, 6, 7]); eq('ds bully 6 & 4 crash, 1 starts', e.b2, [5 + 4 + 3 + 1, 3 + 2 + 1, 3, 5]); eq('ds bully worst case n=8', e.b3, 28 + 28 + 7); eq('ds ring totals', [e.r1, e.r2], [[7, 12], [5, 8]]); eq('ds Ricart-Agrawala order', e.ra, [0, 1, 2]);
+  const q = G('cap-quorums'), bn = (n, k) => { let x = 1; for (let i = 1; i <= k; i++) x = x * (n - k + i) / i; return x; };
+  q.cfg.forEach(([N, R, W, ok, st]) => { eq(`ds quorum (${N},${R},${W}) validity`, ok, R + W > N && 2 * W > N); close(`ds stale (${N},${R},${W})`, st, bn(N - W, R) / bn(N, R), 1e-4); });
+  close('ds majority 3 of 5 at .95', q.av[0], 10 * 0.95 ** 3 * 0.05 ** 2 + 5 * 0.95 ** 4 * 0.05 + 0.95 ** 5, 1e-4); eq('ds partition 3|2', [q.sp.left, q.sp.right], [true, false]);
+  const p = G('p2p-dht'), N = [1, 4, 9, 11, 14, 18, 20, 21, 28], sc = k => N.find(x => x >= k % 32) ?? N[0];
+  eq('ds Chord fingers of 1', p.ft, [2, 3, 5, 9, 17].map(sc)); eq('ds Chord fingers of 18', p.ft18, [19, 20, 22, 26, 34].map(sc)); eq('ds lookup 26 ends at succ(26)', p.l1[p.l1.length - 1], sc(26)); eq('ds lookup 12 ends at succ(12)', p.l2[p.l2.length - 1], sc(12)); eq('ds flood bound d=4 TTL3', p.tb, 4 + 4 * 3 + 4 * 9);
+  eq('ds tit-for-tat top 4', p.u[0], [2, 4, 0, 3]); eq('ds rarest piece', p.rp, 1);
+  const n = G('naming-dns-cdn'); eq('ds iterative / recursive', n.r, [2 * (80 + 90 + 95 + 100), 2 * (80 + 30 + 20 + 10)]); close('ds cached lookup', n.c, 0.8 * 2 + 0.2 * 120, 1e-9); eq('ds CDN redirect', n.cd, [1, 15, 135]);
+  const t = G('distributed-commit'); eq('ds serial balances', [t.lu.serial.A, t.lu.serial.B, t.lu.serial.C], [100 - 20, 242, 300 - 22]); eq('ds lost update', t.lu.lost, 22); eq('ds precedence cycle', t.bad, false); eq('ds 2PL checks', t.l, [true, false]); eq('ds 2PC outcomes', t.p, ['GLOBAL_COMMIT', 12, 'GLOBAL_ABORT', 'blocked']);
+  const d = G('distributed-file-systems'); eq('ds NFS validity', d.v, [[true, false], [true, true], [false, true]]); eq('ds GFS 1000 MB', d.g, [Math.ceil(1000 / 64), 3 * Math.ceil(1000 / 64), 3000, 1000 - 15 * 64]); eq('ds access models', d.am, [12, 200, 100, 100]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

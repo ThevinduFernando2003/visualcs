@@ -2315,3 +2315,233 @@
     RINGELMANN, loafing, links, ASCH, cohesionNorms, choose, majority, PUNCTUATED, NGT_IDEAS, NGT_RANKS, ngt, faultline, STRONG, WEAK, TUCKMAN,
     teamOutput, TEAM, composition, conflictPerf, TEM, effectiveness, useTeam, TEAM_TYPES };
 })();
+
+/* Distributed systems: availability, invocation semantics, gossip, clock synchronisation, logical and vector clocks,
+   election and distributed mutual exclusion, quorums and CAP, P2P flooding and Chord, name resolution and CDNs,
+   two-phase commit and serial equivalence, and distributed file systems. */
+(function () {
+  const VCS = window.VCS;
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+  const binom = (n, k) => { if (k < 0 || k > n) return 0; let c = 1; for (let i = 1; i <= k; i++) c = c * (n - k + i) / i; return c; };
+
+  /* ---------- Foundations ---------- */
+  /** Availability of n components each up with probability a: all needed (series) or any one enough (parallel replicas). */
+  const r8 = x => Math.round(x * 1e8) / 1e8;
+  const availability = (a, n) => ({ series: r8(Math.pow(a, n)), parallel: r8(1 - Math.pow(1 - a, n)) });
+  /** At least k of n replicas up (each with probability a). */
+  const atLeast = (a, n, k) => { let s = 0; for (let i = k; i <= n; i++) s += binom(n, i) * Math.pow(a, i) * Math.pow(1 - a, n - i); return r4(s); };
+  /** Downtime in minutes per year for availability a. */
+  const downtime = a => Math.round((1 - a) * 525600 * 10) / 10;
+  const FALLACIES = ['The network is reliable', 'Latency is zero', 'Bandwidth is infinite', 'The network is secure', 'Topology does not change', 'There is one administrator', 'Transport cost is zero', 'The network is homogeneous'];
+  const TRANSPARENCY = [['Access', 'Differences in data representation and how a resource is accessed'], ['Location', 'Where a resource is located'], ['Relocation', 'That a resource may be moved while in use'], ['Migration', 'That a resource may move to another location'], ['Replication', 'That a resource is replicated'], ['Concurrency', 'That a resource may be shared by several competing users'], ['Failure', 'The failure and recovery of a resource']];
+  const ARCH = [['Layered', 'Requests go down, responses up', 'Network stacks, three-tier apps'], ['Object / service based', 'Components call each other’s interfaces (RPC)', 'Microservices'], ['Resource based (REST)', 'Named resources with PUT, GET, DELETE, POST', 'Web APIs, object stores'], ['Publish–subscribe', 'Events matched to subscriptions; decoupled in time or space', 'Kafka, MQTT'], ['Peer-to-peer', 'Every node is client and server', 'BitTorrent, Chord']];
+
+  /* ---------- Communication ---------- */
+  /** RPC over a lossy network: request lost with q, reply lost with r, up to k attempts.
+      pReply: the client eventually gets a reply; atLeastOnce: expected executions when the server re-executes each request;
+      atMostOnce: probability the call executed at all when duplicates are filtered. */
+  function rpc(q, r, k) {
+    const s = (1 - q) * (1 - r); let exp = 0;
+    for (let i = 0; i < k; i++) exp += (1 - q) * Math.pow(1 - s, i);
+    return { pReply: r4(1 - Math.pow(1 - s, k)), atLeastOnce: r4(exp), atMostOnce: r4(1 - Math.pow(q, k)), perAttempt: r4(s) };
+  }
+  const SEMANTICS = [['Maybe', 'No retry', '0 or 1', 'Lost requests are simply lost'], ['At-least-once', 'Retry; server re-executes', '≥ 1', 'Only for idempotent operations'], ['At-most-once', 'Retry; server filters duplicates and replays the saved reply', '0 or 1', 'Java RMI, CORBA'], ['Exactly-once', 'Ideal; needs persistent state and transactions', '1', 'Not achievable in general']];
+  /** Anti-entropy rounds (mean field, n nodes, one infected at start). push: s′ = s·e^{−i}; pull: s′ = s²; push–pull: s′ = s²·e^{−i}. Returns fraction infected per round until fewer than half a node remains susceptible. */
+  function gossip(n, mode) {
+    let s = 1 - 1 / n; const trace = [r4(1 - s)];
+    for (let k = 0; k < 200 && s * n >= 0.5; k++) {
+      const i = 1 - s;
+      s = mode === 'pull' ? s * s : mode === 'push' ? s * Math.exp(-i) : s * s * Math.exp(-i);
+      trace.push(r4(1 - s));
+    }
+    return { trace, rounds: trace.length - 1 };
+  }
+  /** Rumour spreading: a node stops after contacting k already-informed nodes; the fraction never reached solves s = e^{−(k+1)(1−s)}. */
+  function rumour(k) { let s = 0.5; for (let i = 0; i < 500; i++) s = Math.exp(-(k + 1) * (1 - s)); return r4(s); }
+
+  /* ---------- Physical clocks ---------- */
+  /** NTP: offset θ = ((T2 − T1) + (T3 − T4)) / 2 and delay δ = ((T4 − T1) − (T3 − T2)) / 2. */
+  const ntp = (T1, T2, T3, T4) => ({ theta: ((T2 - T1) + (T3 - T4)) / 2, delta: ((T4 - T1) - (T3 - T2)) / 2 });
+  /** NTP keeps the offset of the pair with the smallest delay. */
+  function ntpBest(pairs) { const m = pairs.map(p => ntp(...p)); let b = 0; m.forEach((x, i) => { if (x.delta < m[b].delta) b = i; }); return { all: m, best: b, theta: m[b].theta }; }
+  const NTP_PAIRS = [[1000, 1063, 1064, 1031], [2000, 2055, 2056, 2013], [3000, 3071, 3072, 3047], [4000, 4058, 4060, 4020]];
+  /** Cristian: set the clock to T_server + RTT/2. */
+  const cristian = (t0, ts, t1) => ({ rtt: t1 - t0, set: ts + (t1 - t0) / 2, error: (t1 - t0) / 2 });
+  /** Berkeley: the daemon polls everyone (itself included), averages the clocks within `cut` of its own, and sends each machine its adjustment. */
+  function berkeley(times, cut = Infinity) {
+    const d = times[0], use = times.filter(t => Math.abs(t - d) <= cut), avg = use.reduce((a, b) => a + b, 0) / use.length;
+    return { avg: r4(avg), adj: times.map(t => r4(avg - t)), used: use.length };
+  }
+  const BERKELEY = [180, 205, 170];
+  /** Two clocks drifting in opposite directions at rate ρ separate by 2ρ per second, so resynchronise every δ/(2ρ) seconds to stay within δ. */
+  const resync = (delta, rho) => Math.round(delta / (2 * rho) * 1000) / 1000;
+
+  /* ---------- Logical clocks ---------- */
+  const TRACE = [['a', 0, 'local'], ['g', 2, 'local'], ['b', 0, 'send', 'm1', 1], ['d', 1, 'recv', 'm1'], ['e', 1, 'send', 'm2', 2], ['h', 2, 'recv', 'm2'], ['f', 1, 'local'], ['i', 2, 'send', 'm3', 0], ['c', 0, 'recv', 'm3']];
+  /** Run Lamport and vector clocks over a trace of [name, process, kind, msg, dest]. */
+  function clocks(trace, n = 3) {
+    const L = new Array(n).fill(0), V = Array.from({ length: n }, () => new Array(n).fill(0)), msgs = {}, ev = {};
+    trace.forEach(([name, p, kind, m]) => {
+      if (kind === 'recv') { const t = msgs[m]; L[p] = Math.max(L[p], t.L); V[p] = V[p].map((x, j) => Math.max(x, t.V[j])); }
+      L[p] += 1; V[p][p] += 1;
+      if (kind === 'send') msgs[m] = { L: L[p], V: V[p].slice() };
+      ev[name] = { p, kind, m, L: L[p], V: V[p].slice() };
+    });
+    return ev;
+  }
+  /** Compare two vector timestamps: 'before', 'after', 'equal' or 'concurrent'. */
+  function vcompare(a, b) {
+    const le = a.every((x, i) => x <= b[i]), ge = a.every((x, i) => x >= b[i]);
+    return le && ge ? 'equal' : le ? 'before' : ge ? 'after' : 'concurrent';
+  }
+  /** Lamport total order: by (L, process id). */
+  const totalOrder = ev => Object.keys(ev).sort((x, y) => ev[x].L - ev[y].L || ev[x].p - ev[y].p);
+  /** Lamport's example: three processes ticking 6, 8, 10 per interval exchange messages; a receiver behind the timestamp jumps to ts + 1. */
+  function drifting(rates = [6, 8, 10], steps = 10, sends = [[1, 0, 1], [6, 2, 1], [8, 1, 0], [9, 0, 1]]) {
+    const C = rates.map(() => [0]); const adj = [];
+    for (let t = 1; t <= steps; t++) {
+      rates.forEach((r, p) => C[p].push(C[p][t - 1] + r));
+      sends.filter(s => s[0] + 1 === t).forEach(([ts, from, to]) => { const stamp = C[from][ts]; if (C[to][t] <= stamp) { adj.push([to, t, C[to][t], stamp + 1]); C[to][t] = stamp + 1; } });
+    }
+    return { C, adj };
+  }
+
+  /* ---------- Election and distributed mutual exclusion ---------- */
+  /** Bully election among 1..n with some crashed. Each process starts at most one election. Returns the message log and the winner. */
+  function bully(n, crashed, starter) {
+    const down = new Set(crashed), log = [], started = new Set(), queue = [starter]; let winner = null;
+    while (queue.length) {
+      const p = queue.shift(); if (started.has(p)) continue; started.add(p);
+      let answered = false;
+      for (let q = p + 1; q <= n; q++) { log.push(['ELECTION', p, q]); if (!down.has(q)) { log.push(['OK', q, p]); answered = true; if (!started.has(q) && !queue.includes(q)) queue.push(q); } }
+      if (!answered) { winner = p; for (let q = 1; q < p; q++) if (!down.has(q)) log.push(['COORDINATOR', p, q]); }
+    }
+    const count = t => log.filter(m => m[0] === t).length;
+    return { log, winner, election: count('ELECTION'), ok: count('OK'), coord: count('COORDINATOR'), total: log.length };
+  }
+  /** Ring election: the ELECTION message travels once round the live ring collecting ids, then COORDINATOR travels once round. */
+  function ring(n, crashed, starter) {
+    const down = new Set(crashed), live = []; for (let k = 0; k < n; k++) { const p = (starter - 1 + k) % n + 1; if (!down.has(p)) live.push(p); }
+    const m = live.length, skipped = [];
+    for (let k = 0; k < m; k++) { const a = live[k], b = live[(k + 1) % m]; const gap = (b - a + n) % n || n; if (gap > 1) skipped.push([a, b]); }
+    return { order: live, collected: live.slice(), winner: Math.max(...live), election: m, coord: m, total: 2 * m, skipped };
+  }
+  /** Messages per entry/exit and delay before entry (in message times) for distributed mutual exclusion with N processes. */
+  const mutex = N => [['Centralised', 3, 2, 'Coordinator crash'], ['Ricart–Agrawala', 2 * (N - 1), 2 * (N - 1), 'Any process crash'], ['Token ring', '1 to ∞', `0 to ${N - 1}`, 'Lost token, crash'], ['Decentralised (m of 2m+1)', '2mk + m', '2mk', 'Starvation, low efficiency']];
+  /** Ricart–Agrawala: requests [process, Lamport time]; lower (time, id) enters first; later requesters defer replies. */
+  const raOrder = reqs => reqs.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(r => r[0]);
+
+  /* ---------- CAP and quorums ---------- */
+  /** Quorum rules (Gifford): R + W > N prevents read–write conflicts; W > N/2 prevents write–write conflicts. */
+  const quorum = (N, R, W) => ({ readWrite: R + W > N, writeWrite: 2 * W > N, ok: R + W > N && 2 * W > N });
+  /** If a write reached W random replicas and a read asks R random replicas, chance the read sees no new copy. */
+  const stale = (N, R, W) => r4(binom(N - W, R) / binom(N, R));
+  /** Can each side of a partition keep accepting writes with a majority quorum? */
+  const partition = (a, b) => ({ left: 2 * a > a + b, right: 2 * b > a + b });
+  const PACELC = [['DynamoDB, Cassandra', 'PA', 'EL'], ['BigTable, HBase', 'PC', 'EC'], ['MongoDB (default)', 'PA', 'EC'], ['Spanner, VoltDB', 'PC', 'EC'], ['PNUTS', 'PC', 'EL']];
+
+  /* ---------- Peer-to-peer ---------- */
+  const P2P_EDGES = [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 5], [2, 6], [3, 6], [3, 7], [4, 8], [5, 8], [5, 9], [6, 9], [6, 10], [7, 10], [8, 11], [9, 11], [10, 11], [4, 9], [7, 2]];
+  /** Gnutella query flooding with a TTL: each node forwards a new query to all neighbours but the sender. Counts messages and nodes reached per hop. */
+  function flood(edges, n, start, ttl) {
+    const adj = Array.from({ length: n }, () => []); edges.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+    const seen = new Set([start]); let front = [[start, -1]], msgs = 0, dup = 0; const perHop = [];
+    for (let h = 1; h <= ttl; h++) {
+      const next = [], sends = []; let m = 0;
+      front.forEach(([u, from]) => adj[u].forEach(v => { if (v === from) return; m++; const d = seen.has(v); sends.push([u, v, d]); if (d) dup++; else { seen.add(v); next.push([v, u]); } }));
+      msgs += m; perHop.push({ hop: h, msgs: m, reached: seen.size, newNodes: next.map(x => x[0]), sends }); front = next;
+    }
+    return { perHop, msgs, dup, reached: seen.size };
+  }
+  /** Flooding on a d-regular tree-like overlay: d(d−1)^{h−1} new messages at hop h. */
+  const floodTree = (d, ttl) => { let s = 0; for (let h = 1; h <= ttl; h++) s += d * Math.pow(d - 1, h - 1); return s; };
+  const CHORD_M = 5, CHORD_NODES = [1, 4, 9, 11, 14, 18, 20, 21, 28];
+  const succ = (k, nodes, m) => { const N = 1 << m; k = ((k % N) + N) % N; return nodes.find(x => x >= k) ?? nodes[0]; };
+  /** Chord finger table of node p: FT[i] = succ(p + 2^{i−1}). */
+  const fingers = (p, nodes, m) => Array.from({ length: m }, (_, i) => succ(p + (1 << i), nodes, m));
+  const inOpen = (x, a, b, N) => { const d = (b - a + N) % N, e = (x - a + N) % N; return e > 0 && e < d; };
+  const inHalf = (x, a, b, N) => { const d = (b - a + N) % N || N, e = (x - a + N) % N; return e > 0 && e <= d; };
+  /** Resolve key k from node p: if k ∈ (p, succ(p)] stop at succ(p); else forward to the farthest finger preceding k. */
+  function lookup(p, k, nodes, m) {
+    const N = 1 << m, path = [p];
+    for (let g = 0; g < 40; g++) {
+      const ft = fingers(p, nodes, m);
+      if (inHalf(k, p, ft[0], N)) { path.push(ft[0]); break; }
+      let nxt = ft[0]; for (let i = m - 1; i >= 0; i--) if (inOpen(ft[i], p, k, N)) { nxt = ft[i]; break; }
+      p = nxt; path.push(p);
+    }
+    return { path, hops: path.length - 1, owner: path[path.length - 1] };
+  }
+  /** BitTorrent choking: unchoke the four peers uploading fastest to us, plus one optimistic unchoke. */
+  function unchoke(rates, slots = 4, optimistic = null) { const ord = rates.map((r, i) => [r, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]); const top = ord.slice(0, slots); const opt = optimistic != null && !top.includes(optimistic) ? optimistic : ord[slots]; return { top, optimistic: opt }; }
+  /** Rarest first: request the missing piece held by the fewest peers. */
+  const rarest = (counts, have) => counts.map((c, i) => [c, i]).filter(x => !have[x[1]] && x[0] > 0).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1];
+
+  /* ---------- Naming ---------- */
+  const DNS_PATH = ['root', 'nl', 'vu', 'cs'];
+  /** Iterative vs recursive resolution of a name through k servers. d.client[i] is client→server i latency; d.hop[i] is server i → server i+1. */
+  function resolve(dc, dh) {
+    const it = dc.reduce((s, x) => s + 2 * x, 0), rec = 2 * (dc[0] + dh.reduce((s, x) => s + x, 0));
+    return { iterative: { time: it, clientMsgs: 2 * dc.length, total: 2 * dc.length }, recursive: { time: rec, clientMsgs: 2, total: 2 * dc.length } };
+  }
+  const DNS_CLIENT = [80, 90, 95, 100], DNS_HOP = [30, 20, 10];
+  /** Expected lookup time with a resolver cache hit rate h. */
+  const cached = (h, hit, miss) => r4(h * hit + (1 - h) * miss);
+  /** CDN request routing: DNS-based picks the replica with least RTT for the resolver; HTTP redirect costs an extra round trip to the origin first. */
+  function cdn(rtts, origin) { let b = 0; rtts.forEach((x, i) => { if (x < rtts[b]) b = i; }); return { best: b, dnsBased: rtts[b], redirect: origin + rtts[b], direct: origin }; }
+  /** Load balancing by a central task queue vs work stealing: total time for task lists on workers. */
+  function balance(tasks, w) { const load = new Array(w).fill(0); tasks.slice().sort((a, b) => b - a).forEach(t => { let i = 0; load.forEach((l, j) => { if (l < load[i]) i = j; }); load[i] += t; }); return { load, makespan: Math.max(...load) }; }
+
+  /* ---------- Transactions and commit ---------- */
+  /** Two-phase commit: votes from participants; crash = 'coordinator-after-votes' blocks READY participants. */
+  function twoPC(votes, crash) {
+    const n = votes.length, all = votes.every(v => v === 'commit');
+    if (crash === 'coordinator-after-votes') return { decision: 'blocked', msgs: 2 * n, states: votes.map(v => v === 'commit' ? 'READY (blocked)' : 'ABORT') };
+    return { decision: all ? 'GLOBAL_COMMIT' : 'GLOBAL_ABORT', msgs: 4 * n, states: votes.map(() => all ? 'COMMIT' : 'ABORT') };
+  }
+  /** What a participant P in READY does after asking another participant Q in state s. */
+  const readyAction = s => ({ COMMIT: 'commit', ABORT: 'abort', INIT: 'abort', READY: 'ask another; if all READY, block' })[s];
+  /** Lost update: T moves 10 % of B from A, U moves 10 % of (new) B from C. Serial vs both reading B first. */
+  function lostUpdate(A = 100, B = 200, C = 300) {
+    const sT = { A: A - B * 0.1, B: B * 1.1 }, sB = sT.B * 1.1, serial = { A: sT.A, B: r4(sB), C: r4(C - sT.B * 0.1) };
+    const bad = { A: A - B * 0.1, B: r4(B * 1.1), C: C - B * 0.1 };
+    return { serial, bad, lost: r4(serial.B - bad.B) };
+  }
+  /** Precedence graph of a schedule [txn, 'r'|'w', obj]: edge Ti→Tj when an earlier op of Ti conflicts with a later op of Tj. */
+  function serialisable(sched) {
+    const ed = new Set();
+    sched.forEach((a, i) => sched.slice(i + 1).forEach(b => { if (a[0] !== b[0] && a[2] === b[2] && (a[1] === 'w' || b[1] === 'w')) ed.add(a[0] + '>' + b[0]); }));
+    const edges = [...ed].map(e => e.split('>')), nodes = [...new Set(sched.map(s => s[0]))];
+    const indeg = Object.fromEntries(nodes.map(v => [v, 0])); edges.forEach(([, b]) => indeg[b]++);
+    const order = [], q = nodes.filter(v => !indeg[v]);
+    while (q.length) { const v = q.shift(); order.push(v); edges.filter(e => e[0] === v).forEach(([, b]) => { if (--indeg[b] === 0) q.push(b); }); }
+    return { edges, ok: order.length === nodes.length, order: order.length === nodes.length ? order : null };
+  }
+  const SCHED_BAD = [['T', 'r', 'B'], ['U', 'r', 'B'], ['T', 'w', 'B'], ['U', 'w', 'B']];
+  const SCHED_OK = [['T', 'r', 'B'], ['T', 'w', 'B'], ['U', 'r', 'B'], ['U', 'w', 'B'], ['T', 'r', 'A'], ['T', 'w', 'A'], ['U', 'r', 'C'], ['U', 'w', 'C']];
+  /** Two-phase locking: no lock is acquired after the transaction's first unlock. ops: ['L'|'U', obj]. */
+  const twoPL = ops => { const u = ops.findIndex(o => o[0] === 'U'); return u < 0 || ops.slice(u).every(o => o[0] === 'U'); };
+
+  /* ---------- Distributed file systems ---------- */
+  /** NFS client cache validity: valid if T − Tc < t (no server contact) or, after a getattr, Tm_client = Tm_server. */
+  function nfsValid(T, Tc, t, tmClient, tmServer) {
+    if (T - Tc < t) return { valid: true, getattr: false, action: 'use cache' };
+    return tmClient === tmServer ? { valid: true, getattr: true, action: 'use cache; Tc ← T' } : { valid: false, getattr: true, action: 'fetch block; update Tm_client' };
+  }
+  /** GFS: a file is split into 64 MB chunks, each replicated (default 3) on chunkservers. */
+  const gfs = (sizeMB, chunk = 64, rep = 3) => { const c = Math.ceil(sizeMB / chunk); return { chunks: c, replicas: c * rep, storedMB: sizeMB * rep, lastChunkMB: sizeMB - (c - 1) * chunk }; };
+  /** Bytes moved when a client reads fraction f of an S-byte file and writes back fraction w: remote access vs upload/download. */
+  const accessModel = (S, f, w) => ({ remote: r4(S * (f + w)), updown: r4(S * (1 + (w > 0 ? 1 : 0))) });
+  const SHARING = [['UNIX semantics', 'Every operation is instantly visible to all', 'Single machine, central server without caching'], ['Session semantics', 'Changes visible to others only after close', 'Andrew File System'], ['Immutable files', 'No updates; create new files', 'GFS-style append, content stores'], ['Transactions', 'All changes occur atomically', 'Databases']];
+
+  VCS.ds = { binom, availability, atLeast, downtime, FALLACIES, TRANSPARENCY, ARCH,
+    rpc, SEMANTICS, gossip, rumour,
+    ntp, ntpBest, NTP_PAIRS, cristian, berkeley, BERKELEY, resync,
+    TRACE, clocks, vcompare, totalOrder, drifting,
+    bully, ring, mutex, raOrder,
+    quorum, stale, partition, PACELC,
+    P2P_EDGES, flood, floodTree, CHORD_M, CHORD_NODES, succ, fingers, lookup, unchoke, rarest,
+    DNS_PATH, resolve, DNS_CLIENT, DNS_HOP, cached, cdn, balance,
+    twoPC, readyAction, lostUpdate, serialisable, SCHED_BAD, SCHED_OK, twoPL,
+    nfsValid, gfs, accessModel, SHARING };
+})();
