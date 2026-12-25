@@ -1157,5 +1157,17 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const s = G('design-spec-coverage'); eq('qe sequencing', s.viol, [[], [4], [1, 4], [3], []]); eq('qe fsm', [s.fe, s.fp], [4, 6]); eq('qe scenarios', [s.s0, s.s1], [2, 6]);
   const m = G('mutation-syntax-testing'); eq('qe grammar', [m.prods, m.terms, m.d4], [6, 5, 6]); eq('qe weak not strong', [m.weak, m.strong], [true, false]); eq('qe scores', m.scores, [3 / 5, 4 / 5, 4 / 5, 1]); eq('qe equivalent', m.eq, 1);
 }
+// --- Compiler back end: DFA scans and Fibonacci counts, constraint errors, stack-machine runs, Tiny codegen, aliasing and LICM, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const r = G('regular-grammars-scanners'), re = /^a(b|cd)*$/; eq('cd scans vs regex', r.ok, ['a', 'ab', 'acd', 'abcdb', 'ac', 'b', 'acdd'].map(s => re.test(s))); eq('cd scanners agree', r.agree, true); eq('cd productions', r.prods, 5);
+  { let cnt = 0, len6 = 0; const gen = s => { if (s.length > 6) return; if (s.length && re.test(s)) { if (s.length <= 5) cnt++; if (s.length === 6) len6++; } if (s.length < 6) 'abcd'.split('').forEach(c => gen(s + c)); }; gen(''); eq('cd counts ≤5 / =6', [r.c5, r.c6], [cnt, len6]); }
+  const c = G('constraint-analysis'); eq('cd constraint errors', c.errs, [0, 1, 1, 1]); eq('cd table/steps', [c.table, c.steps], [3, 1 + 3 + 4 + 1]);
+  const s = G('stack-machine-codegen'); eq('cd for-loop code', [s.n, s.out, s.steps, s.steps0, s.out0], [15, [1, 2, 3], 11 * 3 + 8, 11 * 0 + 8, 0]);
+  const t = G('tiny-attribute-codegen'); { const out = []; let j = 1; do { out.push(j); j += 2; } while (j !== 7); eq('cd tiny', [t.n, t.out, t.cell, t.back], [12, out, 1, 2]); }
+  const o = G('safe-compiler-optimisations'); { let x = 3; x += x; x += x; let c0 = 0; const f = () => ++c0; const a = f() + f(); eq('cd alias/side', [o.alias, o.side], [[true, false, x, 3 + 2 * 3], [a, 2]]); }
+  eq('cd passes', o.sizes, [9, 9, 9, 9, 6]); eq('cd licm', o.licm, [100 * 5, 2 + 100 * 3, 99 * 2]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

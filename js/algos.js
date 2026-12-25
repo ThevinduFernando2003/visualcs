@@ -2923,3 +2923,141 @@
     seqCheck, SEQ_RULES, ATM, scenarios,
     minOrig, MUTANTS, MTESTS, mutate, OPERATORS, GRAMMAR, grammarStats, derive };
 })();
+
+
+/* Compiler back end: a DFA scanner for a(b|cd)* run table-driven and hard-coded, right-linear grammars from automata, constraint
+   analysis with a declaration table, an abstract stack machine with an interpreter, a Tiny compiler whose code generator follows
+   an attribute grammar (code, next, top), and safe-optimisation checks (aliasing, side effects, constant folding, CSE, dead code). */
+(function () {
+  const VCS = window.VCS;
+  /* ---------- Scanning: a(b|cd)* ---------- */
+  const DFA = { states: [0, 1, 2], start: 0, accept: [1], delta: { 0: { a: 1 }, 1: { b: 1, c: 2 }, 2: { d: 1 } }, sigma: ['a', 'b', 'c', 'd'] };
+  /** Table-driven scan: look up delta[state][ch]; a missing entry means the dead state. */
+  function scanTable(s, D = DFA) { let q = D.start; const trace = [q]; for (const ch of s) { const nx = (D.delta[q] || {})[ch]; if (nx === undefined) { trace.push('dead'); return { ok: false, trace, stop: trace.length - 1 }; } q = nx; trace.push(q); } return { ok: D.accept.includes(q), trace, stop: -1 }; }
+  /** Hard-coded scan: the same automaton written as control flow (labels instead of a table). */
+  function scanHard(s) {
+    let i = 0; const trace = ['S0'], next = () => s[i++];
+    if (next() !== 'a') { trace.push('error'); return { ok: false, trace }; }
+    trace.push('S1');
+    for (;;) { if (i === s.length) return { ok: true, trace }; const ch = next(); if (ch === 'b') { trace.push('S1'); continue; } if (ch === 'c') { trace.push('S2'); if (next() === 'd') { trace.push('S1'); continue; } trace.push('error'); return { ok: false, trace }; } trace.push('error'); return { ok: false, trace }; }
+  }
+  /** Right-linear grammar from a DFA: p –x→ q gives P → x Q; accepting p gives P → ε. */
+  function rightLinear(D = DFA) { const N = q => ['S', 'A', 'B', 'C'][q]; const out = []; D.states.forEach(q => { Object.entries(D.delta[q] || {}).forEach(([x, r]) => out.push([N(q), x + ' ' + N(r)])); if (D.accept.includes(q)) out.push([N(q), 'ε']); }); return out; }
+  /** Count strings over the alphabet of length ≤ L accepted by the DFA. */
+  function countAccepted(L, D = DFA) { let cur = { [D.start]: 1 }, total = 0; for (let k = 0; k <= L; k++) { total += Object.entries(cur).filter(([q]) => D.accept.includes(+q)).reduce((s, [, c]) => s + c, 0); const nx = {}; Object.entries(cur).forEach(([q, c]) => D.sigma.forEach(x => { const r = (D.delta[q] || {})[x]; if (r !== undefined) nx[r] = (nx[r] || 0) + c; })); cur = nx; } return total; }
+
+  /* ---------- Constraint analysis ---------- */
+  /** Pascal-like program: declarations then statements; returns the declaration table, the steps taken and any errors. */
+  function constrain(prog) {
+    const table = [], steps = [], errors = [], find = n => table.find(e => e.name === n);
+    const enter = (name, kind, type) => { if (find(name)) { errors.push(`'${name}' declared twice`); steps.push(`enter ${name}: duplicate!`); return; } table.push({ name, kind, type }); steps.push(`enter ${name} (${kind}${type ? ', ' + type : ''})`); };
+    const typeOf = e => { if (typeof e === 'number') return 'integer'; if (typeof e === 'string' && e.startsWith('"')) return 'string'; const d = find(e); if (!d) { errors.push(`'${e}' used but not declared`); steps.push(`lookup ${e}: not found`); return 'error'; } steps.push(`lookup ${e}: ${d.kind}, ${d.type}`); return d.type; };
+    steps.push('open scope'); enter(prog.name, 'program'); prog.files.forEach(f => enter(f, 'file')); prog.vars.forEach(([n, t]) => enter(n, 'variable', t));
+    prog.body.forEach(st => {
+      if (st.op === 'for') { const tv = typeOf(st.v); if (tv !== 'integer' && tv !== 'error') errors.push(`loop variable '${st.v}' must be integer`); [st.from, st.to].forEach(e => { const t = typeOf(e); if (t !== 'integer' && t !== 'error') { errors.push(`for bound ${e} must be integer, got ${t}`); steps.push(`check bound ${e}: ${t} ✗`); } else if (t === 'integer') steps.push(`check bound ${e}: integer ✓`); }); st.body.forEach(b => { if (b.op === 'writeln') typeOf(b.arg); }); }
+      if (st.op === 'assign') { const tl = typeOf(st.v), tr = typeOf(st.e); if (tl !== 'error' && tr !== 'error' && tl !== tr) errors.push(`cannot assign ${tr} to ${tl} '${st.v}'`); }
+    });
+    steps.push('close scope');
+    return { table, steps, errors };
+  }
+  const PROGS = [
+    { label: 'correct', name: 'Two', files: ['file'], vars: [['n', 'integer']], body: [{ op: 'for', v: 'n', from: 1, to: 3, body: [{ op: 'writeln', arg: 'n' }] }] },
+    { label: 'undeclared variable', name: 'Two', files: ['file'], vars: [['n', 'integer']], body: [{ op: 'for', v: 'n', from: 1, to: 3, body: [{ op: 'writeln', arg: 'm' }] }] },
+    { label: 'duplicate declaration', name: 'Two', files: ['file'], vars: [['n', 'integer'], ['n', 'integer']], body: [{ op: 'for', v: 'n', from: 1, to: 3, body: [{ op: 'writeln', arg: 'n' }] }] },
+    { label: 'type mismatch', name: 'Two', files: ['file'], vars: [['n', 'integer']], body: [{ op: 'for', v: 'n', from: '"a"', to: 3, body: [{ op: 'writeln', arg: 'n' }] }] }
+  ];
+
+  /* ---------- Abstract stack machine ---------- */
+  /** Run 1-indexed code; variables live in stack cells addressed by save/load. Booleans are 1/0. */
+  function runSM(code, input = [], maxSteps = 500) {
+    const st = [null], out = [], trace = []; let top = 0, pc = 1, inp = 0, steps = 0;
+    while (steps++ < maxSteps) {
+      const [op, n] = code[pc - 1] || ['stop']; let jump = null, t;
+      switch (op) {
+        case 'save': st[n] = st[top--]; break; case 'load': st[++top] = st[n]; break; case 'negate': st[top] = -st[top]; break; case 'not': st[top] = st[top] ? 0 : 1; break;
+        case 'add': t = st[top--]; st[top] = st[top] + t; break; case 'subtract': t = st[top--]; st[top] = st[top] - t; break;
+        case 'equal': t = st[top--]; st[top] = st[top] === t ? 1 : 0; break; case 'lessequal': t = st[top--]; st[top] = st[top] <= t ? 1 : 0; break;
+        case 'read': st[++top] = input[inp++] ?? 0; break; case 'print': out.push(st[top--]); break; case 'lit': st[++top] = n; break;
+        case 'goto': jump = n; break; case 'iffalse': if (st[top--] === 0) jump = n; break; case 'iftrue': if (st[top--] === 1) jump = n; break;
+      }
+      trace.push({ pc, op: n === undefined ? op : op + ' ' + n, stack: st.slice(1, top + 1), out: out.slice() });
+      if (op === 'stop') break;
+      pc = jump ?? pc + 1;
+    }
+    return { out, trace, steps: trace.length };
+  }
+  /** Hand-derived code for: var n integer; for n = 1 to N do writeln(n). n lives in stack[1]. */
+  const forLoop = (N = 3) => [['lit', 0], ['lit', 1], ['save', 1], ['load', 1], ['lit', N], ['lessequal'], ['iffalse', 15], ['load', 1], ['print'], ['load', 1], ['lit', 1], ['add'], ['save', 1], ['goto', 4], ['stop']];
+  const FOR_NOTES = ['allocate n', 'push 1', 'n := 1', 'push n', 'push limit', 'n ≤ limit?', 'exit if false', 'push n', 'writeln', 'push n', 'push 1', 'n + 1', 'n := n + 1', 'loop back', 'halt'];
+
+  /* ---------- Tiny: parser + attribute-grammar code generator ---------- */
+  function tinyLex(src) { return src.match(/:=|<=|[A-Za-z_]\w*|\d+|[-+=;:.()]/g) || []; }
+  /** Parse Tiny into trees <op kids…>; integers and identifiers are leaves. */
+  function tinyParse(src) {
+    const tk = tinyLex(src); let i = 0; const peek = () => tk[i], eat = x => { if (x && tk[i] !== x) throw new Error(`expected ${x} at ${tk[i]}`); return tk[i++]; };
+    const name = () => ({ op: 'id', v: eat() });
+    function factor() { const t = peek(); if (t === '-') { eat(); return { op: '-', kids: [factor()] }; } if (t === 'not') { eat(); return { op: 'not', kids: [factor()] }; } if (t === 'read') { eat(); return { op: 'read', kids: [] }; } if (t === '(') { eat('('); const e = exp(); eat(')'); return e; } if (/^\d+$/.test(t)) { eat(); return { op: 'int', v: +t }; } return name(); }
+    function term() { let l = factor(); while (peek() === '+' || peek() === '-') { const o = eat(); l = { op: o === '+' ? '+' : 'sub', kids: [l, factor()] }; } return l; }
+    function exp() { const l = term(); if (peek() === '=') { eat('='); return { op: '=', kids: [l, term()] }; } return l; }
+    function stmt() { const t = peek(); if (t === 'assign') { eat(); const n = name(); eat(':='); return { op: 'assign', kids: [n, exp()] }; } if (t === 'output') { eat(); return { op: 'output', kids: [exp()] }; } if (t === 'while') { eat(); const c = exp(); eat('do'); const b = stmts('od'); eat('od'); return { op: 'while', kids: [c, b] }; } if (t === 'repeat') { eat(); const b = stmts('until'); eat('until'); return { op: 'repeat', kids: [b, exp()] }; } throw new Error('bad statement ' + t); }
+    function stmts(end) { const L = [stmt()]; while (peek() === ';') { eat(';'); if (peek() === end) break; L.push(stmt()); } return L.length === 1 ? L[0] : { op: ';', kids: L }; }
+    eat('program'); const n1 = name(); eat(':'); const body = stmts('end'); eat('end'); const n2 = name(); eat('.');
+    return { op: 'program', kids: [n1, body, n2] };
+  }
+  /** Evaluate code/next/top over the tree exactly as the attribute grammar says; returns the code file and per-node attributes. */
+  function tinyGen(tree) {
+    const code = [], sym = {}, attrs = [], err = [];
+    const gen = (op, n) => { code.push(n === undefined ? [op] : [op, n]); return code.length; };
+    const lookup = x => sym[x] || 0;
+    let id = 0;
+    function ev(t, next, top) {
+      const me = { id: id++, op: t.op, label: t.op === 'int' ? String(t.v) : t.op === 'id' ? t.v : t.op, nextIn: next, topIn: top, lines: [] };
+      attrs.push(me); let r;
+      const emit = (op, n) => { me.lines.push(gen(op, n)); };
+      switch (t.op) {
+        case 'int': emit('lit', t.v); r = [next + 1, top + 1]; break;
+        case 'id': { const a = lookup(t.v); if (!a) err.push(`'${t.v}' used before assignment`); emit('load', a); r = [next + 1, top + 1]; break; }
+        case 'read': emit('read'); r = [next + 1, top + 1]; break;
+        case '-': { const [n1, t1] = ev(t.kids[0], next, top); emit('negate'); r = [n1 + 1, t1]; break; }
+        case 'not': { const [n1, t1] = ev(t.kids[0], next, top); emit('not'); r = [n1 + 1, t1]; break; }
+        case '+': case 'sub': case '=': { const [n1, t1] = ev(t.kids[0], next, top), [n2, t2] = ev(t.kids[1], n1, t1); emit(t.op === '+' ? 'add' : t.op === 'sub' ? 'subtract' : 'equal'); r = [n2 + 1, t2 - 1]; break; }
+        case 'output': { const [n1, t1] = ev(t.kids[0], next, top); emit('print'); r = [n1 + 1, t1 - 1]; break; }
+        case 'assign': { const x = t.kids[0].v, [n2, t2] = ev(t.kids[1], next, top); if (lookup(x) === 0) { sym[x] = t2; me.note = `enter ${x} at ${t2}`; r = [n2, t2]; } else { emit('save', lookup(x)); r = [n2 + 1, t2 - 1]; } break; }
+        case 'while': { const [n1, t1] = ev(t.kids[0], next, top); const k = gen('iffalse', 0); me.lines.push(k); const [n2, t2] = ev(t.kids[1], n1 + 1, t1 - 1); emit('goto', next); code[k - 1][1] = n2 + 1; r = [n2 + 1, t2]; break; }
+        case 'repeat': { const [n1, t1] = ev(t.kids[0], next, top), [n2, t2] = ev(t.kids[1], n1, t1); emit('iffalse', next); r = [n2 + 1, t2 - 1]; break; }
+        case ';': { let n = next, tp = top; for (const k of t.kids) [n, tp] = ev(k, n, tp); r = [n, tp]; break; }
+        case 'program': { const [n2, t2] = ev(t.kids[1], 1, 0); emit('stop'); r = [n2 + 1, t2]; break; }
+      }
+      me.nextOut = r[0]; me.topOut = r[1]; return r;
+    }
+    ev(tree, 1, 0);
+    return { code, attrs, sym, errors: err };
+  }
+  const TINY_LOOP = 'program loop: assign j := 1; repeat output j; assign j := j + 2 until j = 7 end loop.';
+
+  /* ---------- Safe optimisation ---------- */
+  /** *xp += *yp; *xp += *yp  vs  *xp += 2 * *yp — differs when xp and yp alias. */
+  function aliasCheck(x, y, alias) { const m1 = alias ? { a: x } : { a: x, b: y }, m2 = alias ? { a: x } : { a: x, b: y }, Y = alias ? 'a' : 'b'; m1.a += m1[Y]; m1.a += m1[Y]; m2.a += 2 * m2[Y]; return { original: m1.a, optimised: m2.a, safe: m1.a === m2.a }; }
+  /** f() + f() vs 2 * f() for an f with a side effect (a call counter). */
+  function sideEffect(start) { let c = start; const f = () => ++c; const o = f() + f(); c = start; const p = 2 * f(); return { original: o, optimised: p, safe: o === p }; }
+  /** Local optimiser over three-address code: constant folding/propagation, common subexpressions, copy propagation, dead code. */
+  function optimise(tac, liveOut) {
+    const passes = [{ name: 'original', code: tac.map(i => i.slice()) }];
+    const isNum = v => typeof v === 'number', ev2 = (o, a, b) => o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : Math.trunc(a / b);
+    let c = tac.map(i => i.slice()), konst = {};
+    c = c.map(([d, a, o, b]) => { a = konst[a] ?? a; b = konst[b] ?? b; if (o && isNum(a) && isNum(b)) { const v = ev2(o, a, b); konst[d] = v; return [d, v]; } if (!o && isNum(a)) konst[d] = a; return o ? [d, a, o, b] : [d, a]; });
+    passes.push({ name: 'constant folding + propagation', code: c.map(i => i.slice()) });
+    const seen = {}; c = c.map(([d, a, o, b]) => { if (!o) return [d, a]; const key = a + o + b, key2 = (o === '+' || o === '*') ? b + o + a : null; if (seen[key] || (key2 && seen[key2])) return [d, seen[key] || seen[key2]]; seen[key] = d; return [d, a, o, b]; });
+    passes.push({ name: 'common subexpressions', code: c.map(i => i.slice()) });
+    const copy = {}; c = c.map(([d, a, o, b]) => { a = copy[a] ?? a; b = copy[b] ?? b; if (!o && typeof a === 'string') copy[d] = a; return o ? [d, a, o, b] : [d, a]; });
+    passes.push({ name: 'copy propagation', code: c.map(i => i.slice()) });
+    const live = new Set(liveOut), keep = []; for (let k = c.length - 1; k >= 0; k--) { const [d, a, o, b] = c[k]; if (live.has(d)) { keep.unshift(c[k]); live.delete(d); [a, b].forEach(v => { if (typeof v === 'string') live.add(v); }); } }
+    passes.push({ name: 'dead-code elimination', code: keep });
+    return passes;
+  }
+  const TAC = [['t1', 4, '*', 2], ['a', 't1'], ['t2', 'b', '+', 'c'], ['t3', 'c', '+', 'b'], ['t4', 't3', '*', 'a'], ['t5', 't2', '-', 'a'], ['x', 't4'], ['y', 't5'], ['z', 'a', '*', 0]];
+  /** Loop-invariant code motion: operations executed for n iterations of a body with k instructions, inv of them invariant. */
+  const licm = (n, k, inv) => ({ before: n * k, after: inv + n * (k - inv), saved: (n - 1) * inv });
+
+  VCS.cd = { DFA, scanTable, scanHard, rightLinear, countAccepted, constrain, PROGS, runSM, forLoop, FOR_NOTES, tinyLex, tinyParse, tinyGen, TINY_LOOP, aliasCheck, sideEffect, optimise, TAC, licm };
+})();
