@@ -2804,3 +2804,122 @@
     PARTIES, DISPUTE_TYPES, SETTLE, manDays, strikeDate,
     contrib, epfBalance, gratuity, surcharge, hoursOk };
 })();
+
+/* Quality engineering: the RIPR fault model on a faulty zero counter, coverage levels and subsumption, graph coverage (simple and prime
+   paths, edge pairs, round trips, touring with sidetrips and detours), data-flow du-paths, sequencing constraints, and mutation analysis
+   with strong and weak killing, all computed rather than tabulated. */
+(function () {
+  const VCS = window.VCS;
+  const r4 = v => Math.round(v * 1e4) / 1e4;
+  /* ---------- Foundations: fault, error, failure ---------- */
+  /** Counts zeros correctly and with the classic off-by-one fault (loop starts at 1), reporting the RIPR conditions. */
+  function numZero(arr) {
+    let good = 0, bad = 0;
+    for (let i = 0; i < arr.length; i++) if (arr[i] === 0) good++;
+    for (let i = 1; i < arr.length; i++) if (arr[i] === 0) bad++;
+    const propagate = good !== bad;
+    return { expected: good, actual: bad, reach: true, infect: true, propagate, reveal: propagate, failure: propagate };
+  }
+  const MATURITY = [['Level 0', 'Testing is the same as debugging'], ['Level 1', 'Testing shows the software works'], ['Level 2', 'Testing shows the software does not work'], ['Level 3', 'Testing reduces the risk of using the software'], ['Level 4', 'Testing is a mental discipline that raises quality']];
+  /** Number of possible inputs for k parameters of b bits each. */
+  const inputSpace = (k, b) => Math.pow(2, k * b);
+
+  /* ---------- Coverage criteria ---------- */
+  const FLAVOURS = ['Lemon', 'Pistachio', 'Cantaloupe', 'Pear', 'Tangerine', 'Apricot'];
+  const COLOUR = { Lemon: 'Yellow', Pistachio: 'Green', Cantaloupe: 'Orange', Pear: 'White', Tangerine: 'Orange', Apricot: 'Yellow' };
+  /** Coverage level of a test set (array of items) against test requirements, with a mapping from item to requirement. */
+  function coverage(tests, trs, map = x => x) { const hit = new Set(tests.map(map)); const met = trs.filter(t => hit.has(t)); return { met, missing: trs.filter(t => !hit.has(t)), level: r4(met.length / trs.length), satisfied: met.length === trs.length }; }
+  const colours = () => [...new Set(FLAVOURS.map(f => COLOUR[f]))];
+
+  /* ---------- Graph coverage ---------- */
+  const succ = (E, n) => E.filter(e => e[0] === n).map(e => e[1]);
+  /** All simple paths: no node repeats, except a cycle may return to its first node (and then stops). */
+  function simplePaths(N, E) {
+    const out = [], q = N.map(n => [n]);
+    while (q.length) { const p = q.shift(); out.push(p); const last = p[p.length - 1]; if (p.length > 1 && last === p[0]) continue; for (const m of succ(E, last)) { if (!p.includes(m) || (m === p[0])) q.push([...p, m]); } }
+    return out;
+  }
+  const isSub = (q, p) => { if (q.length > p.length) return false; for (let i = 0; i + q.length <= p.length; i++) { let ok = true; for (let j = 0; j < q.length; j++) if (p[i + j] !== q[j]) { ok = false; break; } if (ok) return true; } return false; };
+  /** Prime paths: simple paths that are not a proper subpath of any other simple path. */
+  function primePaths(N, E) { const sp = simplePaths(N, E); return sp.filter(p => !sp.some(o => o.length > p.length && isSub(p, o))).sort((a, b) => b.length - a.length || a.join().localeCompare(b.join())); }
+  const roundTrips = (N, E) => primePaths(N, E).filter(p => p.length > 1 && p[0] === p[p.length - 1]);
+  /** Edge-pair test requirements: every path of length 2; a graph with no such path falls back to its edges ("length up to 2"). */
+  function edgePairs(E) { const out = []; for (const [a, b] of E) for (const c of succ(E, b)) out.push([a, b, c]); return out.length ? out : E.map(e => e.slice()); }
+  const edgesOf = p => p.slice(1).map((v, i) => [p[i], v]);
+  /** Does test path p tour q directly, with sidetrips (edges of q in order), or with detours (nodes of q in order)? */
+  function tours(p, q) {
+    const direct = isSub(q, p);
+    const seq = (xs, ys, eqf) => { let k = 0; for (const y of ys) if (k < xs.length && eqf(xs[k], y)) k++; return k === xs.length; };
+    const side = seq(edgesOf(q), edgesOf(p), (a, b) => a[0] === b[0] && a[1] === b[1]);
+    const det = seq(q, p, (a, b) => a === b);
+    return { direct, sidetrip: side, detour: det };
+  }
+  /** Fraction of requirements toured directly by a set of test paths. */
+  const graphCoverage = (paths, trs) => { const met = trs.filter(t => paths.some(p => isSub(t, p))); return { met: met.length, total: trs.length, level: r4(met.length / trs.length), missing: trs.filter(t => !met.includes(t)) }; };
+  const G7 = { N: [1, 2, 3, 4, 5, 6, 7], E: [[1, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 7], [5, 7], [5, 6], [6, 5]], init: [1], fin: [7] };
+  const GIDX = { N: [1, 2, 3, 4, 5], E: [[1, 2], [2, 3], [3, 2], [3, 4], [2, 5]], init: [1], fin: [4, 5] };
+  const GEX = { N: [1, 2, 3, 4, 5, 6, 7], E: [[1, 2], [1, 7], [2, 3], [2, 4], [3, 2], [4, 5], [4, 6], [5, 6], [6, 1]], init: [1], fin: [7] };
+
+  /* ---------- Data flow ---------- */
+  /** du-paths for v: simple paths from a def of v to a use of v, def-clear on interior nodes. */
+  function duPaths(N, E, def, use, v) {
+    const D = N.filter(n => (def[n] || []).includes(v)), U = new Set(N.filter(n => (use[n] || []).includes(v))), out = [];
+    for (const d of D) {
+      const st = [[d]];
+      while (st.length) { const p = st.pop(); const last = p[p.length - 1]; if (p.length > 1 && U.has(last)) out.push(p); if (p.length > 1 && (last === d || (def[last] || []).includes(v))) continue; for (const m of succ(E, last)) if (!p.includes(m) || m === d) st.push([...p, m]); }
+    }
+    return out.sort((a, b) => a[0] - b[0] || a[a.length - 1] - b[b.length - 1] || a.length - b.length || a.join().localeCompare(b.join()));
+  }
+  /** Test-requirement counts for all-defs (one per def), all-uses (one per def–use pair) and all-du-paths (every du-path). */
+  function dfCriteria(paths) { const defs = new Set(paths.map(p => p[0])), pairs = new Set(paths.map(p => p[0] + '>' + p[p.length - 1])); return { adc: defs.size, auc: pairs.size, adupc: paths.length, pairs: [...pairs] }; }
+  const DFX = { N: [1, 2, 3, 4, 5, 6], E: [[1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [4, 6]], def: { 1: ['X'], 5: ['Z'], 6: ['Z'] }, use: { 5: ['X'], 6: ['X'] } };
+  const DFL = { N: [1, 2, 3, 4, 5, 6], E: [[1, 2], [2, 3], [2, 6], [3, 4], [3, 5], [4, 5], [5, 2]], def: { 1: ['i', 's'], 4: ['s'], 5: ['i'] }, use: { 2: ['i'], 3: ['i'], 4: ['i', 's'], 5: ['i'], 6: ['s'] } };
+  const SUBSUME = [['Complete path', 'Prime path'], ['Complete path', 'All-du-paths'], ['All-du-paths', 'All-uses'], ['All-uses', 'All-defs'], ['All-uses', 'Edge'], ['Prime path', 'Edge-pair'], ['Prime path', 'Complete round trip'], ['Complete round trip', 'Simple round trip'], ['Edge-pair', 'Edge'], ['Edge', 'Node']];
+
+  /* ---------- Design and specification ---------- */
+  /** FileADT sequencing constraints checked over a sequence of calls. */
+  function seqCheck(ops) {
+    const v = new Set(); let opened = false, closed = false, wroteSinceOpen = false;
+    ops.forEach(o => {
+      if (o === 'open') { opened = true; closed = false; wroteSinceOpen = false; }
+      else if (o === 'write') { if (!opened && !closed) v.add(1); if (closed) v.add(3); wroteSinceOpen = true; }
+      else if (o === 'close') { if (!opened) v.add(2); if (!wroteSinceOpen) v.add(4); closed = true; opened = false; }
+    });
+    return [...v].sort();
+  }
+  const SEQ_RULES = ['open before every write', 'open before every close', 'no write after close without a new open', 'a write before every close'];
+  const ATM = { N: [1, 2, 3, 4, 5, 6, 7, 8], E: [[1, 2], [2, 3], [3, 2], [3, 4], [3, 8], [4, 5], [5, 6], [5, 4], [6, 7], [7, 8]], names: ['Insert card', 'Enter PIN', 'Check PIN', 'Choose amount', 'Check balance', 'Dispense cash', 'Print receipt', 'Eject card'] };
+  /** Complete start-to-end paths with every loop taken at most k times (scenario count). */
+  function scenarios(G, s, t, k = 0) { const out = []; const go = (p, cnt) => { const l = p[p.length - 1]; if (l === t) { out.push(p); return; } for (const m of succ(G.E, l)) { const key = l + '>' + m, c = cnt[key] || 0, back = p.includes(m); if (back && c >= k) continue; go([...p, m], back ? { ...cnt, [key]: c + 1 } : cnt); } }; go([s], {}); return out; }
+
+  /* ---------- Syntax and mutation ---------- */
+  const minOrig = (A, B) => { let m = A; if (B < A) m = B; return m; };
+  /** Mutants of min(A, B): each has a program and an infection test (state differs right after the mutated statement). */
+  const MUTANTS = [
+    { id: 'Δ1', op: 'SVR', code: 'minVal = B;  // was A', run: (A, B) => { let m = B; if (B < A) m = B; return m; }, infect: (A, B) => A !== B },
+    { id: 'Δ2', op: 'ROR', code: 'if (B > A)  // was <', run: (A, B) => { let m = A; if (B > A) m = B; return m; }, infect: (A, B) => (B < A) !== (B > A) },
+    { id: 'Δ3', op: 'SVR', code: 'if (B < minVal)  // was A', run: (A, B) => { let m = A; if (B < m) m = B; return m; }, infect: () => false, equivalent: true },
+    { id: 'Δ4', op: 'SVR', code: 'minVal = A;  // was B, in the branch', run: (A, B) => { let m = A; if (B < A) m = A; return m; }, infect: (A, B) => B < A },
+    { id: 'Δ5', op: 'SVR', code: 'return A;  // was minVal', run: (A) => A, infect: (A, B) => B < A },
+    { id: 'Δ6', op: 'ABS', code: 'minVal = failOnZero(B);', run: (A, B) => { let m = A; if (B < A) { if (B === 0) return 'crash'; m = B; } return m; }, infect: (A, B) => B < A && B === 0 }
+  ];
+  const MTESTS = [[5, 3], [3, 5], [4, 4], [2, 0]];
+  /** Mutation analysis: which mutants each test strongly and weakly kills, and the mutation score killed / (total − equivalent). */
+  function mutate(tests) {
+    const rows = MUTANTS.map(m => { const strong = tests.filter(([a, b]) => m.run(a, b) !== minOrig(a, b)), weak = tests.filter(([a, b]) => m.infect(a, b)); return { id: m.id, op: m.op, equivalent: !!m.equivalent, strong: strong.length > 0, weak: weak.length > 0, by: strong.map(t => t.join(',')) }; });
+    const nonEq = rows.filter(r => !r.equivalent), killed = nonEq.filter(r => r.strong).length;
+    return { rows, killed, live: nonEq.length - killed, equivalent: rows.length - nonEq.length, score: r4(killed / nonEq.length) };
+  }
+  const OPERATORS = [['ABS', 'Absolute value insertion'], ['AOR', 'Arithmetic operator replacement'], ['ROR', 'Relational operator replacement'], ['COR', 'Conditional operator replacement'], ['SOR', 'Shift operator replacement'], ['LOR', 'Logical operator replacement'], ['ASR', 'Assignment operator replacement'], ['UOI', 'Unary operator insertion'], ['UOD', 'Unary operator deletion'], ['SVR', 'Scalar variable replacement'], ['BSR', 'Bomb statement replacement']];
+  /** A tiny grammar: terminals, productions, and every string derivable within a depth bound. */
+  const GRAMMAR = { expr: [['term'], ['term', '+', 'expr']], term: [['num'], ['(', 'expr', ')']], num: [['1'], ['2']] };
+  function grammarStats(G) { const nts = Object.keys(G), terms = new Set(); let prods = 0; nts.forEach(n => G[n].forEach(rhs => { prods++; rhs.forEach(s => { if (!G[s]) terms.add(s); }); })); return { terminals: [...terms].sort(), productions: prods, nonterminals: nts.length }; }
+  function derive(G, sym, depth) { if (!G[sym]) return [sym]; if (depth === 0) return []; const out = new Set(); for (const rhs of G[sym]) { let acc = ['']; for (const s of rhs) { const sub = derive(G, s, depth - 1); const nx = []; for (const a of acc) for (const b of sub) nx.push(a + b); acc = nx; if (!acc.length) break; } acc.forEach(x => out.add(x)); } return [...out].sort((a, b) => a.length - b.length || a.localeCompare(b)); }
+
+  VCS.qe = { numZero, MATURITY, inputSpace,
+    FLAVOURS, COLOUR, coverage, colours,
+    simplePaths, primePaths, roundTrips, edgePairs, tours, graphCoverage, isSub, G7, GIDX, GEX,
+    duPaths, dfCriteria, DFX, DFL, SUBSUME,
+    seqCheck, SEQ_RULES, ATM, scenarios,
+    minOrig, MUTANTS, MTESTS, mutate, OPERATORS, GRAMMAR, grammarStats, derive };
+})();

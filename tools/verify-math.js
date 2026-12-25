@@ -1137,5 +1137,25 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { let b = 0; for (let y = 0; y < 10; y++) b = (b + 150000 * 0.2 * 12) * 1.025; eq('hrm epf balance', l.bal, Math.round(b)); }
   eq('hrm gratuity', [l.g, l.gd, l.g4], [180000 / 2 * 12, 14 * 2500 * 8, 0]); eq('hrm surcharge', [l.s2, l.s14], [0.15, 0.3]); eq('hrm hours ok', [l.ok, l.bad], [true, false]);
 }
+// --- Quality engineering: faulty zero counter, jelly-bean subsumption, prime paths, du-paths, sequencing constraints, scenarios and mutation scores, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const f = G('testing-foundations-ripr'); { const nz = (a, s) => a.slice(s).filter(v => v === 0).length; eq('qe numZero t1', f.t1, [nz([2, 7, 0], 0), nz([2, 7, 0], 1), false]); eq('qe numZero t2', f.t2, [nz([0, 2, 7], 0), nz([0, 2, 7], 1), true]); eq('qe numZero t3', f.t3, [2, 1]); } close('qe input space', f.space, 2 ** 96, 1e15);
+  const a = G('test-automation-tdd'); eq('qe theory combos/runs', [a.combos, a.runs], [9, 2 + 2 + 0]); eq('qe min tests', [a.min, a.exc], [7, 5]);
+  const c = G('coverage-criteria-subsumption'); close('qe T2 flavour', c.t2f, 4 / 6, 1e-4); eq('qe T2 colour', c.t2c, 1); eq('qe enum', [c.flav, c.col], [1, (2 ** 2 - 1) * 1 * (2 ** 2 - 1) * 1]); eq('qe subsumes', [c.implied, c.rev], [true, false]);
+  const g = G('graph-coverage-prime-paths');
+  { // independent prime-path count by brute force over node sequences
+    const E = [[1, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 7], [5, 7], [5, 6], [6, 5]], adj = (x, y) => E.some(e => e[0] === x && e[1] === y), simple = [];
+    const grow = p => { simple.push(p); const l = p[p.length - 1]; if (p.length > 1 && l === p[0]) return; for (let n = 1; n <= 7; n++) if (adj(l, n) && (!p.includes(n) || n === p[0])) grow([...p, n]); };
+    for (let n = 1; n <= 7; n++) grow([n]);
+    const sub = (q, p) => p.join(',').includes(q.join(',')) && (',' + p.join(',') + ',').includes(',' + q.join(',') + ',');
+    const prime = simple.filter(p => !simple.some(o => o.length > p.length && sub(p, o)));
+    eq('qe simple paths', g.simple, simple.length); eq('qe prime paths', g.prime, prime.length); eq('qe round trips', g.rt, prime.filter(p => p.length > 1 && p[0] === p[p.length - 1]).length);
+  }
+  eq('qe indexOf edge pairs', [g.ep, g.met], [6, 6]); eq('qe exercise missing', g.exMiss, [[3, 2, 3], [6, 1, 2]]); eq('qe sidetrip', g.side, [false, true]);
+  const d = G('data-flow-coverage'); eq('qe X criteria', d.x, [1, 2, 2 * 2]); eq('qe i criteria', d.i, [2, 2 * 4, 10]); eq('qe s criteria', d.s, [2, 4, 4]); eq('qe toured', [d.ti, d.ts], [10 - 1, 4 - 1]); eq('qe sumEven(3) path length', d.p3, 1 + 4 + 3 + 2 + 2 + 2);
+  const s = G('design-spec-coverage'); eq('qe sequencing', s.viol, [[], [4], [1, 4], [3], []]); eq('qe fsm', [s.fe, s.fp], [4, 6]); eq('qe scenarios', [s.s0, s.s1], [2, 6]);
+  const m = G('mutation-syntax-testing'); eq('qe grammar', [m.prods, m.terms, m.d4], [6, 5, 6]); eq('qe weak not strong', [m.weak, m.strong], [true, false]); eq('qe scores', m.scores, [3 / 5, 4 / 5, 4 / 5, 1]); eq('qe equivalent', m.eq, 1);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

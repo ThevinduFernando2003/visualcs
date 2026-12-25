@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-286-6366f1)
+![Topics](https://img.shields.io/badge/topics-293-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **286 topics, 11 subjects, 57 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **293 topics, 11 subjects, 58 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **3034 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **3104 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
@@ -104,6 +104,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🛠️ Software Engineering & Web | Requirements & Design | [Requirements Engineering](topics/software-engineering/requirements-engineering.html) · [System Modelling with UML](topics/software-engineering/uml-modeling.html) · [Software Architecture & Patterns](topics/software-engineering/software-architecture.html) |
 |  | Human–Computer Interaction | [The Human: Memory, Perception & Error](topics/software-engineering/human-cognition.html) · [Fitts’ Law & the Keystroke-Level Model](topics/software-engineering/fitts-law-klm.html) · [Interaction Models: Norman & the Gulfs](topics/software-engineering/interaction-models.html) · [Usability Principles & Heuristics](topics/software-engineering/usability-heuristics.html) · [Evaluating Usability](topics/software-engineering/usability-evaluation.html) · [Universal Design & User Support](topics/software-engineering/universal-design.html) |
 |  | Testing & Quality | [Software Testing: Design, Coverage & Mutation](topics/software-engineering/software-testing.html) |
+|  | Quality Engineering | [Why We Test: Faults, Errors, Failures & RIPR](topics/software-engineering/testing-foundations-ripr.html) · [Test Automation & TDD: Test Cases, Fixtures & CI](topics/software-engineering/test-automation-tdd.html) · [Coverage Criteria: Test Requirements & Subsumption](topics/software-engineering/coverage-criteria-subsumption.html) · [Graph Coverage: Edge Pairs, Prime Paths & Touring](topics/software-engineering/graph-coverage-prime-paths.html) · [Data-Flow Coverage: du-Paths, All-Defs & All-Uses](topics/software-engineering/data-flow-coverage.html) · [Design & Specification Coverage: Coupling, FSMs & Use Cases](topics/software-engineering/design-spec-coverage.html) · [Syntax-Based & Mutation Testing: Grammars, Mutants & Score](topics/software-engineering/mutation-syntax-testing.html) |
 |  | Process & DevOps | [SDLC: Waterfall vs Agile/Scrum](topics/software-engineering/sdlc.html) · [Git Internals & Branching](topics/software-engineering/git.html) · [DevOps & CI/CD Pipelines](topics/software-engineering/devops-cicd.html) |
 |  | Project Management | [Software Cost Estimation: FP, COCOMO & Experts](topics/software-engineering/cost-estimation.html) · [Project Scheduling, Risk & People](topics/software-engineering/project-scheduling.html) |
 |  | Web & Deployment | [How a Web Request Works](topics/web-tech-stack/http-lifecycle.html) · [Containers & Docker](topics/web-tech-stack/docker.html) |
