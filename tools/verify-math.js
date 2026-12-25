@@ -1216,5 +1216,49 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('fz larsen = sugeno', e.prod, w.reduce((s, x, k) => s + x * cen[k], 0) / w.reduce((s, x) => s + x, 0), 0.01); eq('fz mom', e.mom, 25);
 }
 
+// --- Advanced data structures: every heap drained by repeated delete-min must come out sorted, merge costs by an independent Huffman-with-dummies plan, AVL minimum nodes = F(h+2) − 1, Bloom formulas in closed form, and every string, stabbing, three-sided and range query checked against brute force over many queries ---
+{
+  const G = id => VCS.content[id].G().verify, D = VCS.ads, srt = a => a.slice().sort((x, y) => x - y), pop = n => n.toString(2).split('').filter(c => c === '1').length;
+  const l = G('leftist-trees'), Ls = srt(D.LSEQ);
+  eq('ads leftist', [l.root, l.insRoot, l.delMin, l.delRoot, l.n, l.ok], [Ls[0], Math.min(Ls[0], 4), Ls[0], Ls[1], D.LSEQ.length, [true, true, true]]);
+  { let t = D.leftistBuild(D.LSEQ); const out = []; let ok = true; while (t) { const r = D.leftistDeleteMin(t); out.push(r.min); t = r.t; ok = ok && D.lCheck(t); } eq('ads leftist drains sorted', [out, ok], [Ls, true]); }
+  const b = G('binomial-heaps'), Bs = srt(D.BSEQ), n1 = D.BSEQ.length - 1;
+  eq('ads binomial', [b.min, b.min2, b.combines, b.roots.map(r => r[1]), b.roots.map(r => r[2]), b.combines2], [Bs[0], Bs[1], n1 - pop(n1), [0, 1, 2, 3].filter(d => (n1 >> d) & 1), [0, 1, 2, 3].filter(d => (n1 >> d) & 1).map(d => 2 ** d), 2 - pop(n1 - 1)]);
+  { let H = D.binomialBuild(D.BSEQ); const out = []; while (H.length) { const r = D.binomialRemoveMin(H); out.push(r.min); H = r.roots; } eq('ads binomial drains sorted', out, Bs); }
+  const f = G('fibonacci-heaps'), F0 = D.fibExample(), keys0 = D.fKeys(F0), keys1 = srt(keys0.map(k => k === 23 ? 3 : k));
+  eq('ads fibonacci', [f.cuts, f.min, f.n, f.ordered, new Set(f.roots2.map(r => r[1])).size === f.roots2.length], [3, keys1[0], keys1.length - 1, true, true]);
+  { let R = D.fibDecrease(F0, 23, 3).roots; const out = []; while (R.length) { const r = D.fibDeleteMin(R); out.push(r.min); R = r.roots; if (!D.heapOrdered(R)) break; } eq('ads fibonacci drains sorted', out, keys1); }
+  const p = G('pairing-heaps'), Ps = srt(D.PSEQ);
+  eq('ads pairing', [p.root, p.min, p.root2, p.pass1.length], [Ps[0], Ps[0], Ps[1], Math.ceil(p.kids.length / 2)]);
+  { let h = D.pairingBuild(D.PSEQ).h; const out = []; while (h) { const r = D.pairingRemoveMin(h); out.push(r.min); h = r.h; } eq('ads pairing drains sorted', out, Ps); }
+  const v = G('interval-heaps'), Is = srt(D.IVSEQ), flat = H => srt(H.flat());
+  eq('ads interval heap', [v.dmin, v.dmax, flat(v.afterMin), flat(v.afterMax), flat(v.ins1), v.valid], [Is[0], Is[Is.length - 1], Is.slice(1), Is.slice(0, -1), srt(D.IVSEQ.concat([1])), [true, true, true, true]]);
+  { const H = D.ivBuild(D.IVSEQ), lo = [], hi = []; let ok = true; while (H.length) { lo.push(D.ivDeleteMin(H).min); ok = ok && D.ivValid(H); if (H.length) { hi.push(D.ivDeleteMax(H).max); ok = ok && D.ivValid(H); } } eq('ads interval heap drains from both ends', [lo.concat(hi.reverse()), ok], [Is, true]); }
+  const x = G('external-sorting-loser-trees');
+  const plan = k => { const q = D.RUNS.slice(), dum = (k - 1 - (q.length - 1) % (k - 1)) % (k - 1); for (let i = 0; i < dum; i++) q.push(0); let moved = 0; while (q.length > 1) { q.sort((a, c) => a - c); const s = q.splice(0, k).reduce((a, c) => a + c, 0); moved += s; q.push(s); } const io = 2 * moved / 100; return [dum, moved, io, moved * Math.ceil(Math.log2(k)), io * 10 + moved / 100]; };
+  eq('ads merge plans', [x.m4, x.m2, x.m3], [plan(4), plan(2).slice(1), plan(3)]);
+  eq('ads loser tree', [x.out, x.first], [srt([3, 9, 14, 5, 6, 20, 1, 12, 18, 7, 8, 10]), [2, 1]]);
+  const a = G('avl-trees'), fib = h => { let u = 0, w = 1; for (let i = 0; i < h; i++) [u, w] = [w, u + w]; return u; };
+  eq('ads avl', [a.inorder, a.ok, a.N, a.h <= 1.44 * Math.log2(D.AVLSEQ.length + 2)], [srt(D.AVLSEQ), true, [1, 2, 3, 4, 5, 6].map(h => fib(h + 2) - 1), true]);
+  { const rnd = (() => { let s = 7; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })(); let ok = true; for (let t = 0; t < 40; t++) { const ks = [...new Set(Array.from({ length: 30 }, () => Math.floor(rnd() * 100)))], r = D.avlBuild(ks).t; ok = ok && D.avlOk(r) && D.inorder(r).join() === srt(ks).join(); } eq('ads avl random inserts stay balanced', ok, true); }
+  const bl = G('bloom-filters'), bits = bl.bits.split('').map(Number);
+  eq('ads bloom', [bl.members, bl.set, bl.top, bl.dog, bl.m], [true, bits.filter(Boolean).length, D.bHashes('top', 32, 3).every(i => bits[i]), D.bHashes('dog', 32, 3).every(i => bits[i]), Math.ceil(1000 * Math.log(100) / Math.LN2 ** 2)]);
+  close('ads bloom fp rate', bl.p1, (1 - Math.exp(-0.7)) ** 7, 1e-5); close('ads bloom k*', bl.k, 10 * Math.log(2), 1e-3);
+  const s = G('tries-suffix-trees'), S = D.STR, occ = q => { const o = []; for (let i = 0; i + q.length <= S.length; i++) if (S.startsWith(q, i)) o.push(i); return o; };
+  { const t = D.suffixTree(S), subs = new Set(); for (let i = 0; i < S.length; i++) for (let j = i + 1; j <= S.length; j++) subs.add(S.slice(i, j)); let ok = true; subs.forEach(q => { ok = ok && JSON.stringify(D.stFind(t, q)) === JSON.stringify(occ(q)); }); ['aa', 'bbb', 'aba', 'ba$', 'c'].forEach(q => { ok = ok && D.stFind(t, q) === null; }); eq('ads suffix tree finds every substring', ok, true); }
+  eq('ads suffix tree', [s.leaves, s.nodes <= 2 * S.length - 1, s.ab, s.b, s.lrs, s.sa], [S.length, true, occ('ab'), occ('b'), 'ab', Array.from({ length: S.length }, (_, i) => i).sort((i, j) => S.slice(i) < S.slice(j) ? -1 : 1)]);
+  const g = G('segment-interval-trees'), brute = q => D.SEGS.filter(([, lo, hi]) => lo <= q && q < hi).map(z => z[0]).sort();
+  eq('ads stab 7', [g.stab7, g.iv7, g.stab13], [brute(7), brute(7), brute(13)]);
+  { const T = D.segTree(0, 16); D.SEGS.forEach(([nm, lo, hi]) => D.segInsert(T, lo, hi, nm)); const it = D.ivTree(D.SEGS); let ok = true; for (let q = 0.5; q < 16; q += 1) ok = ok && D.segStab(T, q).sort().join() === brute(q).join() && D.ivStab(it, q).sort().join() === brute(q).join(); eq('ads stabbing = brute force for all x', ok, true); }
+  { const h = []; D.segInsert(D.segTree(0, 16), 3, 11, 'B', h); const len = h.reduce((z, [lo, hi]) => z + hi - lo, 0); eq('ads canonical cover of B tiles [3,11)', [len, h.every((c, i) => !i || h[i - 1][1] === c[0]), h[0][0], h[h.length - 1][1]], [8, true, 3, 11]); }
+  const ps = G('priority-search-trees'), P = D.PTS;
+  { let t = null; P.forEach(z => { t = D.pstInsert(t, z); }); const heap = n => !n || [n.l, n.r].every(c => !c || (c.p[1] >= n.p[1] && heap(c))); let ok = heap(t); for (let xl = 0; xl < 64; xl += 7) for (let xr = xl; xr < 64; xr += 9) for (let yt = 0; yt < 64; yt += 5) ok = ok && D.pstQuery(t, xl, xr, yt).map(z => z.join()).sort().join('|') === P.filter(([px, py]) => px >= xl && px <= xr && py <= yt).map(z => z.join()).sort().join('|'); eq('ads pst heap + all 3-sided queries = brute force', ok, true); }
+  eq('ads pst', [ps.root, ps.res, ps.afterDel], [P.reduce((m, z) => z[1] < m[1] ? z : m), ps.brute, [7, 44]]);
+  const k = G('kd-quad-r-trees');
+  { const t = D.kd(D.KDP); let ok = true; for (let x0 = 0; x0 < 10; x0++) for (let y0 = 0; y0 < 10; y0 += 2) for (let w = 1; w < 6; w += 2) { const bx = [x0, x0 + w, y0, y0 + w + 1]; ok = ok && D.kdRange(t, bx).map(z => z.join()).sort().join('|') === D.KDP.filter(([px, py]) => px >= bx[0] && px <= bx[1] && py >= bx[2] && py <= bx[3]).map(z => z.join()).sort().join('|'); } eq('ads kd range = brute force', [ok, k.res], [true, k.brute]); }
+  { const R = D.RECTS.map(r => r[1]), ar = r => (r[2] - r[0]) * (r[3] - r[1]); let best = -1; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const c = [Math.min(R[i][0], R[j][0]), Math.min(R[i][1], R[j][1]), Math.max(R[i][2], R[j][2]), Math.max(R[i][3], R[j][3])]; best = Math.max(best, ar(c) - ar(R[i]) - ar(R[j])); }
+    eq('ads quadratic split', [k.waste, k.groups.flat().sort().join(''), k.groups.every(gr => gr.length >= 2)], [best, 'abcdef', true]); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

@@ -3299,3 +3299,258 @@
   }
   VCS.fz = { tri, trap, gauss, bell, U, WARM, HUMID, props, alphaCut, convex, hedge, TN, SN, comp, union, inter, laws, R, S, cart, compose, composeTrace, project, SIM, reflexive, symmetric, transitive, closure, alphaClasses, cri, FX, FU0, dist, centres, centreTrace, memberships, objective, fcm, kmeansHard, MF, RULES, mamdani };
 })();
+
+/* Advanced data structures: leftist, binomial, Fibonacci, pairing and interval heaps with step traces; external merge sorting with optimal k-way merge plans and loser trees; AVL insertion with rotations; Bloom filters; tries and suffix trees; segment and interval trees; radix priority search trees, k-d trees and R-tree quadratic split */
+(function () {
+  const VCS = window.VCS;
+  const clone = x => x == null ? x : JSON.parse(JSON.stringify(x));
+  // ---------- leftist trees (height-biased, min) ----------
+  const sv = t => t ? t.s : 0;
+  function lMeld(a, b, log) {
+    if (!a) return b; if (!b) return a;
+    if (b.k < a.k) { const t = a; a = b; b = t; }
+    if (log) log.push(`meld(${a.k}, ${b.k}): ${a.k} stays root, meld its right subtree with ${b.k}`);
+    a.r = lMeld(a.r, b, log);
+    if (sv(a.l) < sv(a.r)) { const t = a.l; a.l = a.r; a.r = t; if (log) log.push(`s(left) < s(right) at ${a.k}: swap children`); }
+    a.s = sv(a.r) + 1; return a;
+  }
+  const lNode = k => ({ k, s: 1, l: null, r: null });
+  function leftistBuild(keys) { let t = null; keys.forEach(k => { t = lMeld(t, lNode(k)); }); return t; }
+  function leftistInsert(t, k) { const log = []; const r = lMeld(clone(t), lNode(k), log); return { t: r, log }; }
+  function leftistDeleteMin(t) { const log = [`remove root ${t.k}; meld its two subtrees`]; const c = clone(t); return { t: lMeld(c.l, c.r, log), min: t.k, log }; }
+  const lCheck = t => !t || ((!t.l || t.l.k >= t.k) && (!t.r || t.r.k >= t.k) && sv(t.l) >= sv(t.r) && t.s === sv(t.r) + 1 && lCheck(t.l) && lCheck(t.r));
+  const rightPath = t => { let n = 0; while (t) { n++; t = t.r; } return n; };
+  const size = t => t ? 1 + size(t.l) + size(t.r) : 0;
+  // ---------- binomial heaps (min, lazy) ----------
+  const bNode = k => ({ k, c: [] });
+  const bLink = (a, b) => { if (b.k < a.k) { const t = a; a = b; b = t; } a.c.push(b); return a; };
+  function consolidate(roots, link, log) {
+    const tab = {}; let changed = true;
+    roots.forEach(r0 => { let r = r0; for (;;) { const d = r.c.length; if (!tab[d]) { tab[d] = r; break; } const o = tab[d]; delete tab[d]; if (log) log.push(`pairwise combine degree ${d}: ${Math.min(r.k, o.k)} adopts ${Math.max(r.k, o.k)}`); r = link(o, r); } });
+    return Object.keys(tab).map(Number).sort((a, b) => a - b).map(d => tab[d]);
+  }
+  function binomialBuild(keys) { return keys.map(bNode); }
+  function binomialRemoveMin(roots) {
+    const R = clone(roots), i = R.reduce((b, r, j) => r.k < R[b].k ? j : b, 0), m = R[i], log = [`remove min root ${m.k}; its ${m.c.length} subtrees join the root list`];
+    const rest = R.filter((_, j) => j !== i).concat(m.c); const out = consolidate(rest, bLink, log); return { roots: out, min: m.k, log };
+  }
+  const bCount = t => 1 + t.c.reduce((s, c) => s + bCount(c), 0);
+  const bDeg = roots => Math.max(0, ...roots.map(function md(t) { return Math.max(t.c.length, ...t.c.map(md)); }));
+  // ---------- Fibonacci heaps (min) ----------
+  let fid = 0;
+  const fNode = (k, cc) => ({ id: ++fid, k, c: [], cut: cc });
+  function fFind(roots, k) { let hit = null; (function walk(list, par) { list.forEach(n => { if (hit) return; if (n.k === k) hit = { n, par, list }; else walk(n.c, n); }); })(roots, null); return hit; }
+  function fibDecrease(roots0, k, nk) {
+    const roots = clone(roots0), log = [], snaps = [], h = fFind(roots, k); h.n.k = nk;
+    if (!h.par || h.par.k <= nk) { log.push(`${k} → ${nk}: heap order still holds`); snaps.push(clone(roots)); return { roots, log, snaps }; }
+    let x = h.n, p = h.par;
+    const parentOf = n => { const f = (list, par) => { for (const m of list) { if (m === n) return par; const r = f(m.c, m); if (r !== undefined) return r; } return undefined; }; return f(roots, null); };
+    for (;;) { p.c.splice(p.c.indexOf(x), 1); x.cut = null; roots.push(x); log.push(`cut ${x.k} from ${p.k}; ${x.k} becomes a root`); snaps.push(clone(roots)); const gp = parentOf(p); if (!gp) break; if (p.cut === false) { p.cut = true; log.push(`${p.k}: ChildCut false → true; stop`); snaps.push(clone(roots)); break; } if (p.cut === true) { log.push(`${p.k}: ChildCut true → cascade`); snaps.push(clone(roots)); x = p; p = gp; continue; } break; }
+    return { roots, log, snaps };
+  }
+  function fibDeleteMin(roots0) {
+    const R = clone(roots0), i = R.reduce((b, r, j) => r.k < R[b].k ? j : b, 0), m = R[i], log = [`remove min ${m.k}; its children become roots`];
+    m.c.forEach(c => { c.cut = null; });
+    const rest = R.filter((_, j) => j !== i).concat(m.c);
+    const out = consolidate(rest, (a, b) => { if (b.k < a.k) { const t = a; a = b; b = t; } b.cut = false; a.c.push(b); return a; }, log);
+    return { roots: out, min: m.k, log };
+  }
+  function fibExample() {
+    fid = 0; const N = (k, cut, c = []) => { const n = fNode(k, cut); n.c = c; return n; };
+    return [N(2, null, [N(12, true), N(6, true, [N(8, true), N(15, true)]), N(9, false, [N(11, true, [N(18, true, [N(20, true), N(23, true, [N(27, true)])])]), N(14, true)])]), N(5, null, [N(7, true)]), N(10, null)];
+  }
+  const fKeys = roots => { const o = []; (function w(l) { l.forEach(n => { o.push(n.k); w(n.c); }); })(roots); return o.sort((a, b) => a - b); };
+  const heapOrdered = roots => roots.every(function ok(n) { return n.c.every(c => c.k >= n.k && ok(c)); });
+  // ---------- pairing heaps (min, two-pass) ----------
+  const pLink = (a, b) => { if (!a) return b; if (!b) return a; if (b.k < a.k) { const t = a; a = b; b = t; } a.c.unshift(b); return a; };
+  function pairingBuild(keys) { let h = null; const snaps = []; keys.forEach(k => { h = pLink(h, { k, c: [] }); snaps.push({ k, h: clone(h) }); }); return { h, snaps }; }
+  function pairingRemoveMin(h0) {
+    const h = clone(h0), ch = h.c, log = [`remove root ${h.k}; ${ch.length} subtrees remain`], p1 = [];
+    for (let i = 0; i < ch.length; i += 2) { const a = ch[i], b = ch[i + 1]; if (b) log.push(`pass 1: meld ${a.k} & ${b.k} → ${Math.min(a.k, b.k)}`); p1.push(b ? pLink(a, b) : a); }
+    const p1t = clone(p1), p2 = []; let acc = p1[p1.length - 1]; for (let i = p1.length - 2; i >= 0; i--) { log.push(`pass 2: meld ${p1[i].k} into ${acc.k} → ${Math.min(p1[i].k, acc.k)}`); acc = pLink(p1[i], acc); p2.push(clone(p1.slice(0, i).concat([acc]))); }
+    return { h: acc || null, min: h.k, pass1: p1.map(t => t.k), p1t, p2, log };
+  }
+  // ---------- interval heaps (double-ended) ----------
+  function ivInsert(H, x) {
+    const n = H.reduce((s, v) => s + v.length, 0), log = [];
+    if (n % 2 === 1) { // last node has one element
+      const c0 = H.length - 1, y = H[c0][0];
+      if (x < y) { H[c0] = [x, y]; let c = c0; while (c > 0 && x < H[(c - 1) >> 1][0]) { const p = (c - 1) >> 1; H[c][0] = H[p][0]; log.push(`${x} < left end ${H[p][0]} of parent: move it down`); c = p; } H[c][0] = x; }
+      else { H[c0] = [y, x]; let c = c0; while (c > 0 && x > H[(c - 1) >> 1][1]) { const p = (c - 1) >> 1; H[c][1] = H[p][1]; log.push(`${x} > right end ${H[p][1]} of parent: move it down`); c = p; } H[c][1] = x; }
+    } else {
+      H.push([x]); let c = H.length - 1;
+      if (c > 0 && x < H[(c - 1) >> 1][0]) { while (c > 0 && x < H[(c - 1) >> 1][0]) { const p = (c - 1) >> 1, v = H[p][0]; if (H[c].length === 1) H[c][0] = v; else H[c][0] = v; log.push(`${x} < left end ${v}: move it down`); c = p; } H[c][0] = x; }
+      else if (c > 0 && x > H[(c - 1) >> 1][1]) { while (c > 0 && x > H[(c - 1) >> 1][1]) { const p = (c - 1) >> 1, v = H[p][1]; if (H[c].length === 1) H[c][0] = v; else H[c][1] = v; log.push(`${x} > right end ${v}: move it down`); c = p; } if (H[c].length === 1) H[c][0] = x; else H[c][1] = x; }
+    }
+    if (!log.length) log.push(`${x} fits inside its parent interval`);
+    return log;
+  }
+  function ivRemoveLast(H) { const L = H[H.length - 1]; const y = L.pop(); if (!L.length) H.pop(); return y; }
+  function ivDeleteMin(H) {
+    const log = []; if (!H.length) return { min: null, log }; const min = H[0][0];
+    if (H.length === 1) { H[0].shift(); if (!H[0].length) H.pop(); return { min, log: [`remove ${min}`] }; }
+    let y = ivRemoveLast(H); log.push(`remove ${min}; reinsert last element ${y} from the root down the min side`);
+    let c = 0;
+    for (;;) {
+      const kids = [2 * c + 1, 2 * c + 2].filter(k => k < H.length); if (!kids.length) break;
+      const ch = kids.reduce((b, k) => H[k][0] < H[b][0] ? k : b, kids[0]);
+      if (y <= H[ch][0]) break;
+      H[c][0] = H[ch][0]; log.push(`move ${H[ch][0]} up`); c = ch;
+      if (H[c].length === 2 && y > H[c][1]) { log.push(`${y} > right end ${H[c][1]}: swap them`); const t = H[c][1]; H[c][1] = y; y = t; }
+    }
+    H[c][0] = y; if (H[c].length === 2 && H[c][0] > H[c][1]) { const t = H[c][0]; H[c][0] = H[c][1]; H[c][1] = t; }
+    return { min, log };
+  }
+  function ivDeleteMax(H) {
+    const log = []; if (!H.length) return { max: null, log }; const root = H[0], max = root[root.length - 1];
+    if (H.length === 1) { root.pop(); if (!root.length) H.pop(); return { max, log: [`remove ${max}`] }; }
+    let y = ivRemoveLast(H); log.push(`remove ${max}; reinsert ${y} down the max side`);
+    let c = 0; const hi = k => H[k][H[k].length - 1];
+    for (;;) {
+      const kids = [2 * c + 1, 2 * c + 2].filter(k => k < H.length); if (!kids.length) break;
+      const ch = kids.reduce((b, k) => hi(k) > hi(b) ? k : b, kids[0]);
+      if (y >= hi(ch)) break;
+      log.push(`move ${hi(ch)} up`); H[c][H[c].length - 1] = hi(ch); c = ch;
+      if (H[c].length === 2 && y < H[c][0]) { log.push(`${y} < left end ${H[c][0]}: swap them`); const t = H[c][0]; H[c][0] = y; y = t; }
+    }
+    if (H[c].length === 2) H[c][1] = y; else H[c][0] = y;
+    if (H[c].length === 2 && H[c][0] > H[c][1]) { const t = H[c][0]; H[c][0] = H[c][1]; H[c][1] = t; }
+    return { max, log };
+  }
+  function ivValid(H) {
+    for (let c = 0; c < H.length; c++) { const v = H[c]; if (v.length === 2 && v[0] > v[1]) return false; if (c > 0) { const p = H[(c - 1) >> 1]; if (v[0] < p[0] || v[v.length - 1] > p[p.length - 1]) return false; } if (v.length === 1 && c !== H.length - 1) return false; }
+    return true;
+  }
+  const IVSEQ = [30, 2, 14, 25, 8, 19, 4, 27, 11, 16, 6, 21];
+  function ivBuild(keys) { const H = []; keys.forEach(k => ivInsert(H, k)); return H; }
+
+  // ---------- external sorting ----------
+  function mergePlan(runs, k) {
+    let q = runs.map((n, i) => ({ n, name: `R${i + 1}` })); const dummies = (k - 1 - (runs.length - 1) % (k - 1)) % (k - 1);
+    for (let i = 0; i < dummies; i++) q.push({ n: 0, name: 'Ø' });
+    const merges = []; let id = 0;
+    while (q.length > 1) { q.sort((a, b) => a.n - b.n || a.name.localeCompare(b.name)); const take = q.splice(0, k), n = take.reduce((s, r) => s + r.n, 0), m = { n, name: `M${++id}`, from: take.map(r => r.name), sizes: take.map(r => r.n) }; merges.push(m); q.push(m); }
+    return { merges, dummies, moved: merges.reduce((s, m) => s + m.n, 0) };
+  }
+  function mergeCost(runs, k, B = 100, tIO = 10, tCPU = 1) {
+    const p = mergePlan(runs, k), blocks = p.moved / B, io = 2 * blocks, cmp = p.moved * Math.ceil(Math.log2(k));
+    return Object.assign(p, { blocks, io, cmp, time: io * tIO + blocks * tCPU });
+  }
+  // loser tree over k sorted runs (k a power of two); returns the output and per-step snapshots
+  function loserTree(runs0) {
+    const runs = runs0.map(r => r.slice()), k = runs.length, INF = Infinity, head = () => runs.map(r => r.length ? r[0] : INF);
+    const steps = [], out = [];
+    const play = () => { const h = head(), L = new Array(k).fill(null); let W = new Array(2 * k).fill(null); for (let i = 0; i < k; i++) W[k + i] = i; for (let i = k - 1; i >= 1; i--) { const a = W[2 * i], b = W[2 * i + 1]; if (h[a] <= h[b]) { W[i] = a; L[i] = b; } else { W[i] = b; L[i] = a; } } return { winner: W[1], losers: L, h }; };
+    for (let guard = 0; guard < 1000; guard++) { const st = play(); if (st.h[st.winner] === INF) break; steps.push({ winner: st.winner, val: st.h[st.winner], losers: st.losers.slice(), heads: st.h.slice() }); out.push(runs[st.winner].shift()); }
+    return { out, steps, cmpPerOut: Math.log2(k) };
+  }
+  // ---------- AVL ----------
+  const ah = t => t ? t.h : 0, upd = t => { t.h = 1 + Math.max(ah(t.l), ah(t.r)); return t; }, bf = t => ah(t.l) - ah(t.r);
+  const rotR = y => { const x = y.l; y.l = x.r; x.r = y; upd(y); return upd(x); }, rotL = x => { const y = x.r; x.r = y.l; y.l = x; upd(x); return upd(y); };
+  function avlIns(t, k, log) {
+    if (!t) return { k, l: null, r: null, h: 1 };
+    if (k < t.k) t.l = avlIns(t.l, k, log); else if (k > t.k) t.r = avlIns(t.r, k, log); else return t;
+    upd(t); const b = bf(t);
+    if (b > 1 && k < t.l.k) { log.push({ type: 'LL', at: t.k }); return rotR(t); }
+    if (b < -1 && k > t.r.k) { log.push({ type: 'RR', at: t.k }); return rotL(t); }
+    if (b > 1 && k > t.l.k) { log.push({ type: 'LR', at: t.k }); t.l = rotL(t.l); return rotR(t); }
+    if (b < -1 && k < t.r.k) { log.push({ type: 'RL', at: t.k }); t.r = rotR(t.r); return rotL(t); }
+    return t;
+  }
+  function avlBuild(keys) { let t = null; const steps = []; keys.forEach(k => { const log = []; const before = clone(t); t = avlIns(t, k, log); steps.push({ k, rot: log[0] || null, before, after: clone(t) }); }); return { t, steps }; }
+  const avlOk = t => !t || (Math.abs(bf(t)) <= 1 && t.h === 1 + Math.max(ah(t.l), ah(t.r)) && avlOk(t.l) && avlOk(t.r));
+  const inorder = t => t ? inorder(t.l).concat([t.k], inorder(t.r)) : [];
+  // minimum nodes for AVL height h: N(h) = N(h−1) + N(h−2) + 1
+  const avlMin = h => h <= 0 ? 0 : h === 1 ? 1 : avlMin(h - 1) + avlMin(h - 2) + 1;
+  // ---------- Bloom filters ----------
+  const fnv = (s, seed) => { let h = 2166136261 ^ seed; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  const bHashes = (s, m, k) => Array.from({ length: k }, (_, i) => fnv(s, i * 0x9e3779b1) % m);
+  function bloom(items, m, k) { const bits = new Array(m).fill(0); items.forEach(x => bHashes(x, m, k).forEach(i => { bits[i] = 1; })); return bits; }
+  const bloomHas = (bits, x, k) => bHashes(x, bits.length, k).every(i => bits[i]);
+  const fpRate = (m, n, k) => (1 - Math.exp(-k * n / m)) ** k;
+  const optK = (m, n) => (m / n) * Math.LN2;
+  const bitsFor = (n, p) => Math.ceil(-n * Math.log(p) / (Math.LN2 ** 2));
+  // ---------- tries and suffix trees ----------
+  function trie(words) { const root = { e: '', c: {}, end: false }; words.forEach(w => { let n = root; for (const ch of w) { n.c[ch] = n.c[ch] || { e: ch, c: {}, end: false }; n = n.c[ch]; } n.end = true; }); return root; }
+  function compress(n) { const keys = Object.keys(n.c).sort(); const kids = keys.map(k => { let m = n.c[k], lab = m.e; while (!m.end && Object.keys(m.c).length === 1 && m.leaf == null) { const only = m.c[Object.keys(m.c)[0]]; lab += only.e; m = only; } const r = compress(m); r.e = lab; return r; }); return { e: n.e, end: n.end, leaf: n.leaf, kids }; }
+  function suffixTree(s) { const root = { e: '', c: {}, end: false }; for (let i = 0; i < s.length; i++) { let n = root; for (const ch of s.slice(i)) { n.c[ch] = n.c[ch] || { e: ch, c: {}, end: false }; n = n.c[ch]; } n.leaf = i; } return compress(root); }
+  const stLeaves = n => n.kids.length ? n.kids.reduce((a, c) => a.concat(stLeaves(c)), []) : [n.leaf];
+  const stCount = n => 1 + n.kids.reduce((a, c) => a + stCount(c), 0);
+  function stFind(t, p) { let n = t, i = 0; while (i < p.length) { const c = n.kids.find(k => k.e[0] === p[i]); if (!c) return null; let j = 0; while (j < c.e.length && i < p.length) { if (c.e[j] !== p[i]) return null; i++; j++; } n = c; } return stLeaves(n).sort((a, b) => a - b); }
+  const occurrences = (s, p) => { const o = []; for (let i = 0; i + p.length <= s.length; i++) if (s.slice(i, i + p.length) === p) o.push(i); return o; };
+  const lrs = s => { let best = ''; for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) { let l = 0; while (j + l < s.length && s[i + l] === s[j + l]) l++; if (l > best.length) best = s.slice(i, i + l); } return best; };
+  // ---------- segment trees (stabbing) and centred interval trees ----------
+  function segTree(lo, hi) { const n = { lo, hi, segs: [] }; if (hi - lo > 1) { const m = (lo + hi) >> 1; n.l = segTree(lo, m); n.r = segTree(m, hi); } return n; }
+  function segInsert(n, a, b, name, hits) { if (b <= n.lo || n.hi <= a) return; if (a <= n.lo && n.hi <= b) { n.segs.push(name); if (hits) hits.push([n.lo, n.hi]); return; } segInsert(n.l, a, b, name, hits); segInsert(n.r, a, b, name, hits); }
+  function segStab(n, x, path) { const out = []; while (n) { if (path) path.push([n.lo, n.hi]); out.push(...n.segs); if (!n.l) break; n = x < n.l.hi ? n.l : n.r; } return out; }
+  const SEGS = [['A', 1, 6], ['B', 3, 11], ['C', 5, 8], ['D', 9, 15], ['E', 0, 16], ['F', 12, 14]];
+  function ivTree(iv) { if (!iv.length) return null; const pts = iv.flatMap(([, a, b]) => [a, b]).sort((x, y) => x - y), c = pts[pts.length >> 1]; const here = iv.filter(([, a, b]) => a <= c && c <= b), L = iv.filter(([, , b]) => b < c), R = iv.filter(([, a]) => a > c); return { c, here: here.map(x => x[0]), byL: here.slice().sort((x, y) => x[1] - y[1]), byR: here.slice().sort((x, y) => y[2] - x[2]), l: ivTree(L), r: ivTree(R) }; }
+  function ivStab(t, x, path) { const out = []; while (t) { if (path) path.push(t.c); if (x < t.c) { for (const v of t.byL) { if (v[1] <= x) out.push(v[0]); else break; } t = t.l; } else if (x > t.c) { for (const v of t.byR) { if (v[2] >= x) out.push(v[0]); else break; } t = t.r; } else { out.push(...t.here); break; } } return out; }
+  // ---------- radix priority search tree (min on y), range [lo, hi) ----------
+  function pstInsert(t, p, lo = 0, hi = 64, log) {
+    if (!t) { if (log) log.push(`place (${p}) in node [${lo}, ${hi})`); return { p, lo, hi, l: null, r: null }; }
+    if (p[1] < t.p[1]) { if (log) log.push(`(${p}) has smaller y than (${t.p}) at [${lo}, ${hi}): swap, push (${t.p}) down`); const q = t.p; t.p = p; p = q; }
+    const m = (t.lo + t.hi) >> 1; if (p[0] < m) t.l = pstInsert(t.l, p, t.lo, m, log); else t.r = pstInsert(t.r, p, m, t.hi, log); return t;
+  }
+  function pstQuery(t, xL, xR, yT, visit) { const out = []; (function go(n) { if (!n) return; if (visit) visit.push(n.p); if (n.p[1] > yT) return; if (n.p[0] >= xL && n.p[0] <= xR) out.push(n.p); const m = (n.lo + n.hi) >> 1; if (xL < m) go(n.l); if (xR >= m) go(n.r); })(t); return out; }
+  function pstDelete(t, p) { if (!t) return null; if (t.p[0] === p[0] && t.p[1] === p[1]) { if (!t.l && !t.r) return null; const c = !t.r || (t.l && t.l.p[1] <= t.r.p[1]) ? 'l' : 'r'; t.p = t[c].p; t[c] = pstDelete(t[c], t[c].p); return t; } const m = (t.lo + t.hi) >> 1; if (p[0] < m) t.l = pstDelete(t.l, p); else t.r = pstDelete(t.r, p); return t; }
+  const PTS = [[7, 44], [35, 12], [18, 4], [57, 15], [26, 58], [12, 31]];
+  // ---------- k-d tree ----------
+  function kd(points, d = 0) { if (!points.length) return null; const s = points.slice().sort((a, b) => a[d] - b[d] || a[1 - d] - b[1 - d]), m = s.length >> 1; return { p: s[m], d, l: kd(s.slice(0, m), 1 - d), r: kd(s.slice(m + 1), 1 - d) }; }
+  function kdRange(t, box, visit) { const out = []; (function go(n) { if (!n) return; if (visit) visit.push(n.p); const [x, y] = n.p; if (x >= box[0] && x <= box[1] && y >= box[2] && y <= box[3]) out.push(n.p); const lo = n.d ? box[2] : box[0], hi = n.d ? box[3] : box[1]; if (lo <= n.p[n.d]) go(n.l); if (hi >= n.p[n.d]) go(n.r); })(t); return out; }
+  const KDP = [[2, 3], [5, 4], [9, 6], [4, 7], [8, 1], [7, 2], [6, 8], [3, 5]];
+  // ---------- R-tree quadratic split ----------
+  const area = r => (r[2] - r[0]) * (r[3] - r[1]), cover = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+  function quadSplit(rects, m) {
+    let best = -Infinity, s1 = 0, s2 = 1;
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) { const d = area(cover(rects[i][1], rects[j][1])) - area(rects[i][1]) - area(rects[j][1]); if (d > best) { best = d; s1 = i; s2 = j; } }
+    const g = [[rects[s1]], [rects[s2]]], bb = [rects[s1][1], rects[s2][1]], rest = rects.filter((_, k) => k !== s1 && k !== s2), log = [`seeds ${rects[s1][0]} and ${rects[s2][0]} (waste ${best})`];
+    while (rest.length) {
+      for (const gi of [0, 1]) if (g[gi].length + rest.length === m) { rest.splice(0).forEach(r => { g[gi].push(r); bb[gi] = cover(bb[gi], r[1]); }); log.push(`group ${gi + 1} needs the rest to reach m = ${m}`); }
+      if (!rest.length) break;
+      let bi = 0, bd = -1; rest.forEach((r, k) => { const d = Math.abs((area(cover(bb[0], r[1])) - area(bb[0])) - (area(cover(bb[1], r[1])) - area(bb[1]))); if (d > bd) { bd = d; bi = k; } });
+      const r = rest.splice(bi, 1)[0], e0 = area(cover(bb[0], r[1])) - area(bb[0]), e1 = area(cover(bb[1], r[1])) - area(bb[1]), gi = e0 < e1 ? 0 : e1 < e0 ? 1 : area(bb[0]) <= area(bb[1]) ? 0 : 1;
+      g[gi].push(r); bb[gi] = cover(bb[gi], r[1]); log.push(`${r[0]} → group ${gi + 1} (enlargement ${e0} vs ${e1})`);
+    }
+    return { seeds: [rects[s1][0], rects[s2][0]], waste: best, groups: g.map(x => x.map(r => r[0])), bb, log };
+  }
+  const RECTS = [['a', [1, 1, 3, 3]], ['b', [2, 2, 4, 5]], ['c', [11, 1, 13, 4]], ['d', [12, 3, 15, 6]], ['e', [4, 1, 6, 2]], ['f', [9, 5, 11, 7]]];
+
+  // consolidation with a snapshot after every placement or combine (for the simulations)
+  const fibLink = (a, b) => { if (b.k < a.k) { const t = a; a = b; b = t; } b.cut = false; a.c.push(b); return a; };
+  function consolidateTrace(roots0, link) {
+    const roots = clone(roots0), tab = {}, steps = [], table = () => Object.keys(tab).map(Number).sort((a, b) => a - b).map(d => tab[d]);
+    roots.forEach((r0, i) => { let r = r0; for (;;) { const d = r.c.length; if (!tab[d]) { tab[d] = r; steps.push({ msg: `${r.k} (degree ${d}) takes slot ${d}`, trees: clone(table().concat(roots.slice(i + 1))), hl: r.k, combine: false }); break; } const o = tab[d]; delete tab[d]; const lo = Math.min(o.k, r.k), hi = Math.max(o.k, r.k); r = link(o, r); steps.push({ msg: `degree ${d}: ${lo} adopts ${hi} → degree ${d + 1}`, trees: clone(table().concat([r], roots.slice(i + 1))), hl: lo, combine: true }); } });
+    return { roots: table(), steps };
+  }
+  // drawing helpers (VCS.plot is read at call time)
+  function drawBin(ctx, root, box, o = {}) {
+    if (!root) return [];
+    const kids = n => n.__ph || (!n.l && !n.r) ? [] : [n.l || { __ph: 1 }, n.r || { __ph: 1 }];
+    return VCS.plot.tree(ctx, root, box, Object.assign({ text: n => String(n.k) }, o, { kids, visible: n => !n.__ph && (!o.visible || o.visible(n)) }));
+  }
+  function drawForest(ctx, roots, box, o = {}) {
+    const P = VCS.plot, kids = o.kids || (n => n.c || []), gap = o.gap == null ? 0.7 : o.gap, ws = roots.map(r => P.treeLayout(r, kids).width), tot = ws.reduce((a, b) => a + b, 0) + Math.max(0, roots.length - 1) * gap;
+    let x = box.x; const out = [];
+    roots.forEach((r, i) => { const w = box.w * ws[i] / tot; out.push(P.tree(ctx, r, { x, y: box.y, w, h: box.h }, Object.assign({ text: n => String(n.k) }, o, { kids }))); x += w + box.w * gap / tot; });
+    return out;
+  }
+  function drawLog(ctx, lines, cur, x, y, o = {}) {
+    const P = VCS.plot, th = P.theme(), max = o.max || 12, lh = o.lh || 22, from = Math.max(0, Math.min(cur - Math.floor(max / 2), lines.length - max));
+    if (o.title) P.label(ctx, o.title, x, y - lh, { size: 14, weight: 800, color: th.text });
+    lines.slice(from, from + max).forEach((t, j) => { const i = from + j; P.label(ctx, t, x, y + j * lh, { size: o.size || 13, mono: o.mono !== false, weight: i === cur ? 800 : 500, color: i === cur ? (o.hl || '#dc2626') : i < cur ? th.text : th.muted }); });
+  }
+
+  VCS.ads = {
+    bLink, fibLink, consolidateTrace, drawBin, drawForest, drawLog,
+    clone, leftistBuild, leftistInsert, leftistDeleteMin, lCheck, rightPath, size,
+    binomialBuild, binomialRemoveMin, bCount, bDeg, consolidate,
+    fibExample, fibDecrease, fibDeleteMin, fKeys, heapOrdered, fFind,
+    pairingBuild, pairingRemoveMin,
+    ivInsert, ivDeleteMin, ivDeleteMax, ivValid, ivBuild, IVSEQ,
+    mergePlan, mergeCost, loserTree, avlBuild, avlOk, inorder, avlMin, bHashes, bloom, bloomHas, fpRate, optK, bitsFor, trie, compress, suffixTree, stLeaves, stCount, stFind, occurrences, lrs,
+    segTree, segInsert, segStab, SEGS, ivTree, ivStab, pstInsert, pstQuery, pstDelete, PTS, kd, kdRange, KDP, area, cover, quadSplit, RECTS,
+    RUNS: [200, 300, 400, 500, 600, 700], AVLSEQ: [30, 35, 40, 38, 36, 37, 32], WORDS: ['tree', 'trie', 'try', 'tea', 'ten', 'to'], STR: 'abbab$',
+    LSEQ: [12, 7, 20, 3, 15, 9, 25, 5], BSEQ: [9, 4, 15, 7, 2, 11, 6, 13, 8, 3, 10], PSEQ: [30, 45, 22, 50, 12, 55, 60, 52, 18]
+  };
+})();
