@@ -1169,5 +1169,27 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('cd passes', o.sizes, [9, 9, 9, 9, 6]); eq('cd licm', o.licm, [100 * 5, 2 + 100 * 3, 99 * 2]);
 }
 
+// --- Computer networks: CRC by BigInt polynomial division, stuffing by regex, subnets by bit masks, shortest paths by Floyd-Warshall, Reno and RTO by hand, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const o = G('osi-layers-encapsulation'); eq('net osi', [o.homeMax, o.offL2, o.protos], [4, 2, 7]); close('net overhead', o.oh, 58 / 1518, 1e-4);
+  const f = G('framing-crc');
+  { const pmod = (a, g) => { let x = BigInt('0b' + a); const G2 = BigInt('0b' + g), dg = g.length - 1; for (let i = a.length - 1; i >= dg; i--) if ((x >> BigInt(i)) & 1n) x ^= G2 << BigInt(i - dg); return x.toString(2).padStart(dg, '0'); };
+    const rem = pmod('110110010111' + '0000', '10011'); eq('net crc rem/frame', [f.rem, f.frame], [rem, '110110010111' + rem]); eq('net crc check', [f.clean, f.flipped], [pmod(f.frame, '10011') === '0000', false]); eq('net stuff', f.stuffed, '0111111111110'.replace(/11111/g, '111110')); }
+  const a = G('arq-sliding-window'); eq('net arq sends', a.sends, [6 + 1, 6 + 2, 6 + 1]); close('net util', a.u1, 1 / 7, 1e-4); eq('net util7', a.u7, 1);
+  const c = G('csma-cd-ethernet'); eq('net backoff', [c.k, c.max, c.abort], [[1, 2, 10], [2 ** 1 - 1, 2 ** 2 - 1, 2 ** 10 - 1], true]); eq('net minframe', c.mf, Math.ceil(2 * 2500 / 2e8 * 1e7));
+  const v4 = G('ipv4-subnetting-cidr');
+  { const ip = (192 << 24 >>> 0) + (168 << 16) + (10 << 8) + 77, m = (0xffffffff << 6) >>> 0, net = (ip & m) >>> 0, toS = n => [24, 16, 8, 0].map(s => (n >>> s) & 255).join('.'); eq('net cidr', [v4.net, v4.bcast, v4.hosts], [toS(net), toS((net | ~m) >>> 0), 2 ** 6 - 2]);
+    const sizes = [100, 50, 20, 10, 2].map(h => 2 ** Math.ceil(Math.log2(h + 2))); eq('net vlsm prefixes', v4.prefixes, sizes.map(s => 32 - Math.log2(s))); let off = 0; const nets = sizes.map(s => { const n = `192.168.10.${off}`; off += s; return n; }); eq('net vlsm nets', [v4.nets, v4.used], [nets, sizes.reduce((x, y) => x + y, 0)]); }
+  const v6 = G('ipv6-addressing'); eq('net v6', [v6.comp, v6.exp, v6.eui, v6.subs], ['2001:db8::ff00:42:8329', '2001:0db8:0000:0000:0000:0000:0000:0001', '21a:2bff:fe3c:4d5e', 2 ** 16]); eq('net v6 hdr', [v6.f, v6.bytes], [[12, 8], [20, 40]]);
+  const r = G('routing-rip-ospf');
+  { const Ns = 'ABCDE'.split(''), E = [['A', 'B', 2], ['A', 'C', 5], ['B', 'C', 1], ['B', 'D', 4], ['C', 'D', 1], ['C', 'E', 6], ['D', 'E', 2]], D = {}; Ns.forEach(x => { D[x] = {}; Ns.forEach(y => { D[x][y] = x === y ? 0 : Infinity; }); }); E.forEach(([x, y, w]) => { D[x][y] = D[y][x] = w; }); Ns.forEach(k => Ns.forEach(i => Ns.forEach(j => { if (D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j]; })));
+    eq('net DV = Floyd-Warshall', r.A, D.A); eq('net dijkstra order/path', [r.order, r.pathE], ['ABCDE', 'ABCDE']); eq('net count to infinity', r.ciEnd, [16, 16]); }
+  const b = G('bgp-inter-as-routing'); eq('net bgp', [b.best, b.bestLat, b.fastest, b.prefs], ['AS1-AS3-AS5', 5 + 30, 5 + 10 + 10 + 5, [200, 200, 100, 100]]);
+  const t = G('tcp-congestion-control'); eq('net reno', t.cw, [1, 2, 4, 8, 9, 10, 11, 12, 13, 6 + 3, 10, 11, 12, 1, 2, 4]);
+  { let s = 100, v = 50; const rto = [s + 4 * v]; [120, 80, 200].forEach(R => { v = 0.75 * v + 0.25 * Math.abs(s - R); s = 0.875 * s + 0.125 * R; rto.push(+(s + 4 * v).toFixed(2)); }); eq('net rto', t.rto, rto); eq('net nagle/clark', [t.nagle, t.clark], [[4, 10], [false, true]]); }
+  const w = G('network-management-wireless'); eq('net wireless', [w.pick, w.ok, w.fcaps], ['Zigbee', 1, 5]); close('net rssi n2', w.d2, 10 ** (20 / 20), 1e-6); close('net rssi n3', w.d3, 10 ** (20 / 30), 1e-3);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

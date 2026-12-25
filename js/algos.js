@@ -3061,3 +3061,157 @@
 
   VCS.cd = { DFA, scanTable, scanHard, rightLinear, countAccepted, constrain, PROGS, runSM, forLoop, FOR_NOTES, tinyLex, tinyParse, tinyGen, TINY_LOOP, aliasCheck, sideEffect, optimise, TAC, licm };
 })();
+
+
+/* Computer networks: OSI encapsulation along end-to-end paths, CRC long division and frame stuffing, stop-and-wait / Go-Back-N /
+   selective-repeat ARQ, CSMA/CD binary exponential back-off, IPv4 CIDR/VLSM planning, IPv6 compression and EUI-64, distance-vector
+   and link-state routing, BGP path-vector policy, TCP Reno congestion control and RTT estimation, and wireless technology choice. */
+(function () {
+  const VCS = window.VCS;
+  /* ---------- Layers ---------- */
+  const OSI = ['Physical', 'Data link', 'Network', 'Transport', 'Session', 'Presentation', 'Application'];
+  const PDU = ['bits', 'frame', 'packet', 'segment', 'data', 'data', 'data'];
+  /** End-to-end paths: each node lists the highest OSI layer (1-based) it processes. */
+  const PATHS = {
+    home: { label: 'home ADSL, NAT at the ISP router', nodes: [['laptop', 7], ['Wi-Fi/ADSL router', 2], ['DSLAM', 2], ['ISP router (NAT)', 4], ['core router', 3], ['web server', 7]] },
+    office: { label: 'office Wi-Fi → core switch → ISP router', nodes: [['laptop', 7], ['access point', 2], ['core switch', 2], ['firewall/router', 4], ['ISP router', 3], ['web server', 7]] },
+    mobile: { label: 'smartphone over 4G', nodes: [['phone', 7], ['eNodeB', 2], ['S/P-gateway', 3], ['ISP router', 3], ['web server', 7]] }
+  };
+  /** Headers added on the way down (sender view) for an HTTP request. */
+  function encapsulate(payload = 'GET /') { return [['Application', `HTTP: ${payload}`], ['Transport', 'TCP hdr (ports 51000→80, seq, ack)'], ['Network', 'IP hdr (src, dst, TTL)'], ['Data link', 'Ethernet/802.11 hdr + FCS trailer'], ['Physical', 'bits on the medium']]; }
+  /** Protocols involved in fetching a URL: name, purpose, connection style, layer. */
+  const URL_PROTOCOLS = [['DHCP', 'obtain an IP address', 'connectionless (UDP)', 'Application'], ['ARP', 'find the gateway MAC', 'connectionless', 'Data link / Network'], ['DNS', 'resolve the host name', 'connectionless (UDP)', 'Application'], ['TCP', 'reliable byte stream', 'connection-oriented', 'Transport'], ['TLS', 'encryption, server identity', 'connection-oriented', 'Presentation/Session'], ['HTTP', 'request the page', 'over TCP', 'Application'], ['IP', 'route packets hop by hop', 'connectionless', 'Network']];
+
+  /* ---------- Framing & CRC ---------- */
+  /** Modulo-2 long division of data·x^r by gen; returns the remainder, the transmitted frame and each XOR step. */
+  function crc(data, gen) {
+    const r = gen.length - 1, a = (data + '0'.repeat(r)).split('').map(Number), g = gen.split('').map(Number), steps = [];
+    for (let i = 0; i + r < a.length; i++) if (a[i]) { const before = a.slice(i, i + g.length).join(''); for (let j = 0; j < g.length; j++) a[i + j] ^= g[j]; steps.push({ at: i, before, after: a.slice(i, i + g.length).join('') }); }
+    const rem = a.slice(a.length - r).join('');
+    return { rem, frame: data + rem, steps };
+  }
+  /** Receiver check: remainder of frame / gen (all zeros ⇒ no error detected). */
+  function crcCheck(frame, gen) { const r = gen.length - 1, a = frame.split('').map(Number), g = gen.split('').map(Number); for (let i = 0; i + r < a.length; i++) if (a[i]) for (let j = 0; j < g.length; j++) a[i + j] ^= g[j]; const rem = a.slice(a.length - r).join(''); return { rem, ok: !rem.includes('1') }; }
+  /** HDLC bit stuffing: a 0 after every run of five 1s. */
+  function bitStuff(bits) { let out = '', run = 0; for (const b of bits) { out += b; run = b === '1' ? run + 1 : 0; if (run === 5) { out += '0'; run = 0; } } return out; }
+  /** Character (byte) stuffing with FLAG and ESC. */
+  function byteStuff(chars, FLAG = 'F', ESC = 'E') { return chars.split('').map(c => (c === FLAG || c === ESC) ? ESC + c : c).join(''); }
+
+  /* ---------- ARQ ---------- */
+  /** Simulate frames 0..n-1; lost = set of transmission numbers (1-based, counting every send) that are lost. Returns sends and totals. */
+  function arq(proto, n, W, lost) {
+    const sends = []; let tx = 0;
+    const send = (f, round) => { tx++; const ok = !lost.has(tx); sends.push({ tx, f, round, ok }); return ok; };
+    if (proto === 'sw') { for (let f = 0, round = 0; f < n; round++) { if (send(f, round)) f++; } }
+    else if (proto === 'gbn') { let base = 0, round = 0; while (base < n) { const end = Math.min(base + W, n); let firstLost = -1; for (let f = base; f < end; f++) { const ok = send(f, round); if (!ok && firstLost < 0) firstLost = f; } base = firstLost < 0 ? end : firstLost; round++; } }
+    else { const acked = new Array(n).fill(false); let base = 0, round = 0; while (base < n) { const end = Math.min(base + W, n); for (let f = base; f < end; f++) if (!acked[f]) acked[f] = send(f, round); while (base < n && acked[base]) base++; round++; } }
+    return { sends, total: tx, rounds: sends.length ? sends[sends.length - 1].round + 1 : 0 };
+  }
+  /** Link utilisation of sliding-window ARQ with a = propagation / transmission time. */
+  const utilisation = (W, a) => Math.min(1, W / (1 + 2 * a));
+
+  /* ---------- CSMA/CD ---------- */
+  /** After the n-th collision: k = min(n, 10), wait r·slot with 0 ≤ r < 2^k; give up after 16 attempts. */
+  const backoffRange = n => { const k = Math.min(n, 10); return { k, max: 2 ** k - 1, abort: n >= 16 }; };
+  /** Two stations colliding repeatedly; seeded r choices until they pick different slots. */
+  function contend(seed, stations = 2) {
+    const rnd = VCS.rng(seed), rounds = []; let n = 0;
+    for (;;) { n++; const { k, max } = backoffRange(n); const rs = Array.from({ length: stations }, () => rnd.int(0, max)); const min = Math.min(...rs); const winners = rs.filter(r => r === min).length; rounds.push({ n, k, max, rs, done: winners === 1 }); if (winners === 1 || n >= 16) break; }
+    return rounds;
+  }
+  /** Minimum frame bits so a sender still transmits when a collision returns: 2 · length / speed · rate. */
+  const minFrameBits = (metres, rate, v = 2e8) => Math.ceil(2 * metres / v * rate);
+
+  /* ---------- IPv4 ---------- */
+  const ip2n = s => s.split('.').reduce((a, o) => a * 256 + +o, 0), n2ip = n => [24, 16, 8, 0].map(s => Math.floor(n / 2 ** s) % 256).join('.');
+  /** Network facts for a.b.c.d/p. */
+  function cidr(s) { const [ip, p] = s.split('/'), P = +p, size = 2 ** (32 - P), net = Math.floor(ip2n(ip) / size) * size; return { net: n2ip(net), bcast: n2ip(net + size - 1), first: n2ip(net + 1), last: n2ip(net + size - 2), hosts: Math.max(0, size - 2), mask: n2ip(2 ** 32 - size), prefix: P, size }; }
+  /** VLSM: largest requirement first, each block the smallest power of two holding hosts + 2. */
+  function vlsm(base, reqs) {
+    const [ip, p] = base.split('/'), total = 2 ** (32 - +p); let cur = ip2n(ip); const end = cur + total, out = [];
+    [...reqs].sort((a, b) => b[1] - a[1]).forEach(([name, hosts]) => { const size = 2 ** Math.ceil(Math.log2(hosts + 2)), pre = 32 - Math.log2(size); cur = Math.ceil(cur / size) * size; const fits = cur + size <= end; out.push({ name, hosts, size, prefix: pre, net: n2ip(cur), range: `${n2ip(cur + 1)} – ${n2ip(cur + size - 2)}`, bcast: n2ip(cur + size - 1), fits, waste: size - 2 - hosts }); cur += size; });
+    return { blocks: out, used: out.reduce((s, b) => s + b.size, 0), total };
+  }
+  const classOf = ip => { const o = +ip.split('.')[0]; return o < 128 ? 'A' : o < 192 ? 'B' : o < 224 ? 'C' : o < 240 ? 'D' : 'E'; };
+  const PRIVATE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
+
+  /* ---------- IPv6 ---------- */
+  function v6expand(a) { const [l, r] = a.split('::'), L = l ? l.split(':') : [], R = r !== undefined && r ? r.split(':') : []; const mid = a.includes('::') ? new Array(8 - L.length - R.length).fill('0') : []; return [...L, ...mid, ...R].map(h => h.padStart(4, '0')).join(':'); }
+  function v6compress(a) { const g = v6expand(a).split(':').map(h => h.replace(/^0+(?=.)/, '')); let best = [-1, 0], i = 0; while (i < 8) { if (g[i] === '0') { let j = i; while (j < 8 && g[j] === '0') j++; if (j - i > best[1]) best = [i, j - i]; i = j; } else i++; } if (best[1] < 2) return g.join(':'); return g.slice(0, best[0]).join(':') + '::' + g.slice(best[0] + best[1]).join(':'); }
+  /** EUI-64 interface id from a 48-bit MAC: insert FFFE in the middle and flip the U/L bit (0x02 of the first byte). */
+  function eui64(mac) { const b = mac.split(/[:-]/).map(h => parseInt(h, 16)); b[0] ^= 2; const x = [...b.slice(0, 3), 0xff, 0xfe, ...b.slice(3)].map(v => v.toString(16).padStart(2, '0')); return [x[0] + x[1], x[2] + x[3], x[4] + x[5], x[6] + x[7]].map(h => h.replace(/^0+(?=.)/, '')).join(':'); }
+  /** /48 site → /64 subnets: 16 subnet bits; plan nibble-aligned groups. */
+  const v6subnets = (sitePrefix, subnetPrefix = 64) => 2 ** (subnetPrefix - sitePrefix);
+  const HEADERS = { v4: [['Version', 4], ['IHL', 4], ['ToS', 8], ['Total length', 16], ['Identification', 16], ['Flags', 3], ['Fragment offset', 13], ['TTL', 8], ['Protocol', 8], ['Header checksum', 16], ['Source', 32], ['Destination', 32]], v6: [['Version', 4], ['Traffic class', 8], ['Flow label', 20], ['Payload length', 16], ['Next header', 8], ['Hop limit', 8], ['Source', 128], ['Destination', 128]] };
+
+  /* ---------- Routing ---------- */
+  const RNET = { nodes: ['A', 'B', 'C', 'D', 'E'], edges: [['A', 'B', 2], ['A', 'C', 5], ['B', 'C', 1], ['B', 'D', 4], ['C', 'D', 1], ['C', 'E', 6], ['D', 'E', 2]] };
+  const nbrs = (G, u) => G.edges.filter(e => e[0] === u || e[1] === u).map(e => [e[0] === u ? e[1] : e[0], e[2]]);
+  /** Synchronous distance-vector (RIP/Bellman-Ford) rounds until stable; tables[r][u][v] = [cost, nextHop]. */
+  function distanceVector(G, maxRounds = 20) {
+    const N = G.nodes; let T = {}; N.forEach(u => { T[u] = {}; N.forEach(v => { T[u][v] = u === v ? [0, u] : [Infinity, '-']; }); nbrs(G, u).forEach(([v, w]) => { T[u][v] = [w, v]; }); });
+    const tables = [JSON.parse(JSON.stringify(T, (k, v) => v === Infinity ? 'inf' : v))];
+    for (let r = 0; r < maxRounds; r++) {
+      const nx = {}; let changed = false;
+      N.forEach(u => { nx[u] = {}; N.forEach(v => { let best = u === v ? [0, u] : [Infinity, '-']; nbrs(G, u).forEach(([x, w]) => { const c = w + T[x][v][0]; if (c < best[0]) best = [c, x]; }); nx[u][v] = best; if (best[0] !== T[u][v][0]) changed = true; }); });
+      T = nx; tables.push(JSON.parse(JSON.stringify(T, (k, v) => v === Infinity ? 'inf' : v)));
+      if (!changed) break;
+    }
+    return tables;
+  }
+  /** Dijkstra (OSPF SPF) from src; returns each settle step and the final tree. */
+  function dijkstra(G, src) {
+    const D = {}, P = {}, done = new Set(), steps = []; G.nodes.forEach(v => { D[v] = Infinity; P[v] = null; }); D[src] = 0;
+    while (done.size < G.nodes.length) { const u = G.nodes.filter(v => !done.has(v)).sort((a, b) => D[a] - D[b] || a.localeCompare(b))[0]; if (D[u] === Infinity) break; done.add(u); nbrs(G, u).forEach(([v, w]) => { if (!done.has(v) && D[u] + w < D[v]) { D[v] = D[u] + w; P[v] = u; } }); steps.push({ u, D: { ...D }, P: { ...P } }); }
+    const path = v => { const p = []; for (let x = v; x; x = P[x]) p.unshift(x); return p; };
+    return { steps, D, P, path };
+  }
+  /** Count to infinity: line A–B–C, link B–C fails; B and A keep raising C's cost (RIP caps at 16). */
+  function countToInfinity(cap = 16) { let a = 2, b = 1; const rows = [[a, b]]; b = Infinity; let r = 0; while (r++ < 40) { const nb = a + 1, na = nb + 1; b = nb; a = na; rows.push([a, b]); if (b >= cap) break; } return rows.map(([x, y]) => [Math.min(x, cap), Math.min(y, cap)]); }
+
+  /* ---------- BGP ---------- */
+  /** Path-vector selection: highest local-pref (customer 300 > peer 200 > provider 100), then shortest AS path; loop prevention. */
+  const AS = { nodes: ['AS1', 'AS2', 'AS3', 'AS4', 'AS5'], links: [['AS1', 'AS2', 'provider'], ['AS1', 'AS3', 'peer'], ['AS2', 'AS4', 'customer'], ['AS3', 'AS5', 'customer'], ['AS4', 'AS5', 'peer'], ['AS2', 'AS3', 'peer']], latency: { 'AS1-AS2': 40, 'AS1-AS3': 5, 'AS2-AS4': 10, 'AS3-AS5': 30, 'AS4-AS5': 5, 'AS2-AS3': 10 } };
+  const PREF = { customer: 300, peer: 200, provider: 100 };
+  /** Routes AS1 can use toward AS5 (simple paths); rel is what the first hop is to AS1. */
+  function bgpRoutes(src = 'AS1', dst = 'AS5') {
+    const rel = (a, b) => { for (const [x, y, t] of AS.links) { if (x === a && y === b) return t; if (y === a && x === b) return t === 'customer' ? 'provider' : t === 'provider' ? 'customer' : 'peer'; } return null; };
+    const lat = (a, b) => AS.latency[`${a}-${b}`] ?? AS.latency[`${b}-${a}`];
+    const out = []; (function go(p) { const u = p[p.length - 1]; if (u === dst) { out.push(p); return; } AS.nodes.forEach(v => { if (rel(u, v) && !p.includes(v)) go([...p, v]); }); })([src]);
+    return out.map(p => ({ path: p, first: rel(p[0], p[1]), pref: PREF[rel(p[0], p[1])], hops: p.length - 1, latency: p.slice(1).reduce((s, v, i) => s + lat(p[i], v), 0) })).sort((a, b) => b.pref - a.pref || a.hops - b.hops);
+  }
+
+  /* ---------- TCP ---------- */
+  /** TCP Reno, cwnd in MSS per RTT round. events: {round: 'timeout'|'3dup'}. */
+  function reno(rounds, ssthresh0, events) {
+    let cw = 1, ss = ssthresh0; const out = [];
+    for (let r = 1; r <= rounds; r++) {
+      const phase = cw < ss ? 'slow start' : 'congestion avoidance'; out.push({ r, cw, ss, phase, ev: events[r] || null });
+      if (events[r] === 'timeout') { ss = Math.max(2, Math.floor(cw / 2)); cw = 1; }
+      else if (events[r] === '3dup') { ss = Math.max(2, Math.floor(cw / 2)); cw = ss + 3; }
+      else cw = cw < ss ? Math.min(cw * 2, ss) : cw + 1;
+    }
+    return out;
+  }
+  /** Jacobson/Karels: SRTT = (1−α)SRTT + αR, RTTVAR = (1−β)RTTVAR + β|SRTT − R|, RTO = SRTT + 4·RTTVAR. First sample: SRTT = R, RTTVAR = R/2. */
+  function rtt(samples, a = 1 / 8, b = 1 / 4) { let s = null, v = null; return samples.map(R => { if (s === null) { s = R; v = R / 2; } else { v = (1 - b) * v + b * Math.abs(s - R); s = (1 - a) * s + a * R; } return { R, srtt: s, rttvar: v, rto: s + 4 * v }; }); }
+  /** Nagle: send immediately if a full MSS is ready or nothing is unacknowledged; otherwise buffer until the ACK. Keystrokes arrive every `gap` ms, RTT ms. */
+  function nagle(keys, gap, RTT, on = true) { const segs = []; let buf = 0, outstanding = null; for (let t = 0, k = 0; k < keys || buf; t++) { if (k < keys && t === k * gap) { buf++; k++; } if (outstanding !== null && t >= outstanding) outstanding = null; if (buf && (!on || outstanding === null)) { segs.push({ t, bytes: buf }); buf = 0; outstanding = t + RTT; } if (t > keys * gap + 10 * RTT) break; } return segs; }
+  /** Clark's fix to silly window: advertise a window only when free ≥ min(MSS, buffer/2). */
+  const clark = (free, mss, buffer) => free >= Math.min(mss, buffer / 2);
+
+  /* ---------- Management & wireless ---------- */
+  const FCAPS = [['Fault', 'detect, isolate, fix failures', 'traps, ifOperStatus — partial'], ['Configuration', 'inventory, change settings', 'SET is weak/insecure — limited'], ['Accounting', 'usage per user/billing', 'counters only — limited'], ['Performance', 'throughput, delay, utilisation', 'polled counters — good'], ['Security', 'access control, keys, audit', 'v3 adds auth/privacy — limited']];
+  const WIRELESS = [
+    { name: 'NFC', range: 0.1, rate: 0.424, power: 1, topo: 'point-to-point', note: 'tap to pair, payments' },
+    { name: 'BLE', range: 30, rate: 1, power: 1, topo: 'star / mesh', note: 'phones, wearables, beacons' },
+    { name: 'Zigbee', range: 100, rate: 0.25, power: 1, topo: 'mesh', note: 'industrial sensors, many nodes' },
+    { name: 'Wi-Fi', range: 50, rate: 600, power: 3, topo: 'star (AP)', note: 'high throughput, mains power' },
+    { name: 'LoRaWAN', range: 5000, rate: 0.05, power: 1, topo: 'star of stars', note: 'km range, tiny payloads' }];
+  /** Pick feasible technologies: range ≥ need (m), rate ≥ need (Mb/s), battery ⇒ power 1; rank by lowest power then smallest overshoot. */
+  function chooseWireless(rangeM, rateMbps, battery, mesh) { return WIRELESS.map(w => ({ ...w, ok: w.range >= rangeM && w.rate >= rateMbps && (!battery || w.power === 1) && (!mesh || /mesh/.test(w.topo)) })).sort((a, b) => (b.ok - a.ok) || (a.power - b.power) || (a.range - b.range)); }
+  /** Log-distance path loss: RSSI = P0 − 10 n log10(d) ⇒ d = 10^((P0 − RSSI)/(10 n)), P0 = RSSI at 1 m. */
+  const rssiDistance = (rssi, p0 = -59, n = 2) => 10 ** ((p0 - rssi) / (10 * n));
+
+  VCS.net = { OSI, PDU, PATHS, encapsulate, URL_PROTOCOLS, crc, crcCheck, bitStuff, byteStuff, arq, utilisation, backoffRange, contend, minFrameBits, ip2n, n2ip, cidr, vlsm, classOf, PRIVATE, v6expand, v6compress, eui64, v6subnets, HEADERS, RNET, distanceVector, dijkstra, countToInfinity, AS, PREF, bgpRoutes, reno, rtt, nagle, clark, FCAPS, WIRELESS, chooseWireless, rssiDistance };
+})();
