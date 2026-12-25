@@ -1119,5 +1119,23 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const r = G('search-engines-solr'); close('bda idf android', r.idf[0], Math.log(1 + 3.5 / 3.5), 1e-4); close('bda idf engineer', r.idf[1], Math.log(1 + 1.5 / 5.5), 1e-4); eq('bda fq page', [r.found, r.page], [3, [4, 1]]); eq('bda facets', r.facets, [['Colombo', 3], ['Kandy', 2], ['Galle', 1]]); eq('bda shard merge', r.merged, [[1, 3.2], [6, 3]]);
   const d = G('data-quality-governance'); close('bda completeness state', d.comp[3], 3 / 7, 1e-4); close('bda uniqueness', d.uniq, 6 / 7, 1e-4); close('bda validity', d.valid, 5 / 7, 1e-4); close('bda consistency', d.cons, 1 / 3, 1e-4); eq('bda k l', d.k, [3, 3, 2]); eq('bda raw k', d.rawk, 1);
 }
+// --- Human resource management: commitment index, Markov headcount, yield pyramid, rater statistics, training ROI, reward allocation, risk and injury rates, strike notice and statutory contributions, recomputed independently ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const f = G('hrm-foundations'); eq('hrm commitment index', f.c, [3, 2, 0.6]); eq('hrm all/none', [f.all, f.none], [1, 0]);
+  const p = G('hr-planning-job-design'); close('hrm markov eng', p.next[0], 60 * 0.7, 0.06); close('hrm markov senior', p.next[1], 60 * 0.15 + 25 * 0.75, 0.06); close('hrm markov mgr', p.next[2], 25 * 0.1 + 10 * 0.85, 0.06); close('hrm exits', p.exits, 0.15 * 95, 0.06);
+  const r = G('recruitment-selection'); eq('hrm pyramid', r.pyr, [8 / 0.8 / 0.4 / 0.5 / 0.25, 8 / 0.8 / 0.4 / 0.5, 8 / 0.8 / 0.4, 8 / 0.8, 8]); close('hrm selection ratio', r.sr, 8 / 200, 1e-9);
+  { const W = [0.4, 0.2, 0.2, 0.2], S = [[8, 6, 7, 9], [9, 5, 6, 6], [7, 9, 8, 8]].map(c => c.reduce((s, v, k) => s + v * W[k], 0)); S.forEach((v, k) => close('hrm weighted ' + k, r.scores[k], v, 0.01)); }
+  const pm = G('performance-management');
+  [[5, 5, 4, 5, 4, 5], [3, 3, 3, 3, 3, 3], [2, 4, 3, 5, 1, 4], [1, 2, 1, 2, 1, 2]].forEach((x, k) => { const m = x.reduce((s, v) => s + v, 0) / x.length, sd = Math.sqrt(x.reduce((s, v) => s + (v - m) ** 2, 0) / x.length); close('hrm rater mean ' + k, pm.raters[k][0], m, 0.006); close('hrm rater sd ' + k, pm.raters[k][1], sd, 0.006); });
+  eq('hrm pairs', pm.pairs, 6 * 5 / 2); close('hrm 360', pm.d360, 4 * 0.4 + 3.5 * 0.25 + 4.5 * 0.2 + 4.8 * 0.05 + 3.8 * 0.1, 0.006); close('hrm mbo', pm.mbo, 30 * 1.1 + 30 * 0.75 + 20 + 20 * 2 / 3, 0.006);
+  const t = G('hr-development-training'); eq('hrm pre/post', [t.pre, t.post, t.gain], [50, 73, 23]); close('hrm norm gain', t.norm, 23 / 50, 1e-9); eq('hrm cost', t.cost, 150000 + 300000 + 50000 + 400000 + 100000); close('hrm roi', t.roi, (1500000 - 1000000) / 1000000 * 100, 1e-9);
+  const w = G('reward-management'); eq('hrm equity alloc', w.equity, [300000 * 0.5, 300000 * 0.3, 300000 * 0.2]); eq('hrm need alloc', w.need, [50000, 150000, 100000]); eq('hrm equity ratios', [w.self, w.other, w.state], [100000 / 40, 150000 / 50, 'under-reward']);
+  const s = G('workplace-health-safety'); eq('hrm risk scores', s.scores, [15, 8, 10, 4, 8]); eq('hrm hours', s.hours, 250 * 45 * 48); close('hrm ltifr', s.ltifr, 6e6 / 540000, 0.006); close('hrm severity', s.sev, 90e6 / 540000, 0.006);
+  const i = G('industrial-relations-disputes'); eq('hrm strike day', i.strike, 3 + 21); eq('hrm man-days', [i.md, i.md2], [2000, 3600]);
+  const l = G('employment-law-epf-etf'); eq('hrm epf/etf', [l.epfEe, l.epfEr, l.etf, l.take, l.cost], [12000, 18000, 4500, 138000, 172500]);
+  { let b = 0; for (let y = 0; y < 10; y++) b = (b + 150000 * 0.2 * 12) * 1.025; eq('hrm epf balance', l.bal, Math.round(b)); }
+  eq('hrm gratuity', [l.g, l.gd, l.g4], [180000 / 2 * 12, 14 * 2500 * 8, 0]); eq('hrm surcharge', [l.s2, l.s14], [0.15, 0.3]); eq('hrm hours ok', [l.ok, l.bad], [true, false]);
+}
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

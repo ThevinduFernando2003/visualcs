@@ -2686,3 +2686,121 @@
     stem, analyze, JOBS, index, bm25, solr, facet, shardedTopK,
     CUSTOMERS, CUST_COLS, quality, PATIENTS, generalise, kl, PRIVACY };
 })();
+
+/* Human resource management: human-capital objectives and commitment vs control practices, HR planning (ratio-trend demand,
+   Markov supply, gaps, job characteristics), recruiting yield pyramids and selection, appraisal scoring and rater errors,
+   training ROI and Kirkpatrick, reward allocation by need, equality and equity with Adams' equity ratios, safety risk
+   matrices and injury rates, industrial disputes, and Sri Lankan EPF, ETF and gratuity arithmetic. */
+(function () {
+  const VCS = window.VCS;
+  const r2 = x => Math.round(x * 100) / 100, r4 = x => Math.round(x * 1e4) / 1e4;
+
+  /* ---------- Foundations ---------- */
+  const OBJECTIVES = [['Planning', 'Right people, right jobs, right time and cost'], ['Acquisition', 'Attract, hire and place'], ['Development', 'Education, training, workshops'], ['Motivation', 'Recognition, pay, benefits, work–life balance'], ['Retention', 'Career, culture, employer brand, safety']];
+  const KSAO = [['Knowledge', 'What do you know?', 'laws, policies, procedures'], ['Skills', 'What can you do?', 'analysis, negotiation, writing'], ['Abilities', 'How would you do it?', 'speed, agility, creativity'], ['Other characteristics', 'What do you possess?', 'traits, values, motivation']];
+  /** Practices on a commitment (+1) vs control (−1) scale. */
+  const PRACTICES = [['Participation in decisions', 1], ['Empowerment', 1], ['Variable pay', 1], ['Extensive training', 1], ['Two-way communication', 1], ['Job enrichment', 1], ['Selective hiring', 1], ['Strict chain of command', -1], ['Fixed wage only', -1], ['Narrowly defined jobs', -1], ['One-way communication', -1], ['Limited training', -1]];
+  /** Commitment index of a set of adopted practices: share of commitment practices, from 0 (pure control) to 1. */
+  const commitment = adopted => { const a = PRACTICES.filter(p => adopted.includes(p[0])); const c = a.filter(p => p[1] > 0).length; return { commit: c, control: a.length - c, index: a.length ? r2(c / a.length) : 0 }; };
+  const ULRICH = [['Strategic partner', 'future / strategic', 'processes'], ['Change agent', 'future / strategic', 'people'], ['Administrative expert', 'day-to-day / operational', 'processes'], ['Employee champion', 'day-to-day / operational', 'people']];
+
+  /* ---------- HR planning and job design ---------- */
+  /** Ratio-trend demand: staff = output / productivity per person. */
+  const demand = (output, perPerson) => Math.ceil(output / perPerson);
+  /** Markov supply: next-year headcount by grade from current headcount and a transition matrix (rows: from grade; last column: exit). */
+  function markov(heads, P) { const k = heads.length, next = new Array(k).fill(0); let exits = 0; heads.forEach((h, i) => { P[i].forEach((p, j) => { if (j < k) next[j] += h * p; else exits += h * p; }); }); return { next: next.map(v => Math.round(v * 10) / 10), exits: Math.round(exits * 10) / 10 }; }
+  const GRADES = ['Engineer', 'Senior', 'Manager'];
+  const HEADS = [60, 25, 10];
+  const TRANS = [[0.70, 0.15, 0.00, 0.15], [0.00, 0.75, 0.10, 0.15], [0.00, 0.00, 0.85, 0.15]];
+  /** Gap = demand − supply; positive means shortage. */
+  const gaps = (dem, sup) => dem.map((d, i) => Math.round((d - sup[i]) * 10) / 10);
+  /** Job characteristics: motivating potential score = (SV + TI + TS)/3 × A × F (each 1–7). */
+  const mps = (sv, ti, ts, a, f) => r2((sv + ti + ts) / 3 * a * f);
+
+  /* ---------- Recruitment and selection ---------- */
+  /** Recruiting yield pyramid: work back from hires through stage pass rates (fractions). */
+  function pyramid(hires, rates) { const out = [hires]; for (let i = rates.length - 1; i >= 0; i--) out.unshift(Math.ceil(out[0] / rates[i])); return out; }
+  const STAGES = ['Applicants', 'Shortlisted', 'Interviewed', 'Offered', 'Hired'];
+  const RATES = [0.25, 0.5, 0.4, 0.8];
+  const costPerHire = (costs, hires) => r2(costs.reduce((s, v) => s + v, 0) / hires);
+  const selectionRatio = (hires, applicants) => r4(hires / applicants);
+  /** Weighted interview scoring: candidates' scores per criterion × weights. */
+  const weighted = (scores, w) => r2(scores.reduce((s, v, i) => s + v * w[i], 0) / w.reduce((a, b) => a + b, 0));
+  const CRITERIA = ['Technical', 'Communication', 'Teamwork', 'Motivation'];
+  const CWEIGHT = [40, 20, 20, 20];
+  const CANDS = [['Candidate A', [8, 6, 7, 9]], ['Candidate B', [9, 5, 6, 6]], ['Candidate C', [7, 9, 8, 8]]];
+  const METHODS = [['Structured interview', 'Medium', 'Medium', 'High'], ['Work sample test', 'Medium', 'Medium', 'High'], ['Assessment centre', 'High', 'Slow', 'High'], ['Ability test', 'Low', 'Fast', 'High'], ['Unstructured interview', 'Low', 'Fast', 'Low'], ['Graphology', 'Low', 'Fast', 'Very low']];
+
+  /* ---------- Performance management ---------- */
+  /** Rater statistics: mean and standard deviation of ratings on a 1–5 scale, flagging leniency, strictness or central tendency. */
+  function rater(ratings) { const n = ratings.length, m = ratings.reduce((s, v) => s + v, 0) / n, sd = Math.sqrt(ratings.reduce((s, v) => s + (v - m) ** 2, 0) / n); const flag = m >= 4.2 ? 'leniency' : m <= 1.8 ? 'strictness' : sd < 0.5 ? 'central tendency' : 'none'; return { mean: r2(m), sd: r2(sd), flag }; }
+  const RATERS = [['Rater P', [5, 5, 4, 5, 4, 5]], ['Rater Q', [3, 3, 3, 3, 3, 3]], ['Rater R', [2, 4, 3, 5, 1, 4]], ['Rater S', [1, 2, 1, 2, 1, 2]]];
+  /** 360-degree score: weighted average of source averages. */
+  const deg360 = (src, w) => r2(src.reduce((s, v, i) => s + v * w[i], 0) / w.reduce((a, b) => a + b, 0));
+  const SOURCES = [['Manager', 4.0, 40], ['Peers', 3.5, 25], ['Subordinates', 4.5, 20], ['Self', 4.8, 5], ['Customers', 3.8, 10]];
+  /** Paired comparisons needed to rank n employees. */
+  const pairs = n => n * (n - 1) / 2;
+  /** MBO / balanced scorecard: achievement % per objective (capped at 120 %), weighted. */
+  const mbo = objs => r2(objs.reduce((s, [w, target, actual]) => s + w * Math.min(1.2, actual / target), 0) / objs.reduce((s, o) => s + o[0], 0) * 100);
+  const OBJS = [[30, 100, 110], [30, 20, 15], [20, 4, 4], [20, 3, 2]];
+  const RATER_ERRORS = [['Halo / horns', 'One trait colours the whole rating'], ['Leniency / strictness', 'Everyone rated too high or too low'], ['Central tendency', 'Everyone rated in the middle'], ['Recency', 'Recent events weigh too much'], ['Primacy', 'Early events weigh too much'], ['Contrast', 'Judged against the previous person, not the standard']];
+
+  /* ---------- HR development ---------- */
+  /** Phillips ROI % = (benefits − costs)/costs × 100; benefit–cost ratio. */
+  const roi = (benefits, costs) => ({ net: benefits - costs, roi: r2((benefits - costs) / costs * 100), bcr: r2(benefits / costs) });
+  const TRAIN_COSTS = [['Design', 150000], ['Trainer fees', 300000], ['Materials', 50000], ['Trainee time', 400000], ['Venue', 100000]];
+  /** Learning gain: mean post − mean pre, and normalised gain (post − pre)/(max − pre). */
+  const gain = (pre, post, max = 100) => { const a = pre.reduce((s, v) => s + v, 0) / pre.length, b = post.reduce((s, v) => s + v, 0) / post.length; return { pre: r2(a), post: r2(b), gain: r2(b - a), norm: r2((b - a) / (max - a)) }; };
+  const PRE = [45, 52, 60, 38, 55], POST = [70, 75, 82, 61, 77];
+  const KIRK = [['Reaction', 'Did they enjoy it?', 'Surveys, focus groups'], ['Learning', 'Did knowledge transfer?', 'Tests, observation'], ['Behaviour', 'Do they work differently?', 'Observation, KPIs, work review'], ['Results', 'Did performance improve?', 'Business and HRD metrics']];
+  const ADDIE = ['Analyse needs', 'Design', 'Develop', 'Implement', 'Evaluate'];
+
+  /* ---------- Reward management ---------- */
+  /** Allocate a pool by equality, equity (∝ contribution) or need (∝ need score). */
+  function allocate(pool, people, rule) { const key = rule === 'equality' ? people.map(() => 1) : rule === 'equity' ? people.map(p => p[1]) : people.map(p => p[2]); const t = key.reduce((s, v) => s + v, 0); return people.map((p, i) => Math.round(pool * key[i] / t)); }
+  const STAFF = [['Asha', 50, 1], ['Ben', 30, 3], ['Chen', 20, 2]];
+  /** Adams equity: outcome/input ratios of a person and a referent. */
+  const equity = (o1, i1, o2, i2) => { const a = o1 / i1, b = o2 / i2; return { self: r4(a), other: r4(b), state: Math.abs(a - b) < 1e-9 ? 'equity' : a < b ? 'under-reward' : 'over-reward' }; };
+  const TOTAL = [['Base pay', 'transactional', 'individual'], ['Contingent pay, bonuses', 'transactional', 'individual'], ['Benefits: pension, health, holidays', 'transactional', 'communal'], ['Learning and development', 'relational', 'individual'], ['Work environment, leadership, recognition', 'relational', 'communal']];
+  const MASLOW = [['Physiological', 'base pay'], ['Safety', 'job security, pension, health cover'], ['Belonging', 'team events, inclusion'], ['Esteem', 'recognition, titles, awards'], ['Self-actualisation', 'challenging work, development']];
+
+  /* ---------- Health and safety ---------- */
+  /** Risk = likelihood × severity on 1–5 scales, banded. */
+  const risk = (l, s) => { const v = l * s; return { score: v, band: v >= 15 ? 'high' : v >= 8 ? 'medium' : 'low' }; };
+  const HAZARDS = [['Forklift loading', 3, 5], ['Wet floor in canteen', 4, 2], ['Unguarded press', 2, 5], ['Screen work posture', 4, 1], ['Chemical storage', 2, 4]];
+  /** Lost-time injury frequency rate and severity rate per 1 000 000 hours worked. */
+  const injuryRates = (injuries, daysLost, hours) => ({ ltifr: r2(injuries * 1e6 / hours), severity: r2(daysLost * 1e6 / hours), avgDays: r2(daysLost / injuries) });
+  const hours = (employees, hPerWeek, weeks) => employees * hPerWeek * weeks;
+  const CONTROLS = ['Eliminate', 'Substitute', 'Engineering controls', 'Administrative controls', 'Personal protective equipment'];
+
+  /* ---------- Industrial relations ---------- */
+  const PARTIES = [['Internal', 'managers, employees, representatives, trade unions, staff associations, works councils'], ['External', 'employer organisations, regulatory bodies, the state']];
+  const DISPUTE_TYPES = [['Interest', 'terms of a new agreement (pay, hours)'], ['Unfair labour practice', 'victimisation, anti-union action'], ['Grievance / rights', 'interpreting an existing agreement'], ['Recognition', 'whether a union is recognised']];
+  const SETTLE = [['Collective agreement', 'parties agree directly', 'voluntary'], ['Conciliation', 'third party helps them agree', 'informal'], ['Arbitration', 'neutral arbitrator decides', 'formal'], ['Adjudication', 'industrial court orders a settlement', 'legal']];
+  /** Man-days lost to a strike. */
+  const manDays = (workers, days) => workers * days;
+  /** Earliest lawful strike date in an essential industry: 21 days after written notice. */
+  const strikeDate = (noticeDay) => noticeDay + 21;
+
+  /* ---------- Sri Lankan employment law ---------- */
+  /** EPF (employee 8 %, employer 12 %) and ETF (employer 3 %) on total earnings. */
+  const contrib = earn => ({ epfEe: r2(earn * 0.08), epfEr: r2(earn * 0.12), epf: r2(earn * 0.20), etf: r2(earn * 0.03), takeHome: r2(earn * 0.92), cost: r2(earn * 1.15) });
+  /** EPF balance after y years of monthly contributions (20 % of earnings) with interest r credited annually on the 31 December balance. */
+  function epfBalance(earn, years, r = 0.025) { let b = 0; for (let y = 0; y < years; y++) { b += earn * 0.20 * 12; b *= 1 + r; } return Math.round(b); }
+  /** Gratuity (≥ 5 completed years): monthly-rated → half a month's last salary per year; daily-rated → 14 days' wage per year. */
+  const gratuity = (years, salary, monthly = true) => years < 5 ? 0 : monthly ? r2(salary / 2 * years) : r2(14 * salary * years);
+  /** Surcharge on late gratuity by months overdue. */
+  const surcharge = m => m <= 1 ? 0.10 : m <= 3 ? 0.15 : m <= 6 ? 0.20 : m <= 12 ? 0.25 : 0.30;
+  /** Shop and Office Employees Act: normal hours ≤ 8 a day and ≤ 45 a week. */
+  const hoursOk = days => ({ maxDay: Math.max(...days), week: days.reduce((s, v) => s + v, 0), ok: Math.max(...days) <= 8 && days.reduce((s, v) => s + v, 0) <= 45 });
+
+  VCS.hrm = { OBJECTIVES, KSAO, PRACTICES, commitment, ULRICH,
+    demand, markov, GRADES, HEADS, TRANS, gaps, mps,
+    pyramid, STAGES, RATES, costPerHire, selectionRatio, weighted, CRITERIA, CWEIGHT, CANDS, METHODS,
+    rater, RATERS, deg360, SOURCES, pairs, mbo, OBJS, RATER_ERRORS,
+    roi, TRAIN_COSTS, gain, PRE, POST, KIRK, ADDIE,
+    allocate, STAFF, equity, TOTAL, MASLOW,
+    risk, HAZARDS, injuryRates, hours, CONTROLS,
+    PARTIES, DISPUTE_TYPES, SETTLE, manDays, strikeDate,
+    contrib, epfBalance, gratuity, surcharge, hoursOk };
+})();
