@@ -1317,5 +1317,30 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { let ok = true; [[0.2, 0.3], [0.5, 0.5], [0.7, 0.15], [0.33, 0.81]].forEach(([x, y]) => { const s = D.laplaceExact(x, y) + D.laplaceExact(x, 1 - y) + D.laplaceExact(y, 1 - x) + D.laplaceExact(y, x); ok = ok && Math.abs(s - 100) < 1e-3; }); eq('pde four rotated plates sum to 100', ok, true); }
 }
 
+// --- Sorting & hashing: every sort’s output against Array.sort, insertion-sort comparisons recounted from inversions, the decision-tree bound from a direct log-factorial sum, quicksort’s quadratic case, stability, counting/radix/bucket outputs rebuilt independently, linear-probing tables replayed by hand, and probe measurements against the textbook formulas ---
+{
+  const G = id => VCS.content[id].G().verify, SH = VCS.sh;
+  const cs = G('comparison-sorting'), D = SH.DATA, sorted = D.slice().sort((a, b) => a - b).join(',');
+  eq('sort outputs all sorted', cs.out, [sorted, sorted, sorted, sorted]);
+  { let c = 0; for (let i = 1; i < D.length; i++) { const big = D.slice(0, i).filter(v => v > D[i]).length; c += big + (big < i ? 1 : 0); } eq('insertion comparisons = inversions + stops', cs.cmp[0], c); }
+  eq('merge comparisons within [n/2·log n, n log n − n + 1]', cs.cmp[1] >= 12 && cs.cmp[1] <= 17, true);
+  { let s = 0; for (let k = 2; k <= 1024; k++) s += Math.log2(k); eq('⌈log₂ 8!⌉ and ⌈log₂ 1024!⌉', [cs.lb, cs.lb1024], [Math.ceil(Math.log2(40320)), Math.ceil(s)]); }
+  eq('quicksort sorted input = n(n−1)/2', cs.srt, 256 * 255 / 2);
+  close('insertion average ≈ n(n−1)/4 + n', cs.av[0] / (1024 * 1023 / 4 + 1024), 1, 0.03);
+  eq('merge and quick above the bound', [cs.av[1] >= cs.lb1024, cs.av[2] >= cs.lb1024, cs.av[3] >= cs.lb1024], [true, true, true]);
+  eq('stability insertion/merge/quick/heap', cs.st, [true, true, false, false]);
+  const lt = G('linear-time-sorting'), CD = SH.CDATA;
+  { const cnt = [0, 0, 0, 0, 0]; CD.forEach(v => cnt[v]++); const pre = cnt.map((_, i) => cnt.slice(0, i + 1).reduce((a, b) => a + b, 0)); eq('counting counts / prefix / output', [lt.counts, lt.prefix, lt.out], [cnt, pre, CD.slice().sort((a, b) => a - b)]); }
+  { let cur = SH.RDATA.slice(); const ps = []; for (let e = 1; e <= 100; e *= 10) { cur = cur.map((v, i) => [Math.floor(v / e) % 10, i, v]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); ps.push(cur.slice()); } eq('radix passes (stable sort by digit)', lt.passes, ps); }
+  eq('radix base 16 passes / bucket output', [lt.d16, lt.bout.join(',')], [(802).toString(16).length, SH.BDATA.slice().sort((a, b) => a - b).join(',')]);
+  const ht = G('hash-tables'), K = SH.HKEYS;
+  eq('hash home slots', ht.home, K.map(k => k % 11));
+  { const T = Array(11).fill(null); let tot = 0; K.forEach(k => { let p = k % 11, c = 1; while (T[p] !== null) { p = (p + 1) % 11; c++; } T[p] = k; tot += c; }); eq('linear probing table replayed', [ht.lin, ht.lt], [T, tot]); }
+  { const ch = Array.from({ length: 11 }, () => []); K.forEach(k => ch[k % 11].push(k)); eq('chaining longest / avg successful', [ht.maxLen, ht.chS], [Math.max(...ch.map(c => c.length)), +(ch.reduce((s, c) => s + c.length * (c.length + 1) / 2, 0) / K.length).toFixed(4)]); }
+  eq('linear probing forms one run of 9', ht.runs, [9]);
+  eq('doubling: 6 resizes, capacity 256, copies 3+6+…+96', ht.rs, [6, 256, 3 + 6 + 12 + 24 + 48 + 96]);
+  close('linear probing unsuccessful vs ½(1 + 1/(1−α)²)', ht.ms[0] / 8.5, 1, 0.3); close('double hashing unsuccessful vs 1/(1−α)', ht.md[0] / 4, 1, 0.1); close('double hashing successful vs (1/α) ln 1/(1−α)', ht.md[1] / ((1 / 0.75) * Math.log(4)), 1, 0.1);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

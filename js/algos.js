@@ -3793,3 +3793,186 @@
   VCS.pde = { simpson, WAVES, coeffs, partial, gibbs, meanSqErr, parseval, classify, EXAMPLES, L, ALPHA, tent, sineCoef, tentB, heatExact, ftcs, thomas, theta, grid, ampFTCS, ampCN,
     pluck, oddExt, dAlembert, waveFD, pluckB, modeFreq, energyShare, plate, relax, omegaOpt, laplaceExact, residual, heat };
 })();
+
+/* ---------- Sorting & hashing: instrumented comparison sorts (insertion, merge, quick, heap) with step traces, the n log n decision-tree bound, stability, counting, radix and bucket sorts, hash functions, chaining and open addressing with probe sequences, load factors and resizing ---------- */
+(function () {
+  const VCS = window.VCS;
+  const SH = {};
+  SH.rng = function (seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+  SH.randArr = (n, seed, max = 99) => { const r = SH.rng(seed); return Array.from({ length: n }, () => 1 + Math.floor(r() * max)); };
+  SH.DATA = [29, 14, 47, 8, 35, 21, 52, 3];
+  SH.isSorted = a => a.every((v, i) => !i || a[i - 1] <= v);
+  /* every sort records steps {a, hl:{idx:colour-key}, msg, cmp, mv} and returns {out, steps, cmp, mv} */
+  function rec(st, a, hl, msg, c) { st.push({ a: a.slice(), hl: Object.assign({}, hl), msg, cmp: c.cmp, mv: c.mv, done: (c.done || []).slice() }); }
+  SH.insertion = function (inp, trace = true) {
+    const a = inp.slice(), st = [], c = { cmp: 0, mv: 0, done: [] };
+    if (trace) rec(st, a, {}, 'start: the first element alone is a sorted prefix', c);
+    for (let i = 1; i < a.length; i++) {
+      const key = a[i]; let j = i - 1;
+      if (trace) rec(st, a, { [i]: 'key' }, `take key ${key} (index ${i}); shift larger items right`, c);
+      while (j >= 0) { c.cmp++; if (a[j] > key) { a[j + 1] = a[j]; c.mv++; j--; if (trace) rec(st, a, { [j + 1]: 'cmp', [j + 2]: 'move' }, `${a[j + 2]} > ${key}: shift right`, c); } else break; }
+      a[j + 1] = key; c.mv++;
+      if (trace) rec(st, a, { [j + 1]: 'place' }, `insert ${key} at index ${j + 1}; prefix 0..${i} sorted`, c);
+    }
+    c.done = a.map((_, i) => i); if (trace) rec(st, a, {}, `sorted: ${c.cmp} comparisons, ${c.mv} moves`, c);
+    return { out: a, steps: st, cmp: c.cmp, mv: c.mv };
+  };
+  SH.merge = function (inp, trace = true) {
+    const a = inp.slice(), st = [], c = { cmp: 0, mv: 0 }, tmp = a.slice();
+    let depth = 0;
+    if (trace) rec(st, a, {}, 'start: split into halves until single items', c);
+    function ms(lo, hi, d) {
+      depth = Math.max(depth, d); if (hi - lo < 1) return;
+      const mid = (lo + hi) >> 1; ms(lo, mid, d + 1); ms(mid + 1, hi, d + 1);
+      let i = lo, j = mid + 1, k = lo;
+      while (i <= mid && j <= hi) { c.cmp++; tmp[k++] = a[i] <= a[j] ? a[i++] : a[j++]; }
+      while (i <= mid) tmp[k++] = a[i++]; while (j <= hi) tmp[k++] = a[j++];
+      for (k = lo; k <= hi; k++) { a[k] = tmp[k]; c.mv++; }
+      if (trace) { const hl = {}; for (k = lo; k <= hi; k++) hl[k] = k <= mid ? 'left' : 'right'; rec(st, a, hl, `merge [${lo}..${mid}] + [${mid + 1}..${hi}] → ${a.slice(lo, hi + 1).join(' ')}`, c); }
+    }
+    ms(0, a.length - 1, 0); c.done = a.map((_, i) => i);
+    if (trace) rec(st, a, {}, `sorted: ${c.cmp} comparisons, recursion depth ${depth}`, c);
+    return { out: a, steps: st, cmp: c.cmp, mv: c.mv, depth };
+  };
+  SH.quick = function (inp, pivot = 'last', trace = true, seed = 7) {
+    const a = inp.slice(), st = [], c = { cmp: 0, mv: 0, done: [] }, r = SH.rng(seed); let depth = 0, maxDepth = 0;
+    if (trace) rec(st, a, {}, `start: Lomuto partition, pivot = ${pivot}`, c);
+    const sw = (i, j) => { if (i !== j) { const t = a[i]; a[i] = a[j]; a[j] = t; c.mv++; } };
+    function qs(lo, hi) {
+      if (lo > hi) return; if (lo === hi) { c.done.push(lo); return; }
+      depth++; maxDepth = Math.max(maxDepth, depth);
+      if (pivot === 'random') sw(lo + Math.floor(r() * (hi - lo + 1)), hi);
+      else if (pivot === 'median3') { const m = (lo + hi) >> 1; const t = [[a[lo], lo], [a[m], m], [a[hi], hi]].sort((x, y) => x[0] - y[0]); sw(t[1][1], hi); }
+      const p = a[hi]; let i = lo;
+      if (trace) rec(st, a, { [hi]: 'pivot' }, `partition [${lo}..${hi}] around pivot ${p}`, c);
+      for (let j = lo; j < hi; j++) { c.cmp++; if (a[j] < p) { sw(i, j); i++; } }
+      sw(i, hi); c.done.push(i);
+      if (trace) { const hl = { [i]: 'place' }; for (let k = lo; k < i; k++) hl[k] = 'left'; for (let k = i + 1; k <= hi; k++) hl[k] = 'right'; rec(st, a, hl, `pivot ${p} lands at index ${i}: ${i - lo} smaller left, ${hi - i} larger right`, c); }
+      qs(lo, i - 1); qs(i + 1, hi); depth--;
+    }
+    qs(0, a.length - 1); c.done = a.map((_, i) => i);
+    if (trace) rec(st, a, {}, `sorted: ${c.cmp} comparisons, ${c.mv} swaps, recursion depth ${maxDepth}`, c);
+    return { out: a, steps: st, cmp: c.cmp, mv: c.mv, depth: maxDepth };
+  };
+  SH.heap = function (inp, trace = true) {
+    const a = inp.slice(), n = a.length, st = [], c = { cmp: 0, mv: 0, done: [] };
+    const sw = (i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; c.mv++; };
+    function sift(i, m) { for (;;) { const l = 2 * i + 1, r = l + 1; let b = i; if (l < m) { c.cmp++; if (a[l] > a[b]) b = l; } if (r < m) { c.cmp++; if (a[r] > a[b]) b = r; } if (b === i) return; sw(i, b); i = b; } }
+    if (trace) rec(st, a, {}, 'start: view the array as a complete binary tree', c);
+    for (let i = (n >> 1) - 1; i >= 0; i--) sift(i, n);
+    if (trace) rec(st, a, { 0: 'pivot' }, `max-heap built bottom-up (${c.cmp} comparisons): largest ${a[0]} at the root`, c);
+    for (let m = n - 1; m > 0; m--) { sw(0, m); c.done.push(m); sift(0, m); if (trace) rec(st, a, { 0: 'pivot', [m]: 'place' }, `swap root to index ${m}, sift down: heap size ${m}`, c); }
+    c.done = a.map((_, i) => i); if (trace) rec(st, a, {}, `sorted: ${c.cmp} comparisons, ${c.mv} swaps`, c);
+    return { out: a, steps: st, cmp: c.cmp, mv: c.mv };
+  };
+  SH.SORTS = { insertion: SH.insertion, merge: SH.merge, quick: (a, t) => SH.quick(a, 'last', t), heap: SH.heap };
+  SH.log2fact = n => { let s = 0; for (let k = 2; k <= n; k++) s += Math.log2(k); return s; };
+  SH.lowerBound = n => Math.ceil(SH.log2fact(n) - 1e-9);
+  SH.avgCmp = function (alg, n, trials = 20, seed = 11, kind = 'random') {
+    let s = 0;
+    for (let t = 0; t < trials; t++) {
+      let a = SH.randArr(n, seed + t * 97, 100000);
+      if (kind === 'sorted') a.sort((x, y) => x - y); else if (kind === 'reversed') a.sort((x, y) => y - x);
+      s += (alg === 'quick-random' ? SH.quick(a, 'random', false, seed + t) : alg === 'quick' ? SH.quick(a, 'last', false) : SH.SORTS[alg](a, false)).cmp;
+    }
+    return s / trials;
+  };
+  /* stability: sort records [key, tag] by key */
+  SH.stableCheck = function (alg) {
+    const recs = [[3, 'a'], [1, 'b'], [3, 'c'], [2, 'd'], [1, 'e'], [2, 'f'], [3, 'g']];
+    let out;
+    if (alg === 'insertion' || alg === 'merge') {
+      const a = recs.slice();
+      if (alg === 'insertion') { for (let i = 1; i < a.length; i++) { const k = a[i]; let j = i - 1; while (j >= 0 && a[j][0] > k[0]) { a[j + 1] = a[j]; j--; } a[j + 1] = k; } out = a; }
+      else { const ms = x => { if (x.length < 2) return x; const m = x.length >> 1, l = ms(x.slice(0, m)), r = ms(x.slice(m)), o = []; let i = 0, j = 0; while (i < l.length && j < r.length) o.push(l[i][0] <= r[j][0] ? l[i++] : r[j++]); return o.concat(l.slice(i), r.slice(j)); }; out = ms(a); }
+    } else {
+      const a = recs.slice(), n = a.length; const sw = (i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; };
+      if (alg === 'heap') { const sift = (i, m) => { for (;;) { const l = 2 * i + 1, r = l + 1; let b = i; if (l < m && a[l][0] > a[b][0]) b = l; if (r < m && a[r][0] > a[b][0]) b = r; if (b === i) return; sw(i, b); i = b; } }; for (let i = (n >> 1) - 1; i >= 0; i--) sift(i, n); for (let m = n - 1; m > 0; m--) { sw(0, m); sift(0, m); } }
+      else { const qs = (lo, hi) => { if (lo >= hi) return; const p = a[hi][0]; let i = lo; for (let j = lo; j < hi; j++) if (a[j][0] < p) { sw(i, j); i++; } sw(i, hi); qs(lo, i - 1); qs(i + 1, hi); }; qs(0, n - 1); }
+      out = a;
+    }
+    const stable = out.every((r, i) => !i || out[i - 1][0] < r[0] || out[i - 1][1] < r[1]);
+    return { inp: recs, out, stable };
+  };
+  /* ---- linear-time sorts ---- */
+  SH.CDATA = [4, 1, 3, 4, 0, 2, 1, 4, 3, 1];
+  SH.counting = function (a, k) {
+    const cnt = Array(k + 1).fill(0); a.forEach(v => cnt[v]++);
+    const counts = cnt.slice(); for (let i = 1; i <= k; i++) cnt[i] += cnt[i - 1];
+    const prefix = cnt.slice(), out = Array(a.length).fill(null), place = [];
+    for (let i = a.length - 1; i >= 0; i--) { cnt[a[i]]--; out[cnt[a[i]]] = a[i]; place.push({ i, v: a[i], pos: cnt[a[i]], out: out.slice() }); }
+    return { counts, prefix, out, place, ops: a.length * 2 + k + 1 };
+  };
+  SH.RDATA = [170, 45, 75, 90, 802, 24, 2, 66];
+  SH.radix = function (a, base = 10) {
+    const mx = Math.max(...a); let e = 1; const passes = []; let cur = a.slice();
+    while (Math.floor(mx / e) > 0) {
+      const b = Array.from({ length: base }, () => []); cur.forEach(v => b[Math.floor(v / e) % base].push(v));
+      cur = [].concat(...b); passes.push({ e, buckets: b.map(x => x.slice()), out: cur.slice() }); e *= base;
+    }
+    return { passes, out: cur, d: passes.length };
+  };
+  SH.BDATA = [0.78, 0.17, 0.39, 0.26, 0.72, 0.94, 0.21, 0.12, 0.23, 0.68];
+  SH.bucket = function (a, nb = a.length) {
+    const b = Array.from({ length: nb }, () => []); a.forEach(v => b[Math.min(nb - 1, Math.floor(v * nb))].push(v));
+    let cmp = 0; const sorted = b.map(x => { const r = SH.insertion(x, false); cmp += r.cmp; return r.out; });
+    return { buckets: b.map(x => x.slice()), sorted, out: [].concat(...sorted), cmp };
+  };
+  /* ---- hashing ---- */
+  SH.HKEYS = [27, 18, 29, 28, 39, 13, 16, 42, 17];
+  SH.M = 11;
+  SH.hDiv = (k, m) => ((k % m) + m) % m;
+  SH.hMul = (k, m, A = (Math.sqrt(5) - 1) / 2) => Math.floor(m * ((k * A) % 1));
+  SH.h2 = (k, m) => 1 + (k % (m - 2)); /* never 0; m prime so coprime */
+  SH.probe = function (kind, k, i, m) {
+    const h = SH.hDiv(k, m);
+    if (kind === 'linear') return (h + i) % m;
+    if (kind === 'quadratic') return (h + i + 3 * i * i) % m;
+    return (h + i * SH.h2(k, m)) % m;
+  };
+  /* insert keys into a table, recording probe sequences */
+  SH.openInsert = function (keys, m, kind) {
+    const T = Array(m).fill(null), log = []; let total = 0;
+    for (const k of keys) {
+      const seq = []; let ok = false;
+      for (let i = 0; i < m; i++) { const p = SH.probe(kind, k, i, m); seq.push(p); if (T[p] === null) { T[p] = k; ok = true; break; } }
+      total += seq.length; log.push({ k, seq, ok, T: T.slice() });
+    }
+    return { T, log, total, avg: total / keys.length };
+  };
+  SH.chainInsert = function (keys, m) {
+    const T = Array.from({ length: m }, () => []), log = [];
+    for (const k of keys) { const h = SH.hDiv(k, m); T[h].push(k); log.push({ k, h, T: T.map(c => c.slice()) }); }
+    const lens = T.map(c => c.length);
+    return { T, log, lens, maxLen: Math.max(...lens), avgSucc: T.reduce((s, c) => s + c.length * (c.length + 1) / 2, 0) / keys.length };
+  };
+  SH.search = function (T, k, m, kind) { for (let i = 0; i < m; i++) { const p = SH.probe(kind, k, i, m); if (T[p] === null) return { found: false, probes: i + 1 }; if (T[p] === k) return { found: true, probes: i + 1 }; } return { found: false, probes: m }; };
+  SH.clusters = T => { const out = []; let run = 0; const m = T.length; for (let i = 0; i < m; i++) { if (T[i] !== null) run++; else { if (run) out.push(run); run = 0; } } if (run) { if (T[0] !== null && out.length && T[m - 1] !== null && run < m) out[0] += run; else out.push(run); } return out; };
+  /* theory */
+  SH.theory = {
+    chainS: a => 1 + a / 2, chainU: a => 1 + a,
+    linS: a => 0.5 * (1 + 1 / (1 - a)), linU: a => 0.5 * (1 + 1 / ((1 - a) * (1 - a))),
+    uniS: a => (1 / a) * Math.log(1 / (1 - a)), uniU: a => 1 / (1 - a)
+  };
+  /* Monte-Carlo average probes: fill table of size m to load a with random keys, then measure */
+  SH.measure = function (kind, m, a, seed = 5) {
+    const r = SH.rng(seed), n = Math.floor(a * m), keys = new Set(); while (keys.size < n) keys.add(Math.floor(r() * 1e9));
+    const ks = [...keys];
+    if (kind === 'chain') { const C = SH.chainInsert(ks, m); let u = 0; for (let t = 0; t < 2000; t++) u += 1 + C.T[SH.hDiv(Math.floor(r() * 1e9), m)].length; return { succ: C.avgSucc, uns: u / 2000 }; }
+    const T = Array(m).fill(null); let succ = 0;
+    for (const k of ks) { for (let i = 0; i < m; i++) { const p = SH.probe(kind, k, i, m); if (T[p] === null) { T[p] = k; succ += i + 1; break; } } }
+    let u = 0, cnt = 0; for (let t = 0; t < 2000; t++) { let k; do k = Math.floor(r() * 1e9); while (keys.has(k)); u += SH.search(T, k, m, kind).probes; cnt++; }
+    return { succ: succ / n, uns: u / cnt };
+  };
+  /* resizing by doubling: total copy work and per-insert amortised cost */
+  SH.resize = function (n, cap0 = 4, maxLoad = 0.75) {
+    let cap = cap0, size = 0, copies = 0; const ev = [];
+    for (let i = 1; i <= n; i++) { if ((size + 1) / cap > maxLoad) { copies += size; ev.push({ at: i, from: cap, to: cap * 2, moved: size }); cap *= 2; } size++; }
+    return { cap, copies, ev, amort: (n + copies) / n };
+  };
+  /* string hashing: polynomial rolling hash */
+  SH.polyHash = (s, B = 31, m = 1000003) => { let h = 0; for (const ch of s) h = (h * B + ch.charCodeAt(0)) % m; return h; };
+  SH.universal = (k, a, b, p, m) => ((a * k + b) % p) % m;
+  SH.colour = { key: '#d97706', cmp: '#7c3aed', move: '#dc2626', place: '#16a34a', pivot: '#dc2626', left: '#2563eb', right: '#0d9488' };
+  VCS.sh = SH;
+})();
