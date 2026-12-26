@@ -3707,3 +3707,89 @@
     matchingVC, greedyVC, greedySetCover, optSetCover, dist, tourLen, primMST, doubleTree, nearestNeighbour, twoOpt, optTour, randPts,
     DPLL_F, UNSAT_F, RED_F, SS, SS_T, VCG, SETS, HAM, CLASSES, KARP };
 })();
+
+/* ---- Partial differential equations (VCS.pde) ----------------------------------------------
+   Fourier series, PDE classification, and finite-difference solvers for the heat, wave and
+   Laplace equations, each paired with an exact series solution for comparison. */
+(function () {
+  const VCS = window.VCS, PI = Math.PI;
+  /* Simpson's rule on [a, b] with n (even) panels */
+  function simpson(f, a, b, n = 400) { const h = (b - a) / n; let s = f(a) + f(b); for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * f(a + i * h); return s * h / 3; }
+  /* periodic test functions on (−π, π) */
+  const WAVES = {
+    square: { name: 'square wave', f: x => { const y = ((x + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return y === 0 || Math.abs(y) === PI ? 0 : y > 0 ? 1 : -1; }, a: n => 0, b: n => n % 2 ? 4 / (n * PI) : 0, a0: 0 },
+    sawtooth: { name: 'sawtooth', f: x => { const y = ((x + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return Math.abs(Math.abs(y) - PI) < 1e-12 ? 0 : y; }, a: n => 0, b: n => 2 * (n % 2 ? 1 : -1) / n, a0: 0 },
+    triangle: { name: 'triangle |x|', f: x => { const y = ((x + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; return Math.abs(y); }, a: n => n % 2 ? -4 / (PI * n * n) : 0, b: n => 0, a0: PI }
+  };
+  /* numerical coefficients a0, a_n, b_n over one period (−π, π) */
+  function coeffs(f, N) { const a0 = simpson(f, -PI, PI, 2000) / PI, a = [], b = []; for (let n = 1; n <= N; n++) { a.push(simpson(x => f(x) * Math.cos(n * x), -PI, PI, 2000) / PI); b.push(simpson(x => f(x) * Math.sin(n * x), -PI, PI, 2000) / PI); } return { a0, a, b }; }
+  const partial = (w, x, N) => { let s = w.a0 / 2; for (let n = 1; n <= N; n++) s += w.a(n) * Math.cos(n * x) + w.b(n) * Math.sin(n * x); return s; };
+  /* Gibbs: peak of the square-wave partial sum just right of the jump */
+  function gibbs(N) { let m = -Infinity, at = 0; for (let k = 1; k <= 4000; k++) { const x = k * (PI / 2) / 4000, v = partial(WAVES.square, x, N); if (v > m) { m = v; at = x; } } return { peak: m, at, overshoot: (m - 1) / 2 }; }
+  const meanSqErr = (w, N) => simpson(x => (w.f(x) - partial(w, x, N)) ** 2, -PI, PI, 4000) / (2 * PI);
+  /* Parseval: (1/π)∫f² = a0²/2 + Σ(a² + b²) */
+  function parseval(w, N) { const lhs = simpson(x => w.f(x) ** 2, -PI, PI, 4000) / PI; let rhs = w.a0 * w.a0 / 2; for (let n = 1; n <= N; n++) rhs += w.a(n) ** 2 + w.b(n) ** 2; return { lhs, rhs }; }
+
+  /* ---- classification: A u_xx + B u_xy + C u_yy + … = 0 ---- */
+  function classify(A, B, C) {
+    const D = B * B - 4 * A * C, type = Math.abs(D) < 1e-12 ? 'parabolic' : D > 0 ? 'hyperbolic' : 'elliptic';
+    let slopes = []; if (Math.abs(A) > 1e-12 && D >= 0) slopes = D > 0 ? [(B + Math.sqrt(D)) / (2 * A), (B - Math.sqrt(D)) / (2 * A)] : [B / (2 * A)];
+    return { D, type, slopes };
+  }
+  const EXAMPLES = [['Heat u_t = α u_xx', 1, 0, 0, 'parabolic'], ['Wave u_tt = c² u_xx', 1, 0, -1, 'hyperbolic'], ['Laplace u_xx + u_yy = 0', 1, 0, 1, 'elliptic'], ['Tricomi y u_xx + u_yy (y > 0)', 1, 0, 1, 'elliptic'], ['u_xx + 4u_xy + 3u_yy', 1, 4, 3, 'hyperbolic'], ['u_xx + 2u_xy + u_yy', 1, 2, 1, 'parabolic']];
+
+  /* ---- heat equation u_t = α u_xx on [0, L], u(0) = u(L) = 0 ---- */
+  const L = 1, ALPHA = 1;
+  const tent = x => 100 * (1 - Math.abs(2 * x - 1));  /* peak 100 at x = 1/2 */
+  const sineCoef = (f, n, Lh = L) => 2 / Lh * simpson(x => f(x) * Math.sin(n * PI * x / Lh), 0, Lh, 1000);
+  const tentB = n => 800 * Math.sin(n * PI / 2) / (n * n * PI * PI);  /* exact sine coefficients of the tent */
+  function heatExact(x, t, N = 60, a = ALPHA, B = tentB) { let s = 0; for (let n = 1; n <= N; n++) s += B(n) * Math.exp(-a * (n * PI / L) ** 2 * t) * Math.sin(n * PI * x / L); return s; }
+  /* explicit FTCS: u_i^{k+1} = u_i + r(u_{i−1} − 2u_i + u_{i+1}), r = αΔt/Δx² */
+  function ftcs(u0, r, steps) { let u = u0.slice(); const out = [u.slice()]; for (let k = 0; k < steps; k++) { const v = u.slice(); for (let i = 1; i < u.length - 1; i++) v[i] = u[i] + r * (u[i - 1] - 2 * u[i] + u[i + 1]); u = v; out.push(u.slice()); } return out; }
+  /* tridiagonal solve (Thomas algorithm): a sub, b diag, c super, d rhs */
+  function thomas(a, b, c, d) { const n = d.length, cp = new Array(n), dp = new Array(n), x = new Array(n); cp[0] = c[0] / b[0]; dp[0] = d[0] / b[0]; for (let i = 1; i < n; i++) { const m = b[i] - a[i] * cp[i - 1]; cp[i] = c[i] / m; dp[i] = (d[i] - a[i] * dp[i - 1]) / m; } x[n - 1] = dp[n - 1]; for (let i = n - 2; i >= 0; i--) x[i] = dp[i] - cp[i] * x[i + 1]; return x; }
+  /* θ-scheme: θ = 1 backward Euler (BTCS), θ = 1/2 Crank–Nicolson; Dirichlet zero ends */
+  function theta(u0, r, steps, th) { let u = u0.slice(); const m = u.length - 2, out = [u.slice()]; for (let k = 0; k < steps; k++) { const a = new Array(m).fill(-th * r), b = new Array(m).fill(1 + 2 * th * r), c = new Array(m).fill(-th * r), d = []; a[0] = 0; c[m - 1] = 0; for (let i = 1; i <= m; i++) d.push(u[i] + (1 - th) * r * (u[i - 1] - 2 * u[i] + u[i + 1])); const x = thomas(a, b, c, d); u = [0, ...x, 0]; out.push(u.slice()); } return out; }
+  const grid = n => Array.from({ length: n + 1 }, (_, i) => i / n);
+  /* amplification factor of mode k for FTCS: G = 1 − 4r sin²(kπΔx/2) */
+  const ampFTCS = (r, k, n) => 1 - 4 * r * Math.sin(k * PI / (2 * n)) ** 2;
+  const ampCN = (r, k, n) => { const s = 2 * r * Math.sin(k * PI / (2 * n)) ** 2; return (1 - s) / (1 + s); };
+
+  /* ---- wave equation u_tt = c² u_xx on [0, 1], fixed ends, plucked at p ---- */
+  const pluck = (x, p = 0.3, h = 1) => x <= p ? h * x / p : h * (1 - x) / (1 - p);
+  const oddExt = (f, x) => { let y = ((x % 2) + 2) % 2; return y <= 1 ? f(y) : -f(2 - y); };
+  const dAlembert = (f, x, t, c = 1) => 0.5 * (oddExt(f, x - c * t) + oddExt(f, x + c * t));
+  /* leapfrog: u^{k+1} = 2u^k − u^{k−1} + C²(u_{i−1} − 2u_i + u_{i+1}); first step with zero velocity */
+  function waveFD(u0, C, steps) { const n = u0.length - 1, C2 = C * C; let prev = u0.slice(), cur = u0.slice(); for (let i = 1; i < n; i++) cur[i] = u0[i] + 0.5 * C2 * (u0[i - 1] - 2 * u0[i] + u0[i + 1]); const out = [prev.slice(), cur.slice()]; for (let k = 1; k < steps; k++) { const nx = cur.slice(); for (let i = 1; i < n; i++) nx[i] = 2 * cur[i] - prev[i] + C2 * (cur[i - 1] - 2 * cur[i] + cur[i + 1]); nx[0] = nx[n] = 0; prev = cur; cur = nx; out.push(cur.slice()); } return out; }
+  const pluckB = (n, p = 0.3, h = 1) => 2 * h * Math.sin(n * PI * p) / (n * n * PI * PI * p * (1 - p));
+  const modeFreq = (n, c = 1, Ls = 1) => n * c / (2 * Ls);
+  /* share of the string’s energy in each of the first N modes, relative to the total ∫u_x² = h²/(p(1−p)) for the exact pluck (energy ∝ n²Aₙ²·π²/2) */
+  const energyShare = (N, p = 0.3, h = 1) => { const tot = h * h / (p * (1 - p)), out = []; for (let n = 1; n <= N; n++) out.push(n * n * PI * PI * pluckB(n, p, h) ** 2 / 2 / tot); return out; };
+
+  /* ---- Laplace on the unit square: top edge T, other edges 0 ---- */
+  function plate(n, top = 100) { const u = Array.from({ length: n + 1 }, () => new Array(n + 1).fill(0)); for (let i = 0; i <= n; i++) u[n][i] = top; return u; }  /* u[j][i]: j = y index (n = top) */
+  function relax(n, method, omega = 1.5, tol = 1e-4, maxIt = 20000, top = 100, snapAt = []) {
+    let u = plate(n, top), it = 0, diff = Infinity; const hist = [], snaps = {};
+    while (diff > tol && it < maxIt) {
+      diff = 0;
+      if (method === 'jacobi') {
+        const v = u.map(r => r.slice());
+        for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { v[j][i] = 0.25 * (u[j - 1][i] + u[j + 1][i] + u[j][i - 1] + u[j][i + 1]); diff = Math.max(diff, Math.abs(v[j][i] - u[j][i])); }
+        u = v;
+      } else {
+        for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const gs = 0.25 * (u[j - 1][i] + u[j + 1][i] + u[j][i - 1] + u[j][i + 1]), nv = method === 'sor' ? u[j][i] + omega * (gs - u[j][i]) : gs; diff = Math.max(diff, Math.abs(nv - u[j][i])); u[j][i] = nv; }
+      }
+      it++; hist.push(diff); if (snapAt.includes(it)) snaps[it] = u.map(r => r.slice());
+    }
+    return { u, it, hist, snaps };
+  }
+  const omegaOpt = n => 2 / (1 + Math.sin(PI / n));
+  function laplaceExact(x, y, top = 100, N = 199) { let s = 0; for (let k = 1; k <= N; k += 2) { const a = k * PI; s += 4 * top / a * Math.sin(a * x) * (y === 1 ? 1 : Math.exp(a * (y - 1)) * (1 - Math.exp(-2 * a * y)) / (1 - Math.exp(-2 * a))); } return s; }
+  /* mean-value property check: interior value = average of its four neighbours */
+  const residual = u => { const n = u.length - 1; let m = 0; for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) m = Math.max(m, Math.abs(u[j][i] - 0.25 * (u[j - 1][i] + u[j + 1][i] + u[j][i - 1] + u[j][i + 1]))); return m; };
+  /* colour ramp 0..1 → blue → red */
+  function heat(v) { v = Math.max(0, Math.min(1, v)); const stops = [[37, 99, 235], [8, 145, 178], [22, 163, 74], [234, 179, 8], [220, 38, 38]], p = v * 4, k = Math.min(3, Math.floor(p)), t = p - k, A = stops[k], B = stops[k + 1]; return `rgb(${A.map((c, i) => Math.round(c + (B[i] - c) * t)).join(',')})`; }
+
+  VCS.pde = { simpson, WAVES, coeffs, partial, gibbs, meanSqErr, parseval, classify, EXAMPLES, L, ALPHA, tent, sineCoef, tentB, heatExact, ftcs, thomas, theta, grid, ampFTCS, ampCN,
+    pluck, oddExt, dAlembert, waveFD, pluckB, modeFreq, energyShare, plate, relax, omegaOpt, laplaceExact, residual, heat };
+})();

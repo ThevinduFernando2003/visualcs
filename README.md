@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-330-6366f1)
+![Topics](https://img.shields.io/badge/topics-335-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **330 topics, 11 subjects, 63 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **335 topics, 11 subjects, 64 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **3474 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **3524 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
@@ -63,6 +63,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🧮 Mathematics | Statistics & Probability | [Descriptive Statistics & Distributions](topics/data-science/descriptive-statistics.html) · [Data Collection & Sampling](topics/data-science/sampling.html) · [Discrete Distributions: Geometric, Negative Binomial, Hypergeometric](topics/mathematics/discrete-distributions.html) · [Continuous Distributions: Exponential, Gamma, χ² and F](topics/mathematics/continuous-distributions.html) · [Confidence Intervals: Means, Proportions, Variances](topics/mathematics/confidence-intervals.html) · [Correlation & Agreement (Pearson, Spearman, Kappa)](topics/data-science/correlation.html) · [Hypothesis Testing (z, t, χ², F)](topics/mathematics/hypothesis-testing.html) · [Chi-Square Tests: Association & Goodness of Fit](topics/mathematics/chi-square-tests.html) · [Simple Linear Regression: Inference & Prediction](topics/mathematics/regression-inference.html) |
 |  | Linear Algebra | [Groups, Fields & Modular Arithmetic](topics/mathematics/groups-fields.html) · [Vector Spaces, Span & Basis](topics/mathematics/vector-spaces.html) · [Gaussian Elimination, RREF & Rank](topics/mathematics/gaussian-elimination.html) · [Linear Maps, Kernel & Rank–Nullity](topics/mathematics/linear-transformations.html) · [Inner Products, Gram–Schmidt & Least Squares](topics/mathematics/gram-schmidt.html) · [Eigenvalues & Diagonalisation](topics/mathematics/eigenvalues.html) · [SVD & Principal Component Analysis](topics/mathematics/svd-pca.html) |
 |  | Calculus & Differential Equations | [Laplace Transform & ODEs](topics/mathematics/laplace-transform.html) · [Jordan Form & Systems of Linear ODEs](topics/mathematics/linear-odes.html) |
+|  | Partial Differential Equations | [Fourier Series: Harmonics, Convergence & Gibbs](topics/mathematics/fourier-series.html) · [PDEs: Classification & Separation of Variables](topics/mathematics/pde-classification-separation.html) · [Heat Equation: Exact Series, FTCS & Crank–Nicolson](topics/mathematics/heat-equation.html) · [Wave Equation: d’Alembert, Normal Modes & the CFL Condition](topics/mathematics/wave-equation.html) · [Laplace’s Equation: Steady State, Jacobi, Gauss–Seidel & SOR](topics/mathematics/laplace-equation.html) |
 |  | Vector Calculus | [Space Curves: Arc Length, TNB Frame, Curvature & Torsion](topics/mathematics/space-curves.html) · [Multiple Integrals: Polar, Cylindrical, Spherical & Jacobians](topics/mathematics/multiple-integrals.html) · [Line Integrals, Conservative Fields & Green’s Theorem](topics/mathematics/line-integrals.html) · [Surface Integrals, Stokes’ & Divergence Theorems](topics/mathematics/surface-integrals.html) |
 |  | Complex Analysis | [Complex Functions: Cauchy–Riemann, Analytic & Harmonic Functions](topics/mathematics/complex-functions.html) · [Contour Integrals, Cauchy’s Theorem & Laurent Series](topics/mathematics/cauchy-integrals.html) · [Residue Theorem & Real Integrals](topics/mathematics/residues.html) |
 |  | Numerical Methods | [Root Finding: Bisection, Fixed Point, Newton & Secant](topics/mathematics/root-finding.html) · [Linear Systems: LU, Pivoting & Iterative Methods](topics/mathematics/lu-iterative.html) · [Cubic Spline Interpolation](topics/mathematics/cubic-splines.html) · [ODE Solvers: Euler, Runge–Kutta & Adams](topics/mathematics/ode-ivp.html) · [Boundary Value Problems: Shooting & Finite Differences](topics/mathematics/bvp-methods.html) · [Numerical Optimisation: Golden Section, Newton & Steepest Ascent](topics/mathematics/numerical-optimisation.html) |

@@ -1288,5 +1288,34 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { let ok = true; for (let t = 0; t < 30; t++) { const r2 = X.rng(40 + t), n = 7, E = []; for (let u = 0; u < n; u++) for (let v = u + 1; v < n; v++) if (r2() < 0.4) E.push([u, v]); const mvc = X.matchingVC(n, E); let opt = n; for (let m = 0; m < 1 << n; m++) { const S = [...Array(n).keys()].filter(i => (m >> i) & 1); if (E.every(([u, v]) => S.includes(u) || S.includes(v))) opt = Math.min(opt, S.length); } ok = ok && X.isCover(E, mvc.cover) && mvc.cover.length <= 2 * opt; } eq('cx matching cover ≤ 2·OPT (30 graphs)', ok, true); }
 }
 
+// --- Partial differential equations: Fourier coefficients against closed forms, mean-square errors from Parseval tails, the Wilbraham–Gibbs constant, classification by hand, heat and wave schemes rerun here independently and compared with exact series, tridiagonal solves multiplied back, and the plate solution checked by superposing its four rotations ---
+{
+  const G = id => VCS.content[id].G().verify, D = VCS.pde, PI = Math.PI;
+  const fs = G('fourier-series');
+  eq('pde square b1..b5', fs.b.map(v => +v.toFixed(4)), [1, 2, 3, 4, 5].map(n => +(n % 2 ? 4 / (n * PI) : 0).toFixed(4)));
+  close('pde S5(π/2)', fs.s5, 4 / PI * (1 - 1 / 3 + 1 / 5), 1e-5); close('pde jump average', fs.j0, 0, 1e-9);
+  { let si = 0; const N = 20000; for (let k = 0; k < N; k++) { const t = (k + 0.5) * PI / N; si += Math.sin(t) / t * PI / N; } close('pde Gibbs peak → (2/π)Si(π)', fs.peak, 2 / PI * si, 2e-3); }
+  close('pde Parseval square', fs.lhs, 2, 2e-3);
+  { let t1 = 0, t2 = 0; for (let n = 7; n < 400001; n += 2) { t1 += 16 / (n * n * PI * PI); t2 += 16 / (PI * PI * n ** 4); } close('pde MSE square = ½ Parseval tail', fs.m1, t1 / 2, 2e-3); close('pde MSE triangle = ½ tail', fs.m2, t2 / 2, 1e-5); }
+  const cs = G('pde-classification-separation');
+  eq('pde classification', [cs.types, cs.D, cs.slopes], [['parabolic', 'hyperbolic', 'elliptic', 'elliptic', 'hyperbolic', 'parabolic'], [0, 4, -4, -4, 4, 0], [3, 1]]);
+  eq('pde tent sine coefficients', cs.b.map(v => +v.toFixed(3)), [1, 2, 3, 5].map(n => +(800 * Math.sin(n * PI / 2) / (n * n * PI * PI)).toFixed(3)));
+  { let u = 0; for (let n = 1; n < 400; n++) u += 800 * Math.sin(n * PI / 2) / (n * n * PI * PI) * Math.exp(-n * n * PI * PI * 0.1) * Math.sin(n * PI / 2); close('pde u(½, 0.1) series', cs.u, u, 1e-4); }
+  const he = G('heat-equation');
+  { const ftcs = (r, K) => { let u = Array.from({ length: 11 }, (_, i) => 100 * (1 - Math.abs(2 * i / 10 - 1))); for (let k = 0; k < K; k++) u = u.map((v, i) => i === 0 || i === 10 ? 0 : v + r * (u[i - 1] - 2 * v + u[i + 1])); return u[5]; };
+    close('pde FTCS rerun r = 0.25', ftcs(0.25, 40), he.a, 1e-4); close('pde FTCS rerun r = 0.5', ftcs(0.5, 40), he.b, 1e-4); eq('pde FTCS rerun r = 0.6 blows up', Math.abs(ftcs(0.6, 40)) > 1e4 && he.blow, true); }
+  eq('pde FTCS within 0.5 of exact when r ≤ ½', [Math.abs(he.a - he.e1) < 0.5, Math.abs(he.b - he.e2) < 0.5, Math.abs(he.cn - he.e4) < 0.1, he.be > he.cn, he.g], [true, true, true, true, -1.4]);
+  { const n = 9, a = [0], b = [], c = [], d = []; const rnd = (() => { let s = 3; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })(); for (let i = 0; i < n; i++) { if (i) a.push(-rnd()); b.push(3 + rnd()); c.push(i < n - 1 ? -rnd() : 0); d.push(rnd() * 10); } const x = D.thomas(a, b, c, d); let err = 0; for (let i = 0; i < n; i++) err = Math.max(err, Math.abs((i ? a[i] * x[i - 1] : 0) + b[i] * x[i] + (i < n - 1 ? c[i] * x[i + 1] : 0) - d[i])); close('pde Thomas solve residual', err, 0, 1e-10); }
+  const wv = G('wave-equation');
+  eq('pde d’Alembert at t = 1 (mirror, inverted)', [+wv.u07.toFixed(5), +wv.u03.toFixed(5)], [-1, +(-(0.3 / 0.7)).toFixed(5)]);
+  eq('pde pluck coefficients by quadrature', wv.A.map(v => +v.toFixed(4)), [1, 2, 3, 4, 5, 6].map(n => { let s = 0; const M = 6000; for (let k = 0; k < M; k++) { const x = (k + 0.5) / M; s += 2 * (x <= 0.3 ? x / 0.3 : (1 - x) / 0.7) * Math.sin(n * PI * x) / M; } return +s.toFixed(4); }));
+  { let tot = 0, e1 = 0; for (let n = 1; n < 200000; n++) { const A = 2 * Math.sin(n * PI * 0.3) / (n * n * PI * PI * 0.21), e = n * n * A * A; tot += e; if (n === 1) e1 = e; } close('pde fundamental energy share', wv.e1, e1 / tot, 2e-4); }
+  eq('pde leapfrog C = 1 exact, C = 1.1 unstable', [wv.err1 < 1e-12, wv.blow, wv.errh > 0 && wv.errh < 0.2], [true, true, true]);
+  const lp = G('laplace-equation');
+  close('pde Jacobi centre', lp.jc, 25, 0.01); close('pde SOR centre', lp.sc, 25, 0.01); eq('pde plate solvers', [lp.sit < lp.git && lp.git < lp.jit, Math.abs(lp.f75 - lp.e75) < 0.15, lp.res < 1e-5], [true, true, true]);
+  close('pde ω_opt', lp.w, 2 / (1 + Math.sin(PI / 10)), 1e-6); close('pde exact centre', lp.ex, 25, 1e-6);
+  { let ok = true; [[0.2, 0.3], [0.5, 0.5], [0.7, 0.15], [0.33, 0.81]].forEach(([x, y]) => { const s = D.laplaceExact(x, y) + D.laplaceExact(x, 1 - y) + D.laplaceExact(y, 1 - x) + D.laplaceExact(y, x); ok = ok && Math.abs(s - 100) < 1e-3; }); eq('pde four rotated plates sum to 100', ok, true); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
