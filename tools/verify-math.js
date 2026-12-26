@@ -1260,5 +1260,33 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     eq('ads quadratic split', [k.waste, k.groups.flat().sort().join(''), k.groups.every(gr => gr.length >= 2)], [best, 'abcdef', true]); }
 }
 
+// --- Complexity: search vs certificate counts recomputed, DPLL answers and models checked against truth tables, 3-CNF splitting equisatisfiable, 3-SAT → IS and 3-SAT → subset sum preserve the answer on random formulas (brute-force α(G) and subset counts written here independently), DP vs enumeration, and approximation ratios within their proven bounds over many random instances ---
+{
+  const G = id => VCS.content[id].G().verify, X = VCS.cx;
+  const sat = (F, a) => F.every(c => c.some(l => (l > 0) === a[Math.abs(l)]));
+  const asgs = n => Array.from({ length: 1 << n }, (_, m) => { const a = {}; for (let i = 1; i <= n; i++) a[i] = !!((m >> (n - i)) & 1); return a; });
+  const p = G('p-np-classes'); let leaf = 0, first = 0; for (let m = 0; m < 32; m++) { const pick = [0, 1, 2, 3, 4].filter(i => !((m >> (4 - i)) & 1)); leaf++; if (!first && pick.reduce((s, i) => s + X.SS[i], 0) === X.SS_T) first = leaf; }
+  eq('cx search order + certificate', [p.first, p.total, p.sum, p.ok], [first, 32, X.SS_T, true]);
+  eq('cx hour budgets', [p.budget[2], p.budget[3], p.budget[4], p.fast[4]], [Math.floor(Math.sqrt(3.6e12)), Math.floor(Math.cbrt(3.6e12) + 1e-9), Math.floor(Math.log2(3.6e12)), Math.floor(Math.log2(3.6e15))]);
+  eq('cx ham certificates', [p.hg, p.hb], [true, [2, 4]]);
+  const s = G('sat-dpll'), F = X.DPLL_F, a = {}; s.asg.forEach((v, i) => { a[i + 1] = v; });
+  eq('cx dpll model + counts', [sat(F, a), s.count, s.unsat, s.conflicts], [true, asgs(4).filter(z => sat(F, z)).length, asgs(2).some(z => sat(X.UNSAT_F, z)), 2]);
+  { let ok = true; asgs(5).forEach(z => { const orig = [1, 2, 3, 4, 5].some(i => z[i]); const ext = [[false, false], [false, true], [true, false], [true, true]].some(([u, w]) => sat(s.t3, Object.assign({}, z, { 6: u, 7: w }))); ok = ok && orig === ext; }); eq('cx 3-CNF split is equisatisfiable', [ok, s.t3.length], [true, 3]); }
+  { let ok = true; for (let t = 0; t < 150; t++) { const n = 3 + t % 4, F2 = X.random3SAT(n, 2 + t % 20, 500 + t), d = X.dpll(F2, n, { pure: t % 2 === 0 }), truth = asgs(n).some(z => sat(F2, z)); ok = ok && d.sat === truth && (!d.sat || sat(F2, Object.assign(asgs(n)[0], d.asg))); } eq('cx dpll = truth table on 150 random formulas', ok, true); }
+  const r = G('np-reductions');
+  eq('cx 3SAT→IS sizes', [r.n, r.tri, r.e, r.vc, r.gc, r.ind, r.back, r.cover, r.clique], [12, 12, 24, 8, 66 - 24, true, true, true, true]);
+  { let ok = true; for (let t = 0; t < 40; t++) { const F2 = X.random3SAT(3, 2 + t % 4, 900 + t), Gr = X.sat2is(F2), n = Gr.V.length; let alpha = 0; for (let m = 0; m < 1 << n; m++) { let c = 0, good = true; for (let u = 0; u < n && good; u++) if ((m >> u) & 1) { c++; for (const [x, y] of Gr.E) if ((x === u && ((m >> y) & 1)) || (y === u && ((m >> x) & 1))) { good = false; break; } } if (good) alpha = Math.max(alpha, c); } ok = ok && (alpha >= F2.length) === asgs(3).some(z => sat(F2, z)); } eq('cx 3SAT satisfiable ⇔ α(G) ≥ k (40 formulas)', ok, true); }
+  const c = G('np-complete-problems');
+  eq('cx subset-sum reduction', [c.rows, c.digits, c.target, c.sum, Math.max(...c.colMax) <= 5], [14, 7, 1113333, 1113333, true]);
+  { let ok = true; for (let t = 0; t < 30; t++) { const F2 = X.random3SAT(3, 2 + t % 3, 1300 + t), R = X.sat2subset(F2, 3), vals = R.rows.map(z => z.v); let hit = false; for (let m = 0; m < 1 << vals.length && !hit; m++) { let sm = 0; for (let i = 0; i < vals.length; i++) if ((m >> i) & 1) sm += vals[i]; hit = sm === R.target; } ok = ok && hit === asgs(3).some(z => sat(F2, z)); } eq('cx 3SAT satisfiable ⇔ subset hits T (30 formulas)', ok, true); }
+  { let ok = true; for (let T = 0; T <= 40; T++) { let hit = false; for (let m = 0; m < 32; m++) { let sm = 0; for (let i = 0; i < 5; i++) if ((m >> i) & 1) sm += X.SS[i]; if (sm === T) hit = true; } ok = ok && X.subsetDP(X.SS, T).ok === hit; } eq('cx subset DP = enumeration, T = 0..40', [ok, c.dpOk, c.dpPick.reduce((sm, i) => sm + X.SS[i], 0), c.cells], [true, true, X.SS_T, 6 * 18]); }
+  const ap = G('approximation-algorithms');
+  eq('cx vertex cover 2-approx', [ap.mv, ap.m, ap.opt, ap.isCover, ap.mv <= 2 * ap.opt, ap.opt >= ap.m], [2 * ap.m, 4, 5, true, true, true]);
+  eq('cx greedy set cover', [ap.sc, ap.so], [3, 2]);
+  eq('cx double tree on example', [ap.mst <= ap.op, ap.dt <= ap.walk + 1e-9, Math.abs(ap.walk - 2 * ap.mst) < 1e-3, ap.dt <= 2 * ap.op, ap.op <= ap.to + 1e-9, ap.to <= ap.nn + 1e-9], [true, true, true, true, true, true]);
+  { let ok = true; for (let sd = 1; sd <= 25; sd++) { const P = X.randPts(7, sd), o = X.optTour(P), dt = X.doubleTree(P); let best = Infinity; const perm = (arr, k) => { if (k === arr.length) { const t = [0, ...arr]; best = Math.min(best, t.reduce((sm, v, i) => sm + Math.hypot(P[v][0] - P[t[(i + 1) % t.length]][0], P[v][1] - P[t[(i + 1) % t.length]][1]), 0)); return; } for (let i = k; i < arr.length; i++) { [arr[k], arr[i]] = [arr[i], arr[k]]; perm(arr, k + 1); [arr[k], arr[i]] = [arr[i], arr[k]]; } }; perm([1, 2, 3, 4, 5, 6], 0); ok = ok && Math.abs(o.len - best) < 1e-9 && dt.mst.w <= best + 1e-9 && dt.len <= 2 * best + 1e-9 && new Set(dt.tour).size === 7; } eq('cx metric TSP: MST ≤ OPT, tour ≤ 2·OPT (25 layouts)', ok, true); }
+  { let ok = true; for (let t = 0; t < 30; t++) { const r2 = X.rng(40 + t), n = 7, E = []; for (let u = 0; u < n; u++) for (let v = u + 1; v < n; v++) if (r2() < 0.4) E.push([u, v]); const mvc = X.matchingVC(n, E); let opt = n; for (let m = 0; m < 1 << n; m++) { const S = [...Array(n).keys()].filter(i => (m >> i) & 1); if (E.every(([u, v]) => S.includes(u) || S.includes(v))) opt = Math.min(opt, S.length); } ok = ok && X.isCover(E, mvc.cover) && mvc.cover.length <= 2 * opt; } eq('cx matching cover ≤ 2·OPT (30 graphs)', ok, true); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

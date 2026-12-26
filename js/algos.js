@@ -3554,3 +3554,156 @@
     LSEQ: [12, 7, 20, 3, 15, 9, 25, 5], BSEQ: [9, 4, 15, 7, 2, 11, 6, 13, 8, 3, 10], PSEQ: [30, 45, 22, 50, 12, 55, 60, 52, 18]
   };
 })();
+
+/* ---- Complexity: P, NP and reductions (VCS.cx) --------------------------------------------
+   CNF formulas are arrays of clauses, each an array of non-zero integers (+i = x_i, −i = ¬x_i).
+   Everything here is exact and small enough to brute-force, so the tests can check every claim. */
+(function () {
+  const VCS = window.VCS;
+  const litTrue = (l, a) => a[Math.abs(l)] === undefined ? undefined : (l > 0) === a[Math.abs(l)];
+  const evalCNF = (F, a) => F.every(c => c.some(l => litTrue(l, a) === true));
+  const litStr = l => (l < 0 ? '¬' : '') + 'x' + Math.abs(l);
+  const clauseStr = c => '(' + c.map(litStr).join(' ∨ ') + ')';
+  const cnfStr = F => F.map(clauseStr).join(' ∧ ');
+  function allAsg(n) { const out = []; for (let m = 0; m < 1 << n; m++) { const a = {}; for (let i = 1; i <= n; i++) a[i] = !!((m >> (n - i)) & 1); out.push(a); } return out; }
+  function bruteSAT(F, n) { let count = 0, first = null, checks = 0; for (const a of allAsg(n)) { checks++; if (evalCNF(F, a)) { count++; if (!first) first = a; } } return { count, first, checks }; }
+  /* clause state under a partial assignment: sat | conflict | unit | open */
+  function clauseState(c, a) {
+    if (c.some(l => litTrue(l, a) === true)) return 'sat';
+    const free = c.filter(l => litTrue(l, a) === undefined);
+    return free.length === 0 ? 'conflict' : free.length === 1 ? 'unit' : 'open';
+  }
+  /* DPLL with unit propagation, optional pure-literal elimination, branching on the lowest free variable (true first).
+     Returns {sat, asg, steps, root, nodes}; each step = {kind, lit, asg, node, made (nodes so far), msg} */
+  function dpll(F, n, opt = {}) {
+    const pure = opt.pure !== false, steps = []; let made = 0, decisions = 0, conflicts = 0;
+    const mk = (lit, kind) => ({ id: made++, lit, kind, kids: [], units: [], st: '' });
+    const root = mk(0, 'root');
+    const simp = (cls, lit) => cls.filter(c => !c.includes(lit)).map(c => c.filter(l => l !== -lit));
+    function rec(cls, asg, node) {
+      for (;;) {
+        if (cls.some(c => c.length === 0)) { node.st = 'conflict'; conflicts++; steps.push({ kind: 'conflict', asg: { ...asg }, node: node.id, made, msg: 'a clause has every literal false → conflict' }); return null; }
+        if (!cls.length) { node.st = 'sat'; steps.push({ kind: 'sat', asg: { ...asg }, node: node.id, made, msg: 'every clause satisfied → SAT' }); return asg; }
+        const u = cls.find(c => c.length === 1);
+        if (u) { const l = u[0]; asg = { ...asg, [Math.abs(l)]: l > 0 }; node.units.push(l); cls = simp(cls, l); steps.push({ kind: 'unit', lit: l, asg: { ...asg }, node: node.id, made, msg: `unit clause forces ${litStr(l)}` }); continue; }
+        if (pure) {
+          const lits = new Set(cls.flat()); const p = [...lits].find(l => !lits.has(-l));
+          if (p) { asg = { ...asg, [Math.abs(p)]: p > 0 }; node.units.push(p); cls = simp(cls, p); steps.push({ kind: 'pure', lit: p, asg: { ...asg }, node: node.id, made, msg: `${litStr(p)} is pure (never negated) → set it` }); continue; }
+        }
+        break;
+      }
+      const v = Math.min(...cls.flat().map(Math.abs));
+      for (const l of [v, -v]) {
+        const ch = mk(l, 'decide'); node.kids.push(ch); decisions++;
+        steps.push({ kind: 'decide', lit: l, asg: { ...asg, [v]: l > 0 }, node: ch.id, made, msg: `decide ${litStr(l)}` });
+        const r = rec(simp(cls, l), { ...asg, [v]: l > 0 }, ch);
+        if (r) return r;
+        if (l > 0) steps.push({ kind: 'backtrack', lit: -l, asg: { ...asg }, node: node.id, made, msg: `backtrack: try ${litStr(-l)}` });
+      }
+      node.st = node.st || 'conflict'; return null;
+    }
+    const asg = rec(F.map(c => c.slice()), {}, root);
+    return { sat: !!asg, asg, steps, root, nodes: made, decisions, conflicts };
+  }
+  /* deterministic pseudo-random generator */
+  const rng = seed => () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  function random3SAT(n, m, seed) { const r = rng(seed), F = []; for (let j = 0; j < m; j++) { const vs = new Set(); while (vs.size < 3) vs.add(1 + Math.floor(r() * n)); F.push([...vs].map(v => r() < 0.5 ? v : -v)); } return F; }
+  function phase(n, ms, trials, seed) { return ms.map(m => { let s = 0, work = 0; for (let t = 0; t < trials; t++) { const d = dpll(random3SAT(n, m, seed + 7919 * t + m), n); if (d.sat) s++; work += d.nodes; } return [m, s / trials, work / trials]; }); }
+  /* Cook–Levin flavour: 2-coloring-free toy — CNF → 3-CNF by splitting long clauses with fresh variables */
+  function to3CNF(F, n) { let next = n; const out = [], notes = []; F.forEach(c => { if (c.length <= 3) { out.push(c.slice()); return; } let rest = c.slice(); const made = []; let y = ++next; made.push([rest[0], rest[1], y]); rest = rest.slice(2); while (rest.length > 2) { const z = ++next; made.push([-y, rest[0], z]); y = z; rest = rest.slice(1); } made.push([-y, ...rest]); out.push(...made); notes.push([c, made]); }); return { F: out, n: next, notes }; }
+
+  /* ---- graphs: vertices 0..n−1, edges [u, v] ---- */
+  const adj = (n, E) => { const A = Array.from({ length: n }, () => new Set()); E.forEach(([u, v]) => { A[u].add(v); A[v].add(u); }); return A; };
+  const isIndependent = (E, S) => { const s = new Set(S); return E.every(([u, v]) => !(s.has(u) && s.has(v))); };
+  const isCover = (E, S) => { const s = new Set(S); return E.every(([u, v]) => s.has(u) || s.has(v)); };
+  const isClique = (n, E, S) => { const A = adj(n, E); return S.every((u, i) => S.every((v, j) => i === j || A[u].has(v))); };
+  const complementEdges = (n, E) => { const A = adj(n, E), out = []; for (let u = 0; u < n; u++) for (let v = u + 1; v < n; v++) if (!A[u].has(v)) out.push([u, v]); return out; };
+  function subsets(n) { const out = []; for (let m = 0; m < 1 << n; m++) { const s = []; for (let i = 0; i < n; i++) if ((m >> i) & 1) s.push(i); out.push(s); } return out; }
+  const maxIS = (n, E) => subsets(n).filter(s => isIndependent(E, s)).reduce((b, s) => s.length > b.length ? s : b, []);
+  const minVC = (n, E) => subsets(n).filter(s => isCover(E, s)).reduce((b, s) => s.length < b.length ? s : b, [...Array(n).keys()]);
+  const maxClique = (n, E) => subsets(n).filter(s => isClique(n, E, s)).reduce((b, s) => s.length > b.length ? s : b, []);
+  /* 3-SAT → Independent Set: a triangle per clause, conflict edges between x and ¬x; k = number of clauses */
+  function sat2is(F) {
+    const V = [], E = [], tri = [], conf = [];
+    F.forEach((c, j) => c.forEach((l, p) => V.push({ id: V.length, l, j, p })));
+    F.forEach((c, j) => { const base = V.findIndex(v => v.j === j); for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { E.push([base + a, base + b]); tri.push([base + a, base + b]); } });
+    for (let u = 0; u < V.length; u++) for (let v = u + 1; v < V.length; v++) if (V[u].j !== V[v].j && V[u].l === -V[v].l) { E.push([u, v]); conf.push([u, v]); }
+    return { V, E, tri, conf, k: F.length };
+  }
+  /* pick one true literal per clause (the first) → an independent set of size k */
+  const isFromAsg = (F, G, a) => F.map((c, j) => G.V.find(v => v.j === j && litTrue(v.l, a)).id);
+  /* and back: an independent set of size k → set its literals true (others arbitrary = false) */
+  function asgFromIS(G, S, n) { const a = {}; for (let i = 1; i <= n; i++) a[i] = false; S.forEach(id => { const l = G.V[id].l; a[Math.abs(l)] = l > 0; }); return a; }
+
+  /* ---- subset sum: DP table, search tree, and the 3-SAT → subset-sum digit reduction ---- */
+  function subsetDP(xs, T) {
+    const n = xs.length, R = Array.from({ length: n + 1 }, () => new Array(T + 1).fill(false)); R[0][0] = true;
+    for (let i = 1; i <= n; i++) for (let s = 0; s <= T; s++) R[i][s] = R[i - 1][s] || (s >= xs[i - 1] && R[i - 1][s - xs[i - 1]]);
+    let pick = null; if (R[n][T]) { pick = []; let s = T; for (let i = n; i > 0; i--) if (!R[i - 1][s]) { pick.unshift(i - 1); s -= xs[i - 1]; } }
+    return { R, ok: R[n][T], pick, cells: (n + 1) * (T + 1) };
+  }
+  /* include/exclude search tree in DFS order (include first); stops at the first certificate */
+  function subsetSearch(xs, T) {
+    const leaves = []; let found = null;
+    const root = { s: 0, d: 0, kids: [], path: [] };
+    (function go(nd) { if (nd.d === xs.length) { leaves.push(nd); nd.ok = nd.s === T; if (nd.ok && !found) found = nd; return; } for (const inc of [true, false]) { const ch = { s: nd.s + (inc ? xs[nd.d] : 0), d: nd.d + 1, inc, kids: [], path: inc ? nd.path.concat(nd.d) : nd.path }; nd.kids.push(ch); go(ch); } })(root);
+    leaves.forEach((l, i) => { l.order = i; });
+    return { root, leaves, found, firstAt: found ? found.order + 1 : null, total: leaves.length };
+  }
+  const verifySubset = (xs, T, idx) => { const ok = new Set(idx).size === idx.length && idx.every(i => i >= 0 && i < xs.length); return { ok: ok && idx.reduce((s, i) => s + xs[i], 0) === T, sum: idx.reduce((s, i) => s + (xs[i] || 0), 0), ops: idx.length + 1 }; };
+  function sat2subset(F, n) {
+    const k = F.length, D = n + k, rows = [], num = digs => digs.reduce((s, d) => s * 10 + d, 0);
+    for (let i = 1; i <= n; i++) for (const pos of [true, false]) { const d = new Array(D).fill(0); d[i - 1] = 1; F.forEach((c, j) => { if (c.includes(pos ? i : -i)) d[n + j] = 1; }); rows.push({ name: (pos ? 'y' : 'z') + i, lit: pos ? i : -i, d, v: num(d) }); }
+    for (let j = 0; j < k; j++) for (const s of ['g', 'h']) { const d = new Array(D).fill(0); d[n + j] = 1; rows.push({ name: s + (j + 1), slack: j, d, v: num(d) }); }
+    const td = new Array(n).fill(1).concat(new Array(k).fill(3));
+    return { rows, target: num(td), td, D };
+  }
+  /* given a satisfying assignment, choose y_i/z_i, then top up each clause column to 3 with its slacks */
+  function subsetFromAsg(F, n, red, a) {
+    const pick = []; red.rows.forEach((r, i) => { if (r.lit && (r.lit > 0) === a[Math.abs(r.lit)]) pick.push(i); });
+    F.forEach((c, j) => { const have = pick.reduce((s, i) => s + red.rows[i].d[n + j], 0); let need = 3 - have; red.rows.forEach((r, i) => { if (r.slack === j && need > 0) { pick.push(i); need--; } }); });
+    return pick.sort((x, y) => x - y);
+  }
+  function subsetBrute(vals, T) { const n = vals.length; let c = 0; for (let m = 0; m < 1 << n; m++) { let s = 0; for (let i = 0; i < n; i++) if ((m >> i) & 1) s += vals[i]; if (s === T) c++; } return c; }
+
+  /* ---- growth ---- */
+  const FUN = [['n', n => n], ['n log₂ n', n => n * Math.log2(n)], ['n²', n => n * n], ['n³', n => n ** 3], ['2ⁿ', n => 2 ** n], ['n!', n => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }]];
+  function fmtTime(ops, rate = 1e9) { const s = ops / rate; if (s < 1e-6) return (s * 1e9).toPrecision(2) + ' ns'; if (s < 1e-3) return (s * 1e6).toPrecision(2) + ' µs'; if (s < 1) return (s * 1e3).toPrecision(2) + ' ms'; if (s < 60) return s.toPrecision(2) + ' s'; if (s < 3600) return (s / 60).toPrecision(2) + ' min'; if (s < 86400) return (s / 3600).toPrecision(2) + ' h'; if (s < 3.156e7) return (s / 86400).toPrecision(2) + ' days'; const y = s / 3.156e7; return (y < 1e6 ? y.toPrecision(2) : y.toExponential(1)) + ' years'; }
+  /* largest n solvable within a time budget (seconds) at a given rate */
+  function maxN(f, budget, rate = 1e9) { let n = 1; while (n < 1e7 && f(n + 1) <= budget * rate) n++; return n; }
+  function maxNfast(f, budget, rate = 1e9) { let lo = 1, hi = 2; while (f(hi) <= budget * rate && hi < 1e15) hi *= 2; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (f(m) <= budget * rate) lo = m; else hi = m; } return lo; }
+  /* Hamiltonian path verifier: a certificate is a vertex order */
+  function verifyHamPath(n, E, order) { const A = adj(n, E), perm = new Set(order).size === n && order.length === n; const bad = []; for (let i = 0; i + 1 < order.length; i++) if (!A[order[i]].has(order[i + 1])) bad.push(i); return { ok: perm && !bad.length, perm, bad, checks: order.length - 1 }; }
+
+  /* ---- approximation ---- */
+  function matchingVC(n, E) { const used = new Set(), M = [], steps = []; E.forEach(([u, v], i) => { if (!used.has(u) && !used.has(v)) { M.push(i); used.add(u); used.add(v); steps.push({ e: i, take: true }); } else steps.push({ e: i, take: false }); }); return { M, cover: [...used].sort((a, b) => a - b), steps }; }
+  function greedyVC(n, E) { let left = E.map((e, i) => i); const C = [], steps = []; while (left.length) { const deg = new Array(n).fill(0); left.forEach(i => { deg[E[i][0]]++; deg[E[i][1]]++; }); const v = deg.indexOf(Math.max(...deg)); C.push(v); steps.push({ v, deg: deg[v] }); left = left.filter(i => E[i][0] !== v && E[i][1] !== v); } return { cover: C, steps }; }
+  function greedySetCover(U, S) { const left = new Set(U), pick = [], steps = []; while (left.size) { let best = -1, gain = -1; S.forEach((s, i) => { const g = s[1].filter(x => left.has(x)).length; if (g > gain) { gain = g; best = i; } }); if (gain <= 0) break; pick.push(best); const covered = S[best][1].filter(x => left.has(x)); covered.forEach(x => left.delete(x)); steps.push({ i: best, covered, left: [...left] }); } return { pick, steps }; }
+  function optSetCover(U, S) { let best = null; for (let m = 1; m < 1 << S.length; m++) { const idx = []; for (let i = 0; i < S.length; i++) if ((m >> i) & 1) idx.push(i); const cov = new Set(idx.flatMap(i => S[i][1])); if (U.every(x => cov.has(x)) && (!best || idx.length < best.length)) best = idx; } return best; }
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const tourLen = (P, t) => t.reduce((s, v, i) => s + dist(P[v], P[t[(i + 1) % t.length]]), 0);
+  function primMST(P) { const n = P.length, inT = new Array(n).fill(false), key = new Array(n).fill(Infinity), par = new Array(n).fill(-1), order = []; key[0] = 0; for (let it = 0; it < n; it++) { let u = -1; for (let v = 0; v < n; v++) if (!inT[v] && (u < 0 || key[v] < key[u])) u = v; inT[u] = true; order.push(u); for (let v = 0; v < n; v++) if (!inT[v] && dist(P[u], P[v]) < key[v]) { key[v] = dist(P[u], P[v]); par[v] = u; } } const E = []; order.slice(1).forEach(v => E.push([par[v], v])); return { E, w: E.reduce((s, [a, b]) => s + dist(P[a], P[b]), 0), par, order }; }
+  function doubleTree(P) { const M = primMST(P), kids = P.map(() => []); M.E.forEach(([a, b]) => kids[a].push(b)); kids.forEach(k => k.sort((x, y) => x - y)); const walk = [], tour = []; (function go(v) { walk.push(v); tour.push(v); kids[v].forEach(c => { go(c); walk.push(v); }); })(0); return { mst: M, walk, tour, len: tourLen(P, tour), walkLen: 2 * M.w }; }
+  function nearestNeighbour(P, s = 0) { const t = [s], left = new Set(P.keys()); left.delete(s); while (left.size) { const u = t[t.length - 1]; let b = -1; left.forEach(v => { if (b < 0 || dist(P[u], P[v]) < dist(P[u], P[b])) b = v; }); t.push(b); left.delete(b); } return { tour: t, len: tourLen(P, t) }; }
+  function twoOpt(P, t0) { let t = t0.slice(), improved = true, moves = 0; while (improved) { improved = false; for (let i = 1; i < t.length - 1; i++) for (let j = i + 1; j < t.length; j++) { const a = t[i - 1], b = t[i], c = t[j], d = t[(j + 1) % t.length]; if (dist(P[a], P[c]) + dist(P[b], P[d]) < dist(P[a], P[b]) + dist(P[c], P[d]) - 1e-9) { t = t.slice(0, i).concat(t.slice(i, j + 1).reverse(), t.slice(j + 1)); improved = true; moves++; } } } return { tour: t, len: tourLen(P, t), moves }; }
+  function optTour(P) { const n = P.length, rest = [...Array(n).keys()].slice(1); let best = null, bl = Infinity; (function perm(a, k) { if (k === a.length) { const t = [0, ...a], l = tourLen(P, t); if (l < bl - 1e-9) { bl = l; best = t; } return; } for (let i = k; i < a.length; i++) { [a[k], a[i]] = [a[i], a[k]]; perm(a, k + 1); [a[k], a[i]] = [a[i], a[k]]; } })(rest, 0); return { tour: best, len: bl }; }
+  function randPts(n, seed) { const r = rng(seed); return Array.from({ length: n }, () => [Math.round(r() * 90 + 5), Math.round(r() * 60 + 5)]); }
+
+  /* examples */
+  const DPLL_F = [[-1, 2], [-1, 3], [-2, -3, 4], [-2, -4], [1, 3, 4], [-3, -4, 2]];
+  const UNSAT_F = [[1, 2], [1, -2], [-1, 3], [-1, -3]];
+  const RED_F = [[1, -2, 3], [-1, 2, 3], [1, 2, -3], [-1, -2, -3]];
+  const SS = [5, 8, 3, 11, 6], SS_T = 17;
+  const VCG = { n: 8, E: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [3, 5], [4, 6], [5, 6], [5, 7], [6, 7]], pos: [[90, 200], [230, 90], [230, 310], [400, 90], [400, 310], [570, 90], [570, 310], [710, 200]] };
+  const SETS = { U: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], S: [['A', [1, 2, 3, 4, 5]], ['B', [6, 7, 8, 9, 10]], ['C', [1, 2, 3, 6, 7, 8]], ['D', [4, 9]], ['E', [5, 10]]] };
+  const HAM = { n: 6, E: [[0, 1], [0, 3], [1, 2], [1, 4], [2, 5], [3, 4], [4, 5]], good: [0, 3, 4, 1, 2, 5], bad: [0, 1, 2, 4, 5, 3] };
+  /* class map: [problem, class, note] */
+  const CLASSES = [['Sorting, shortest paths, 2-SAT, max flow, primality', 'P', 'solved in polynomial time'], ['SAT, 3-SAT, clique, vertex cover, Hamiltonian cycle, subset sum, 3-colouring', 'NP-complete', 'in NP and every NP problem reduces to them'], ['Factoring, graph isomorphism', 'NP (status open)', 'in NP, not known NP-complete or in P'], ['UNSAT, tautology', 'co-NP-complete', 'certificates for “no” answers'], ['TSP optimisation, halting problem', 'NP-hard', 'at least as hard as NP; not necessarily in NP'], ['Generalised chess/Go, QBF', 'PSPACE-complete', 'polynomial space']];
+  const KARP = { lab: 'SAT', kids: [{ lab: '3-SAT', kids: [{ lab: 'Independent Set', kids: [{ lab: 'Vertex Cover', kids: [{ lab: 'Set Cover', kids: [] }, { lab: 'Ham. Cycle', kids: [{ lab: 'TSP', kids: [] }] }] }, { lab: 'Clique', kids: [] }] }, { lab: '3-Colouring', kids: [] }, { lab: 'Subset Sum', kids: [{ lab: 'Knapsack', kids: [] }, { lab: 'Partition', kids: [{ lab: 'Bin Packing', kids: [] }] }] }] }] };
+
+  VCS.cx = { litTrue, evalCNF, litStr, clauseStr, cnfStr, allAsg, bruteSAT, clauseState, dpll, rng, random3SAT, phase, to3CNF,
+    adj, isIndependent, isCover, isClique, complementEdges, subsets, maxIS, minVC, maxClique, sat2is, isFromAsg, asgFromIS,
+    subsetDP, subsetSearch, verifySubset, sat2subset, subsetFromAsg, subsetBrute, FUN, fmtTime, maxN, maxNfast, verifyHamPath,
+    matchingVC, greedyVC, greedySetCover, optSetCover, dist, tourLen, primMST, doubleTree, nearestNeighbour, twoOpt, optTour, randPts,
+    DPLL_F, UNSAT_F, RED_F, SS, SS_T, VCG, SETS, HAM, CLASSES, KARP };
+})();
