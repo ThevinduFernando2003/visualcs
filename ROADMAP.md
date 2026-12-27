@@ -1,40 +1,51 @@
 # Roadmap
 
-VisualCS v1.0 ships **37 topics** across 10 categories, each with all 13 sections (A–M). This is what’s planned next. Each item should meet the same bar: a real-mechanism simulation, a computed worked example, exam answers and a quiz of at least 10 questions.
+VisualCS now has **349 topics** across 11 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
 
 Want to help? Pick an item, open an issue with the **New topic** template, and see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Next topics
+## Topics from the original plan
+
+All of these are now on the site. Each line names the topic or topics that cover it.
 
 ### Data engineering & streaming
-- [ ] Kafka Streams & Apache Flink (windows, watermarks, state)
-- [ ] Spark Structured Streaming (micro-batches, checkpoints, exactly-once sinks)
-- [ ] Data lakes, lakehouses & table formats (Delta, Iceberg)
-- [ ] ETL vs ELT with dbt
+- [x] Kafka Streams & Apache Flink (windows, watermarks, state): *Stream Processing: Windows, Watermarks & Exactly-Once*
+- [x] Spark Structured Streaming (micro-batches, checkpoints, exactly-once sinks): *Stream Processing*
+- [x] Data lakes, lakehouses & table formats (Delta, Iceberg): *Lakehouses & Table Formats*
+- [x] ETL vs ELT with dbt: *ETL vs ELT with dbt*
 
 ### Machine learning
-- [ ] Principal Component Analysis (eigenvectors, explained variance)
-- [ ] Gradient boosting & XGBoost
-- [ ] Bias–variance & cross-validation
-- [ ] Recommender systems (collaborative filtering, matrix factorisation)
+- [x] Principal Component Analysis (eigenvectors, explained variance): *SVD & Principal Component Analysis*
+- [x] Gradient boosting & XGBoost: *Boosting: Gradient Boosting & AdaBoost*
+- [x] Bias–variance & cross-validation: *Bias–Variance Trade-off & Regularisation*, *ML Experiments: Train/Test Splits & Cross-Validation*
+- [x] Recommender systems (collaborative filtering, matrix factorisation): *Collaborative Filtering*, *Matrix Factorisation & Evaluating Recommenders*
 
 ### Deep learning & AI engineering
-- [ ] Backpropagation deep dive & optimisers (SGD, momentum, Adam)
-- [ ] RNNs & LSTMs
-- [ ] Fine-tuning vs prompting vs RAG; LoRA
-- [ ] AI agents & tool calling
+- [x] Backpropagation deep dive & optimisers (SGD, momentum, Adam): *Backpropagation*, *Gradient Descent & Optimisers*
+- [x] RNNs & LSTMs: *RNNs, LSTMs & GRUs*
+- [x] Fine-tuning vs prompting vs RAG; LoRA: *Prompting vs RAG vs Fine-Tuning & LoRA*
+- [x] AI agents & tool calling: *AI Agents & Tool Calling*
 
 ### Computer science fundamentals
-- [ ] Data structures & algorithms (sorting, hashing, trees, graphs, Big-O)
-- [ ] Operating systems: CPU scheduling, processes & threads, paging
-- [ ] Computer networks: TCP/IP layers, routing, congestion control
-- [ ] Database transactions: ACID, isolation levels, locking, MVCC
-- [ ] Normalisation (1NF → BCNF)
+- [x] Data structures & algorithms (sorting, hashing, trees, graphs, Big-O): *Asymptotic Analysis*, *Comparison Sorting*, *Counting, Radix & Bucket Sort*, *Hash Tables*, the tree and graph topics
+- [x] Operating systems (CPU scheduling, processes & threads, paging): *CPU Scheduling*, *Process Synchronisation & Semaphores*, *Deadlocks & the Banker’s Algorithm*, *Virtual Memory & Page Replacement*
+- [x] Computer networks (TCP/IP layers, routing, congestion control): *OSI & TCP/IP Layers*, *Interior Routing: RIP & OSPF*, *BGP Inter-AS Routing*, *TCP Congestion Control*
+- [x] Database transactions (ACID, isolation levels, locking, MVCC): *Transactions, Serializability & 2PL*
+- [x] Normalisation (1NF → BCNF): *Functional Dependencies & Normalisation*
 
 ### Software engineering
-- [ ] Testing pyramid & TDD
-- [ ] CI/CD pipelines
-- [ ] Design patterns (Observer, Strategy, Factory…)
+- [x] Testing pyramid & TDD: *Test Automation & TDD*, *Software Testing: Design, Coverage & Mutation*
+- [x] CI/CD pipelines: *DevOps & CI/CD Pipelines*
+- [x] Design patterns (Observer, Strategy, Factory…): *SOLID Principles*, *Design Patterns: Creational & Structural*, *Design Patterns: Behavioural*
+
+## Next topics
+
+Ideas for the next round. Suggestions are welcome.
+
+- [ ] Vector databases at scale (HNSW, IVF-PQ, recall versus latency)
+- [ ] LLM evaluation (golden sets, LLM-as-judge, regression testing)
+- [ ] Change data capture (log-based CDC, outbox pattern)
+- [ ] Probabilistic data structures for streams (Count-Min sketch, HyperLogLog)
 
 ## Platform
 
@@ -42,11 +53,11 @@ Want to help? Pick an item, open an issue with the **New topic** template, and s
 - [ ] Spaced-repetition review mode built from quiz history
 - [ ] Downloadable offline bundle (single ZIP) per category
 - [ ] Recorded GIF walkthroughs for the README
-- [ ] More mock-exam formats (past-paper style by university)
+- [ ] More mock-exam formats (past-paper style)
 - [ ] Teacher mode: share a set of topics and quiz questions as a link
 
 ## Quality
 
 - [ ] Automated accessibility audit in CI
 - [ ] Visual regression screenshots per topic in CI
-- [ ] Expand `tools/verify-math.js` to cover every numerical worked example
+- [x] `tools/verify-math.js` recomputes the numbers in each topic’s worked example, more than 1 270 checks

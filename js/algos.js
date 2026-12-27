@@ -4317,3 +4317,229 @@
   };
   VCS.rec = R;
 })();
+
+/* ---------- Stream processing: event-time windows, watermarks, micro-batches and exactly-once sinks (VCS.strm) ---------- */
+(function () {
+  const S = {};
+  /* 16 clicks: [event time, arrival (processing) time] in seconds; some arrive out of order */
+  S.EV = [[2, 3], [4, 5], [7, 8], [3, 9], [11, 12], [13, 14], [9, 15], [16, 17], [18, 19], [6, 21], [22, 23], [24, 25], [14, 26], [27, 28], [29, 30], [12, 33]].map(([et, pt], i) => ({ id: i + 1, et, pt }));
+  S.tumbling = (t, size) => [{ s: Math.floor(t / size) * size, e: Math.floor(t / size) * size + size }];
+  S.sliding = function (t, size, slide) { const out = []; for (let s = Math.floor(t / slide) * slide; s > t - size; s -= slide) if (s >= 0) out.push({ s, e: s + size }); return out.reverse(); };
+  S.sessions = function (ts, gap) { const v = [...ts].sort((a, b) => a - b), out = []; v.forEach(t => { const l = out[out.length - 1]; if (l && t - l.last < gap) { l.last = t; l.n++; } else out.push({ s: t, last: t, n: 1 }); }); return out.map(x => ({ s: x.s, e: x.last + gap, n: x.n })); };
+  S.countBy = function (ev, key, size) { const m = new Map(); ev.forEach(x => { const w = Math.floor(x[key] / size) * size; m.set(w, (m.get(w) || 0) + 1); }); return [...m.entries()].sort((a, b) => a[0] - b[0]); };
+  /* event-time tumbling windows with a watermark (Spark / Flink style): process in arrival order */
+  S.watermark = function (ev, size, delay) {
+    const order = [...ev].sort((a, b) => a.pt - b.pt), win = new Map(), log = []; let maxEt = -Infinity, wm = -Infinity, maxState = 0;
+    const emitReady = pt => { [...win.values()].filter(w => !w.done && w.e <= wm).sort((a, b) => a.s - b.s).forEach(w => { w.done = true; w.at = pt; }); };
+    order.forEach(x => {
+      const s = Math.floor(x.et / size) * size, e = s + size, late = e <= wm;
+      if (!late) { if (!win.has(s)) win.set(s, { s, e, n: 0, ids: [] }); const w = win.get(s); w.n++; w.ids.push(x.id); }
+      maxEt = Math.max(maxEt, x.et); wm = Math.max(wm, maxEt - delay); emitReady(x.pt);
+      maxState = Math.max(maxState, [...win.values()].filter(w => !w.done).length);
+      log.push({ id: x.id, et: x.et, pt: x.pt, w: s, dropped: late, wm, open: [...win.values()].filter(w => !w.done).map(w => w.s) });
+    });
+    const W = [...win.values()].sort((a, b) => a.s - b.s), truth = S.countBy(ev, 'et', size);
+    const dropped = log.filter(l => l.dropped).map(l => l.id), lat = W.filter(w => w.done).map(w => w.at - w.e);
+    return { log, W, dropped, maxState, truth, wm, avgLatency: lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : 0, pending: W.filter(w => !w.done).map(w => w.s) };
+  };
+  S.sweep = (ev, size, ds) => ds.map(d => { const r = S.watermark(ev, size, d); return { d, dropped: r.dropped.length, latency: r.avgLatency, state: r.maxState, emitted: r.W.filter(w => w.done).length }; });
+  /* micro-batches: trigger every T seconds of processing time; offsets are event ids in arrival order */
+  S.microBatches = function (ev, T) { const order = [...ev].sort((a, b) => a.pt - b.pt), out = []; order.forEach((x, k) => { const b = Math.floor((x.pt - 1) / T); while (out.length <= b) out.push({ b: out.length, from: k, ids: [], end: (out.length + 1) * T }); out[b].ids.push(x.id); }); let off = 0; out.forEach(b => { b.start = off; off += b.ids.length; b.endOff = off; }); return out; };
+  /* crash after batch k wrote to the sink but before its offsets were committed: the batch is replayed on restart */
+  S.recovery = function (batches, k, sink) {
+    const rows = [], wrote = new Map(); let replays = 0;
+    const write = b => { if (sink === 'idempotent') { wrote.set(b.b, b.ids.length); } else if (sink === 'transactional') { if (!wrote.has(b.b)) wrote.set(b.b, b.ids.length); } else rows.push(...b.ids); };
+    batches.forEach(b => { write(b); if (b.b === k) { replays++; write(b); } });
+    const total = sink === 'append' ? rows.length : [...wrote.values()].reduce((a, c) => a + c, 0);
+    return { total, replays, dup: total - batches.reduce((a, b) => a + b.ids.length, 0) };
+  };
+  VCS.strm = S;
+})();
+
+/* ---------- Lakehouse table formats and ELT with dbt: transaction log, snapshots, time travel, data skipping, optimistic concurrency, compaction, model DAGs, tests, incremental models (VCS.lake) ---------- */
+(function () {
+  const L = {};
+  /* data files of an orders table partitioned by day; min/max of amount kept in the log as statistics */
+  const F = (id, part, rows, mb, min, max) => ({ id, part, rows, mb, min, max });
+  L.LOG = [
+    { v: 0, op: 'CREATE + WRITE', add: [F('f1', '03-01', 400, 40, 5, 480), F('f2', '03-01', 350, 35, 20, 900), F('f3', '03-02', 500, 50, 10, 300)], rem: [] },
+    { v: 1, op: 'APPEND', add: [F('f4', '03-02', 300, 30, 600, 1500), F('f5', '03-03', 450, 45, 15, 700)], rem: [] },
+    { v: 2, op: 'UPDATE (fix currency, 03-01)', add: [F('f6', '03-01', 350, 35, 20, 900)], rem: ['f2'] },
+    { v: 3, op: 'DELETE 20 rows (03-02)', add: [F('f7', '03-02', 480, 48, 10, 300)], rem: ['f3'] },
+    { v: 4, op: 'OPTIMIZE (03-01)', add: [F('f8', '03-01', 750, 75, 5, 900)], rem: ['f1', 'f6'] }
+  ];
+  L.snapshot = function (log, v) { const m = new Map(); log.filter(c => c.v <= v).forEach(c => { c.rem.forEach(id => m.delete(id)); c.add.forEach(f => m.set(f.id, f)); }); return [...m.values()]; };
+  L.rows = files => files.reduce((a, f) => a + f.rows, 0);
+  L.allFiles = log => log.flatMap(c => c.add);
+  /* WHERE part = p AND amount > x : partition pruning then min/max skipping */
+  L.scan = function (files, p, x) { const part = files.filter(f => !p || f.part === p), keep = part.filter(f => f.max > x); return { total: files.length, afterPart: part.length, scanned: keep, mb: keep.reduce((a, f) => a + f.mb, 0), allMb: files.reduce((a, f) => a + f.mb, 0) }; };
+  /* optimistic concurrency: both writers read version base; the second to commit conflicts if a file it read or removed was removed by the first */
+  L.commitPair = function (log, base, A, B) {
+    const snap = L.snapshot(log, base).map(f => f.id), first = { v: base + 1, who: 'A', rem: A.rem }, aRem = new Set(A.rem);
+    const clash = [...new Set([...B.read, ...B.rem])].filter(id => aRem.has(id));
+    return { base, snap, first, conflict: clash.length > 0, clash, second: clash.length ? { retry: true } : { v: base + 2, who: 'B', rem: B.rem } };
+  };
+  /* small files: query time = files · open cost + MB / throughput */
+  L.queryTime = (files, mb, openMs = 20, mbps = 200) => files * openMs / 1000 + mb / mbps;
+  L.compact = function (n, mbEach, target) { const total = n * mbEach, k = Math.ceil(total / target); return { before: { files: n, t: L.queryTime(n, total) }, after: { files: k, t: L.queryTime(k, total) }, total }; };
+  L.vacuum = function (log, keepVersions) { const live = new Set(L.snapshot(log, log.length - 1).map(f => f.id)), keep = new Set(); for (let v = log.length - keepVersions; v < log.length; v++) L.snapshot(log, v).forEach(f => keep.add(f.id)); return L.allFiles(log).filter(f => !live.has(f.id) && !keep.has(f.id)).map(f => f.id); };
+
+  /* dbt project: sources and models with ref() dependencies and build seconds */
+  L.MODELS = [
+    { n: 'raw.orders', deps: [], src: true }, { n: 'raw.customers', deps: [], src: true }, { n: 'raw.payments', deps: [], src: true },
+    { n: 'stg_orders', deps: ['raw.orders'], sec: 4 }, { n: 'stg_customers', deps: ['raw.customers'], sec: 2 }, { n: 'stg_payments', deps: ['raw.payments'], sec: 3 },
+    { n: 'int_order_payments', deps: ['stg_orders', 'stg_payments'], sec: 6 },
+    { n: 'fct_orders', deps: ['int_order_payments', 'stg_customers'], sec: 8 },
+    { n: 'dim_customers', deps: ['stg_customers', 'fct_orders'], sec: 5 }
+  ];
+  L.levels = function (M) { const lv = {}; const f = n => { if (lv[n] != null) return lv[n]; const m = M.find(x => x.n === n); return (lv[n] = m.deps.length ? 1 + Math.max(...m.deps.map(f)) : 0); }; M.forEach(m => f(m.n)); return lv; };
+  L.topo = function (M) { const lv = L.levels(M); return M.filter(m => !m.src).map(m => m.n).sort((a, b) => lv[a] - lv[b] || M.findIndex(x => x.n === a) - M.findIndex(x => x.n === b)); };
+  /* list scheduling with t threads: a model starts when all deps are done and a thread is free */
+  L.schedule = function (M, threads) {
+    const done = {}, run = [], order = L.topo(M); M.filter(m => m.src).forEach(m => (done[m.n] = 0)); const free = Array(threads).fill(0), pending = [...order];
+    while (pending.length) {
+      const ready = pending.filter(n => M.find(m => m.n === n).deps.every(d => done[d] != null));
+      const n = ready.sort((a, b) => Math.max(...M.find(m => m.n === a).deps.map(d => done[d])) - Math.max(...M.find(m => m.n === b).deps.map(d => done[d])))[0];
+      const m = M.find(x => x.n === n), depT = Math.max(0, ...m.deps.map(d => done[d])), th = free.indexOf(Math.min(...free)), st = Math.max(free[th], depT);
+      done[n] = st + m.sec; free[th] = done[n]; run.push({ n, th, st, en: done[n] }); pending.splice(pending.indexOf(n), 1);
+    }
+    return { run, makespan: Math.max(...run.map(r => r.en)), serial: M.filter(m => !m.src).reduce((a, m) => a + m.sec, 0) };
+  };
+  L.downstream = function (M, n) { const out = new Set(), go = x => M.filter(m => m.deps.includes(x)).forEach(m => { if (!out.has(m.n)) { out.add(m.n); go(m.n); } }); go(n); return [...out]; };
+  /* raw rows and staging clean-up; tests: unique + not_null on order_id / customer_id, accepted_values on status */
+  L.RAW = [[101, 'c1', 'paid', 1], [102, 'c2', 'paid', 1], [103, 'c1', 'shipped', 1], [103, 'c1', 'returned', 2], [104, 'c3', 'paid', 1], [105, 'c2', 'PAID', 1], [106, null, 'paid', 1], [107, 'c4', 'shipped', 1]];
+  L.tests = function (rows) {
+    const ids = rows.map(r => r[0]), dup = ids.filter((x, i) => ids.indexOf(x) !== i), nul = rows.filter(r => r[1] == null).map(r => r[0]), ok = ['paid', 'shipped', 'returned'], bad = rows.filter(r => !ok.includes(r[2])).map(r => r[0]);
+    return [{ t: 'unique(order_id)', fail: dup }, { t: 'not_null(customer_id)', fail: nul }, { t: 'accepted_values(status)', fail: bad }];
+  };
+  L.staging = function (rows) { const latest = new Map(); rows.forEach(r => { const p = latest.get(r[0]); if (!p || r[3] > p[3]) latest.set(r[0], r); }); return [...latest.values()].filter(r => r[1] != null).map(r => [r[0], r[1], r[2].toLowerCase(), r[3]]); };
+  /* incremental model: rows processed over D days of N new rows per day, reprocessing a lookback window */
+  L.incremental = function (days, perDay, lookback) { let full = 0, inc = 0; const series = []; for (let d = 1; d <= days; d++) { full += d * perDay; inc += Math.min(d, lookback + 1) * perDay; series.push({ d, full: d * perDay, inc: Math.min(d, lookback + 1) * perDay }); } return { full, inc, series, ratio: full / inc }; };
+  VCS.lake = L;
+})();
+
+/* ---------- Adapting LLMs and agents: LoRA parameter and memory counts, a low-rank update learned by gradient descent, prompt-vs-fine-tune break-even, and a tool-calling agent loop with context growth and reliability (VCS.adapt) ---------- */
+(function () {
+  const A = {};
+  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const zeros = (r, c) => Array.from({ length: r }, () => Array(c).fill(0));
+  const mm = (X, Y) => X.map(r => Y[0].map((_, j) => r.reduce((s, x, k) => s + x * Y[k][j], 0)));
+  const T = X => X[0].map((_, j) => X.map(r => r[j]));
+  const add = (X, Y, a = 1) => X.map((r, i) => r.map((x, j) => x + a * Y[i][j]));
+  A.mm = mm; A.T = T;
+  /* a decoder-only transformer with hidden size d, L layers, MLP size m, vocabulary V */
+  A.CFG = { d: 4096, L: 32, m: 11008, V: 32000 };
+  A.params = function (c = A.CFG) { const attn = 4 * c.d * c.d, mlp = 3 * c.d * c.m; return { attn, mlp, perLayer: attn + mlp, total: c.L * (attn + mlp) + 2 * c.V * c.d }; };
+  A.loraParams = (c, r, targets) => c.L * targets * 2 * c.d * r;
+  /* bytes: full fine-tune with Adam in mixed precision ≈ 16 B/param; frozen bf16 weights 2 B; 4-bit 0.5 B; LoRA params trained at 16 B */
+  A.memory = function (c, r, targets) { const P = A.params(c).total, lp = A.loraParams(c, r, targets); return { full: P * 16, lora: P * 2 + lp * 16, qlora: P * 0.5 + lp * 16, P, lp }; };
+  /* toy: learn ΔW (8×8, true rank 2) with LoRA B·A of rank r */
+  A.toy = function (r, epochs = 300, lr = 0.05, s = 7) {
+    seed = s; const n = 8, N = 64;
+    const u = [Array.from({ length: n }, gauss), Array.from({ length: n }, gauss)], v = [Array.from({ length: n }, gauss), Array.from({ length: n }, gauss)];
+    const nu = x => { const l = Math.hypot(...x); return x.map(t => t / l); };
+    const U = u.map(nu), Vv = v.map(nu), sig = [3, 1.5];
+    const dW = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => sig[0] * U[0][i] * Vv[0][j] + sig[1] * U[1][i] * Vv[1][j]));
+    const X = Array.from({ length: N }, () => Array.from({ length: n }, gauss)), Y = mm(X, dW);
+    let B = zeros(n, r), Am = Array.from({ length: r }, () => Array.from({ length: n }, () => gauss() * 0.3));
+    const hist = [], loss = () => { const P = mm(X, mm(B, Am)); let e = 0; P.forEach((p, i) => p.forEach((x, j) => (e += (x - Y[i][j]) ** 2))); return e / (N * n); };
+    for (let ep = 0; ep < epochs; ep++) {
+      const W = mm(B, Am), P = mm(X, W), G = P.map((p, i) => p.map((x, j) => (2 * (x - Y[i][j])) / (N * n))), gW = mm(T(X), G);
+      const gB = mm(gW, T(Am)), gA = mm(T(B), gW); B = add(B, gB, -lr * 20); Am = add(Am, gA, -lr * 20);
+      if (ep % 10 === 0 || ep === epochs - 1) hist.push({ ep: ep + 1, loss: loss() });
+    }
+    const total = (() => { let e = 0; Y.forEach(rw => rw.forEach(x => (e += x * x))); return e / (N * n); })();
+    return { r, hist, final: loss(), total, dW, BA: mm(B, Am), trainable: 2 * n * r, full: n * n, sig };
+  };
+  /* singular values via eigenvalues of MᵀM (power iteration with deflation) */
+  A.singular = function (M, k = 4) {
+    let S = mm(T(M), M); const out = [];
+    for (let t = 0; t < k; t++) { let x = S.map((_, i) => 1 + i * 0.1); let lam = 0; for (let it = 0; it < 300; it++) { const y = S.map(r => r.reduce((s, a, j) => s + a * x[j], 0)); const l = Math.hypot(...y); if (l < 1e-12) { lam = 0; break; } x = y.map(v => v / l); lam = l; } out.push(Math.sqrt(Math.max(0, lam))); S = S.map((r, i) => r.map((a, j) => a - lam * x[i] * x[j])); }
+    return out;
+  };
+  /* prompting with k examples of e tokens per call vs a one-off fine-tune costing F token-equivalents */
+  A.breakEven = (k, e, F) => ({ perCall: k * e, calls: Math.ceil(F / (k * e)) });
+
+  /* ---- agents: tools, a scripted policy that reads tool results, and the loop ---- */
+  const ORDERS = { 7: [{ sku: 'LAMP-2', qty: 2 }, { sku: 'DESK-1', qty: 1 }] };
+  const PRICES = { 'LAMP-2': 24.5, 'DESK-1': 189 };
+  A.TOOLS = [
+    { name: 'get_order', desc: 'Look up the items in an order', params: { order_id: 'integer' } },
+    { name: 'get_price', desc: 'Unit price of a product in USD', params: { sku: 'string' } },
+    { name: 'calculator', desc: 'Evaluate an arithmetic expression', params: { expr: 'string' } },
+    { name: 'convert_currency', desc: 'Convert an amount between currencies', params: { amount: 'number', to: 'string' } }
+  ];
+  A.RATE = 0.92;
+  A.exec = function (name, args) {
+    if (name === 'get_order') return ORDERS[args.order_id] ? { items: ORDERS[args.order_id] } : { error: 'order not found' };
+    if (name === 'get_price') return PRICES[args.sku] != null ? { sku: args.sku, usd: PRICES[args.sku] } : { error: `unknown sku ${args.sku}` };
+    if (name === 'calculator') { if (!/^[\d.+*()\s-]+$/.test(args.expr)) return { error: 'bad expression' }; return { value: +Function('return (' + args.expr + ')')().toFixed(2) }; }
+    if (name === 'convert_currency') return { amount: +(args.amount * (args.to === 'EUR' ? A.RATE : 1)).toFixed(2), currency: args.to };
+    return { error: 'no such tool' };
+  };
+  /* the "model": decides the next action from the conversation so far (stands in for an LLM) */
+  A.policy = function (hist, opts) {
+    const res = name => hist.filter(m => m.role === 'tool' && m.name === name);
+    const order = res('get_order')[0];
+    if (!order) return { calls: [{ name: 'get_order', args: { order_id: 7 } }], thought: 'I need the items in order 7.' };
+    const items = order.out.items, prices = res('get_price').filter(m => !m.out.error);
+    const errs = res('get_price').filter(m => m.out.error), fixed = new Set(prices.map(m => m.out.sku));
+    if (prices.length < items.length) {
+      const need = items.filter(it => !fixed.has(it.sku));
+      if (opts.typo && !errs.length) return { calls: need.map(it => ({ name: 'get_price', args: { sku: it.sku === 'LAMP-2' ? 'LAMP2' : it.sku } })), thought: 'Look up both prices in parallel.' };
+      return { calls: need.map(it => ({ name: 'get_price', args: { sku: it.sku } })), thought: errs.length ? 'The SKU was mistyped; retry with the exact SKU from the order.' : 'Look up both prices in parallel.' };
+    }
+    const calc = res('calculator')[0];
+    if (!calc) { const p = Object.fromEntries(prices.map(m => [m.out.sku, m.out.usd])); return { calls: [{ name: 'calculator', args: { expr: items.map(it => `${it.qty} * ${p[it.sku]}`).join(' + ') } }], thought: 'Total = Σ qty × price; use the calculator, not mental arithmetic.' }; }
+    const conv = res('convert_currency')[0];
+    if (!conv) return { calls: [{ name: 'convert_currency', args: { amount: calc.out.value, to: 'EUR' } }], thought: 'Convert the USD total to EUR.' };
+    return { final: `Order 7 costs ${conv.out.amount.toFixed(2)} EUR (${calc.out.value.toFixed(2)} USD).`, thought: 'I have everything I need.' };
+  };
+  A.tokens = m => Math.ceil(JSON.stringify(m).length / 4);
+  A.run = function (opts = {}) {
+    const maxSteps = opts.maxSteps || 8, sys = { role: 'system', content: 'You are a shop assistant. Use the tools. Tools: ' + A.TOOLS.map(t => t.name).join(', ') }, hist = [sys, { role: 'user', content: 'What does order 7 cost in euros?' }];
+    const steps = []; let inTok = 0, outTok = 0;
+    for (let s = 0; s < maxSteps; s++) {
+      const ctx = hist.reduce((a, m) => a + A.tokens(m), 0) + A.tokens(A.TOOLS); inTok += ctx;
+      const act = A.policy(hist, opts), msg = { role: 'assistant', thought: act.thought, calls: act.calls, content: act.final }; hist.push(msg); outTok += A.tokens(msg);
+      if (act.final) { steps.push({ s, ctx, act, results: [] }); break; }
+      const results = act.calls.map(c => { const out = A.exec(c.name, c.args), m = { role: 'tool', name: c.name, args: c.args, out }; hist.push(m); return m; });
+      steps.push({ s, ctx, act, results });
+    }
+    const done = steps.length && steps[steps.length - 1].act.final;
+    return { steps, hist, inTok, outTok, calls: steps.reduce((a, s) => a + (s.act.calls ? s.act.calls.length : 0), 0), done, answer: done ? steps[steps.length - 1].act.final : null };
+  };
+  /* chance an n-step plan succeeds if each step works with probability p and may be retried r times */
+  A.reliability = (p, n, r = 0) => Math.pow(1 - Math.pow(1 - p, r + 1), n);
+  VCS.adapt = A;
+})();
+
+/* ---------- Asymptotic analysis: growth rates, Big-O witnesses, counted loop operations with doubling ratios, recursion trees and the master theorem (VCS.asy) ---------- */
+(function () {
+  const Y = {};
+  const lg = Math.log2;
+  Y.GROWTH = [['1', n => 1], ['log n', n => lg(n)], ['n', n => n], ['n log n', n => n * lg(n)], ['n²', n => n * n], ['n³', n => n ** 3], ['2ⁿ', n => 2 ** n], ['n!', n => { let f = 1; for (let k = 2; k <= n; k++) { f *= k; if (f > 1e300) return Infinity; } return f; }]];
+  /* largest n solvable in a time budget at 1e9 simple operations per second */
+  Y.maxN = function (f, ops) { let lo = 1, hi = 2; if (f(1) > ops) return 0; if (f(2 ** 60) <= ops) return Infinity; while (f(hi) <= ops && hi < 1e18) hi *= 2; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (f(m) <= ops) lo = m; else hi = m; } return lo; };
+  /* smallest n0 with f(n) ≤ c·g(n) for every n ≥ n0 up to a horizon */
+  Y.witness = function (f, g, c, horizon = 10000) { let n0 = null; for (let n = 1; n <= horizon; n++) { if (f(n) <= c * g(n)) { if (n0 == null) n0 = n; } else n0 = null; } return n0; };
+  /* loop shapes whose basic operation is actually counted */
+  Y.LOOPS = [
+    { id: 'single', code: 'for i in 0..n−1: op()', big: 'n', run: n => { let c = 0; for (let i = 0; i < n; i++) c++; return c; } },
+    { id: 'nested', code: 'for i < n: for j < n: op()', big: 'n²', run: n => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c++; return c; } },
+    { id: 'triangle', code: 'for i < n: for j < i: op()', big: 'n²', run: n => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) c++; return c; } },
+    { id: 'halving', code: 'i = n; while i > 1: i = i / 2; op()', big: 'log n', run: n => { let c = 0; for (let i = n; i > 1; i = Math.floor(i / 2)) c++; return c; } },
+    { id: 'nlogn', code: 'for i < n: j = 1; while j < n: j = 2j; op()', big: 'n log n', run: n => { let c = 0; for (let i = 0; i < n; i++) for (let j = 1; j < n; j *= 2) c++; return c; } },
+    { id: 'cubic', code: 'for i < n: for j < n: for k < n: op()', big: 'n³', run: n => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) c++; return c; } }
+  ];
+  Y.doubling = (L, ns) => ns.map((n, i) => ({ n, c: L.run(n), r: i ? L.run(n) / L.run(ns[i - 1]) : null }));
+  /* T(n) = a T(n/b) + n^d with T(1) = 1, computed exactly for n a power of b */
+  Y.rec = function (a, b, d, n) { if (n <= 1) return 1; return a * Y.rec(a, b, d, n / b) + n ** d; };
+  Y.levels = function (a, b, d, n) { const out = []; for (let i = 0, m = n; m >= 1; i++, m /= b) out.push({ i, nodes: a ** i, size: m, cost: a ** i * (m > 1 ? m ** d : 1) }); return out; };
+  Y.pw = x => { const t = +x.toFixed(3); return t === 0 ? '1' : t === 1 ? 'n' : t === 2 ? 'n²' : t === 3 ? 'n³' : `n^${t}`; };
+  Y.master = function (a, b, d) { const crit = Math.log(a) / Math.log(b), eps = 1e-9; if (Math.abs(d - crit) < eps) return { kase: 2, crit, big: d === 0 ? 'log n' : `${Y.pw(d)} log n`, why: 'every level costs the same' }; if (d > crit) return { kase: 3, crit, big: Y.pw(d), why: 'the root dominates' }; return { kase: 1, crit, big: Y.pw(crit), why: 'the leaves dominate' }; };
+  Y.EXAMPLES = [['binary search', 1, 2, 0], ['merge sort', 2, 2, 1], ['Karatsuba multiply', 3, 2, 1], ['Strassen matrix multiply', 7, 2, 2], ['quadratic merge', 2, 2, 2]];
+  Y.ratio = (a, b, d, n) => Y.rec(a, b, d, n) / Y.rec(a, b, d, n / 2);
+  VCS.asy = Y;
+})();

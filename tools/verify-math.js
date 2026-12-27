@@ -1387,5 +1387,71 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('NDCG@5 by hand', mf.ex[2], (1 / Math.log2(3) + 1 / Math.log2(6)) / (1 + 1 / Math.log2(3) + 0.5), 1e-9); eq('P@5 / R@5', [mf.ex[0], +mf.ex[1].toFixed(4)], [0.4, 0.6667]);
 }
 
+// --- Streaming & lakehouse: window counts recounted from raw events, watermark drops re-derived by hand, micro-batch replay arithmetic, snapshot row counts recomputed from the log, skipping and compaction formulas, DAG critical path, staging clean-up and incremental row totals ---
+{
+  const G = id => VCS.content[id].G().verify, S = VCS.strm, LK = VCS.lake;
+  const sp = G('stream-processing');
+  eq('stream event-time counts', sp.truth, [0, 10, 20].map(s => S.EV.filter(e => e.et >= s && e.et < s + 10).length));
+  eq('stream counts sum to 16', [sp.truth.reduce((a, b) => a + b, 0), sp.proc.reduce((a, b) => a + b, 0)], [16, 16]);
+  { const drops = d => { let mx = -Infinity, wm = -Infinity; const out = []; [...S.EV].sort((a, b) => a.pt - b.pt).forEach(e => { if (Math.floor(e.et / 10) * 10 + 10 <= wm) out.push(e.id); mx = Math.max(mx, e.et); wm = Math.max(wm, mx - d); }); return out; };
+    eq('stream drops at delay 5 by hand', sp.drop5, drops(5)); eq('stream drops 0 / 10', [sp.drop0, sp.drop10], [drops(0).length, drops(10).length]); }
+  eq('stream windows at delay 5 (count, emit time)', sp.w5, [[5, 17], [5, 28], [4, 0]]);
+  eq('stream latency (17−10 + 28−20)/2', sp.lat[1], 7.5);
+  eq('stream watermark when clicks 7 and 10 arrive', [sp.wm7, sp.wm10], [13 - 5, 18 - 5]);
+  eq('micro-batches cover 16 clicks', sp.batches.reduce((a, b) => a + b, 0), 16);
+  eq('append replays batch 3 (2 clicks) / idempotent', [sp.ap, sp.id], [16 + sp.batches[3], 16]);
+  const lh = G('lakehouse-table-formats');
+  { const snap = v => { const m = new Map(); LK.LOG.slice(0, v + 1).forEach(c => { c.rem.forEach(id => m.delete(id)); c.add.forEach(f => m.set(f.id, f.rows)); }); return [...m.values()].reduce((a, b) => a + b, 0); };
+    eq('lakehouse snapshot rows by replay', lh.rows, [0, 1, 2, 3, 4].map(snap)); }
+  eq('lakehouse delete removed 20 rows', lh.rows[2] - lh.rows[3], 20);
+  eq('lakehouse skipping: 2 files after partition, 1 read, 30 of 30+45+48+75 MB', lh.q, [2, 1, 30, 30 + 45 + 48 + 75]);
+  eq('lakehouse live files at v4', lh.live4, ['f4', 'f5', 'f7', 'f8']);
+  eq('lakehouse compaction: 1440·0.02 + 1440/200 = 36 s; 12 files; 12·0.02 + 7.2', lh.comp, [1440 * 0.02 + 1440 / 200, Math.ceil(1440 / 128), +(12 * 0.02 + 1440 / 200).toFixed(2)]);
+  eq('lakehouse concurrency: disjoint ok, same file conflicts', [lh.ok, lh.bad], [false, true]);
+  eq('lakehouse vacuum keeps v3–v4 files', lh.vac, ['f2', 'f3']);
+  const db = G('elt-dbt');
+  eq('dbt levels', db.lv, [1, 1, 1, 2, 3, 4]);
+  eq('dbt build times: serial sum, critical path', [db.ms[0], db.ms[2]], [4 + 2 + 3 + 6 + 8 + 5, 4 + 6 + 8 + 5]);
+  eq('dbt 2 threads between bounds', db.ms[1] >= db.ms[2] && db.ms[1] <= db.ms[0], true);
+  eq('dbt raw test failures', db.fails, [[103], [106], [105]]);
+  eq('dbt staging rows / failures', [db.stg, ...db.ts], [8 - 1 - 1, 0, 0, 0]);
+  eq('dbt downstream of stg_customers', db.down, ['fct_orders', 'dim_customers']);
+  eq('dbt incremental totals', db.inc, [1000 * 30 * 31 / 2, 1000 + 2000 + 28 * 3000, 30000]);
+}
+
+// --- Adapting LLMs and agents: parameter counts from the architecture, memory at 16 / 2 / 0.5 bytes per parameter, the toy update's rank from its singular values, LoRA loss by rank, break-even division, the agent's arithmetic and currency conversion redone, tokens summed, and reliability formulas ---
+{
+  const G = id => VCS.content[id].G().verify;
+  const ft = G('finetune-rag-lora'), d = 4096, P = 32 * (4 * d * d + 3 * d * 11008) + 2 * 32000 * d, l8 = 32 * 2 * 2 * d * 8;
+  eq('LoRA model parameters / trainable', [ft.total, ft.l8], [P, l8]);
+  eq('LoRA memory full / LoRA / QLoRA', ft.mem, [P * 16, P * 2 + l8 * 16, P * 0.5 + l8 * 16]);
+  eq('LoRA toy ΔW has rank 2', [ft.sv[0] > 1, ft.sv[1] > 0.5, ft.sv[2] < 1e-3, ft.sv[3] < 1e-3], [true, true, true, true]);
+  eq('LoRA rank 1 plateaus, ranks 2 and 4 fit', [ft.fin[0] > 0.1, ft.fin[1] < 1e-3, ft.fin[2] < 1e-3], [true, true, true]);
+  close('LoRA rank-1 residual ≈ σ₂ share', ft.fin[0] / ft.tot, ft.sv[1] ** 2 / (ft.sv[0] ** 2 + ft.sv[1] ** 2), 0.06);
+  eq('LoRA toy trainable 2·8·r', ft.tp, [16, 32, 64]);
+  eq('prompt break-even 50 M / (5 × 200)', ft.be, 50e6 / (5 * 200));
+  const ag = G('ai-agents-tool-calling');
+  eq('agent total = 2 × 24.5 + 189', ag.calc, 2 * 24.5 + 189);
+  eq('agent EUR = 238 × 0.92', ag.eur, +(238 * 0.92).toFixed(2));
+  eq('agent answer quotes both', ag.answer.includes('218.96') && ag.answer.includes('238.00'), true);
+  eq('agent input tokens = Σ context', ag.inTok, ag.ctx.reduce((a, b) => a + b, 0));
+  eq('agent context grows every call', ag.ctx.every((c, i) => !i || c > ag.ctx[i - 1]), true);
+  eq('agent 5 model calls, 5 tool calls; typo run 6 / 6 same answer', [ag.steps, ag.calls, ...ag.typo], [5, 5, 6, 6, true]);
+  eq('agent reliability 0.9ⁿ and (1 − 0.1²)ⁿ', ag.rel, [1, 3, 5, 10].map(n => [+(0.9 ** n).toFixed(4), +((1 - 0.01) ** n).toFixed(4)]));
+}
+
+// --- Asymptotic analysis: one-second limits checked against their functions, the Big-O witness from the quadratic root, loop counts from closed forms, master-theorem cases from log₂ a, and recurrence values recomputed ---
+{
+  const as = VCS.content['asymptotic-analysis'].G().verify;
+  eq('largest n in 1 s: n, n², n³, 2ⁿ, n!', [as.mx[2], as.mx[4], as.mx[5], as.mx[6], as.mx[7]], [1e9, Math.floor(Math.sqrt(1e9)), 1000, Math.floor(Math.log2(1e9)), 12]);
+  eq('n log n limit is maximal', as.mx[3] * Math.log2(as.mx[3]) <= 1e9 && (as.mx[3] + 1) * Math.log2(as.mx[3] + 1) > 1e9, true);
+  eq('witness n₀ for c = 4 is ⌈(10 + √120)/2⌉; none for c = 3', [as.w[0], as.w[3]], [Math.ceil((10 + Math.sqrt(120)) / 2), null]);
+  eq('witness n₀ for c = 5, 18', [as.w[1], as.w[2]], [Math.ceil((10 + Math.sqrt(140)) / 4), 1]);
+  eq('loop counts from closed forms (256, 512)', as.loops, [[256, 512], [256 ** 2, 512 ** 2], [256 * 255 / 2, 512 * 511 / 2], [8, 9], [256 * 8, 512 * 9], [256 ** 3, 512 ** 3]]);
+  eq('master cases', as.ms, [[2, 'log n'], [2, 'n log n'], [1, 'n^1.585'], [1, 'n^2.807'], [3, 'n²']]);
+  eq('T(1024): binary search, merge sort', [as.t[0], as.t[1]], [11, 1024 * 10 + 1024]);
+  eq('ratios ≈ 2^exponent', [Math.abs(as.rat[2] - 3) < 0.05, Math.abs(as.rat[3] - 7) < 0.05, Math.abs(as.rat[4] - 4) < 0.01], [true, true, true]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
