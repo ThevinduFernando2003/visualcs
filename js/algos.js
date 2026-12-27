@@ -3976,3 +3976,344 @@
   SH.colour = { key: '#d97706', cmp: '#7c3aed', move: '#dc2626', place: '#16a34a', pivot: '#dc2626', left: '#2563eb', right: '#0d9488' };
   VCS.sh = SH;
 })();
+
+/* ---------- Design principles & patterns: SOLID measured on real classes (LCOM4 cohesion, change impact, a Liskov contract test, interface stubs, dependency direction), creational and structural patterns as working objects (factory, abstract factory, builder, singleton, prototype, adapter, decorator, composite, facade, proxy) and behavioural patterns with traces (strategy, observer, command with undo/redo, state, template method, iterator, chain of responsibility) ---------- */
+(function () {
+  const VCS = window.VCS;
+  const DP = {};
+  /* ===== SOLID ===== */
+  /* LCOM4: connected components of methods linked by a shared field or a call */
+  DP.lcom4 = function (cls) {
+    const ms = Object.keys(cls.methods), par = {}; ms.forEach(m => par[m] = m);
+    const find = x => par[x] === x ? x : (par[x] = find(par[x])), uni = (a, b) => { par[find(a)] = find(b); };
+    const edges = [];
+    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+      const a = cls.methods[ms[i]], b = cls.methods[ms[j]], share = a.fields.filter(f => b.fields.includes(f));
+      if (share.length || (a.calls || []).includes(ms[j]) || (b.calls || []).includes(ms[i])) { uni(ms[i], ms[j]); edges.push([ms[i], ms[j], share.join(', ') || 'call']); }
+    }
+    const groups = {}; ms.forEach(m => (groups[find(m)] = groups[find(m)] || []).push(m));
+    const comps = Object.values(groups).map(g => ({ methods: g, fields: [...new Set(g.flatMap(m => cls.methods[m].fields))] }));
+    let p = 0, q = 0; for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) { const s = cls.methods[ms[i]].fields.some(f => cls.methods[ms[j]].fields.includes(f)); s ? q++ : p++; }
+    return { lcom4: comps.length, comps, edges, lcom1: Math.max(0, p - q), p, q };
+  };
+  DP.GOD = { name: 'ReportManager', fields: ['rows', 'filters', 'template', 'pageSize', 'smtpHost', 'outbox'], methods: {
+    loadRows: { fields: ['rows'] }, applyFilters: { fields: ['rows', 'filters'] }, addFilter: { fields: ['filters'] },
+    renderPdf: { fields: ['template', 'pageSize'] }, setTemplate: { fields: ['template'] },
+    sendEmail: { fields: ['smtpHost', 'outbox'] }, queueEmail: { fields: ['outbox'] } } };
+  DP.split = cls => DP.lcom4(cls).comps.map((c, k) => ({ name: ['ReportData', 'PdfRenderer', 'EmailSender'][k] || 'Part' + k, fields: c.fields, methods: Object.fromEntries(c.methods.map(m => [m, cls.methods[m]])) }));
+  /* OCP: adding a new shape to a switch-based design vs a polymorphic design */
+  DP.SHAPES = { circle: { r: 1.5 }, rect: { w: 4, h: 2.5 }, triangle: { a: 3, b: 4, c: 5 } };
+  DP.areaSwitch = function (kind, p) {
+    switch (kind) { case 'circle': return Math.PI * p.r * p.r; case 'rect': return p.w * p.h; case 'triangle': { const s = (p.a + p.b + p.c) / 2; return Math.sqrt(s * (s - p.a) * (s - p.b) * (s - p.c)); } default: throw new Error('unknown shape ' + kind); }
+  };
+  class Shape { area() { throw new Error('abstract'); } perimeter() { throw new Error('abstract'); } }
+  class Circle extends Shape { constructor(r) { super(); this.r = r; } area() { return Math.PI * this.r ** 2; } perimeter() { return 2 * Math.PI * this.r; } }
+  class Rect extends Shape { constructor(w, h) { super(); this.w = w; this.h = h; } area() { return this.w * this.h; } perimeter() { return 2 * (this.w + this.h); } }
+  class Triangle extends Shape { constructor(a, b, c) { super(); Object.assign(this, { a, b, c }); } area() { const s = (this.a + this.b + this.c) / 2; return Math.sqrt(s * (s - this.a) * (s - this.b) * (s - this.c)); } perimeter() { return this.a + this.b + this.c; } }
+  class Hexagon extends Shape { constructor(s) { super(); this.s = s; } area() { return 3 * Math.sqrt(3) / 2 * this.s ** 2; } perimeter() { return 6 * this.s; } }
+  DP.shapes = () => [new Circle(1.5), new Rect(4, 2.5), new Triangle(3, 4, 5)];
+  DP.Hexagon = Hexagon;
+  DP.totalArea = list => list.reduce((s, x) => s + x.area(), 0); /* never changes when new shapes appear */
+  /* change impact: operations × variants grid; a new variant touches every switch in the switch design, a new operation touches every class in the OO design */
+  DP.impact = function (ops, variants) {
+    return { switchNewVariant: ops, switchNewOp: 1, ooNewVariant: 0, ooNewOp: variants, ooNewVariantFiles: 1 };
+  };
+  /* LSP: rectangle/square contract test */
+  class RectL { constructor() { this.w = 0; this.h = 0; } setWidth(w) { this.w = w; } setHeight(h) { this.h = h; } area() { return this.w * this.h; } }
+  class SquareL extends RectL { setWidth(w) { this.w = w; this.h = w; } setHeight(h) { this.w = h; this.h = h; } }
+  DP.lspTest = function () {
+    return [['Rectangle', RectL], ['Square extends Rectangle', SquareL]].map(([name, K]) => { const r = new K(); r.setWidth(5); r.setHeight(4); return { name, area: r.area(), pass: r.area() === 20 }; });
+  };
+  /* ISP: fat interface → stub methods each client must write */
+  DP.FAT = ['print', 'scan', 'fax', 'staple'];
+  DP.CLIENTS = { BasicPrinter: ['print'], OfficeCopier: ['print', 'scan', 'staple'], AllInOne: ['print', 'scan', 'fax', 'staple'], ScannerApp: ['scan'] };
+  DP.isp = function () {
+    const rows = Object.entries(DP.CLIENTS).map(([c, needs]) => ({ client: c, needs, stubs: DP.FAT.filter(m => !needs.includes(m)) }));
+    return { rows, stubs: rows.reduce((s, r) => s + r.stubs.length, 0) };
+  };
+  /* DIP: dependency direction; instability I = Ce/(Ca+Ce) */
+  DP.DEPS = {
+    before: { OrderService: ['MySqlOrderRepo', 'SmtpMailer'], MySqlOrderRepo: [], SmtpMailer: [], Controller: ['OrderService'] },
+    after: { OrderService: ['OrderRepo', 'Mailer'], MySqlOrderRepo: ['OrderRepo'], SmtpMailer: ['Mailer'], Controller: ['OrderService'], OrderRepo: [], Mailer: [] }
+  };
+  DP.ABSTRACT = ['OrderRepo', 'Mailer'];
+  DP.instability = function (g) {
+    const out = {}; Object.keys(g).forEach(m => { const ce = g[m].length, ca = Object.keys(g).filter(x => g[x].includes(m)).length; out[m] = { ca, ce, I: ca + ce ? ce / (ca + ce) : 0 }; });
+    return out;
+  };
+  /* distance from the main sequence D = |A + I − 1| (A = 1 for abstractions) */
+  DP.distance = function (g) { const I = DP.instability(g), out = {}; Object.keys(g).forEach(m => { const A = DP.ABSTRACT.includes(m) ? 1 : 0; out[m] = { A, I: I[m].I, D: Math.abs(A + I[m].I - 1) }; }); return out; };
+  /* ===== creational & structural ===== */
+  /* factory: registry of constructors by name */
+  DP.makeShape = function (kind, ...a) { const R = { circle: Circle, rect: Rect, triangle: Triangle, hexagon: Hexagon }; if (!R[kind]) throw new Error('no shape ' + kind); return new R[kind](...a); };
+  /* abstract factory: themed widget families */
+  DP.THEMES = {
+    light: { button: () => ({ kind: 'Button', theme: 'light', bg: '#ffffff', fg: '#111827' }), checkbox: () => ({ kind: 'Checkbox', theme: 'light', bg: '#f3f4f6', fg: '#111827' }), dialog: () => ({ kind: 'Dialog', theme: 'light', bg: '#ffffff', fg: '#111827' }) },
+    dark: { button: () => ({ kind: 'Button', theme: 'dark', bg: '#1f2937', fg: '#f9fafb' }), checkbox: () => ({ kind: 'Checkbox', theme: 'dark', bg: '#374151', fg: '#f9fafb' }), dialog: () => ({ kind: 'Dialog', theme: 'dark', bg: '#111827', fg: '#f9fafb' }) }
+  };
+  DP.buildScreen = factory => [factory.button(), factory.checkbox(), factory.dialog()];
+  DP.consistent = widgets => widgets.every(w => w.theme === widgets[0].theme);
+  /* builder: assemble a request step by step with validation */
+  DP.RequestBuilder = class {
+    constructor() { this.r = { method: 'GET', url: null, headers: {}, query: {}, body: null, timeout: 30 }; this.log = []; }
+    url(u) { this.r.url = u; this.log.push(`url(${u})`); return this; }
+    method(m) { this.r.method = m; this.log.push(`method(${m})`); return this; }
+    header(k, v) { this.r.headers[k] = v; this.log.push(`header(${k})`); return this; }
+    query(k, v) { this.r.query[k] = v; this.log.push(`query(${k}=${v})`); return this; }
+    json(b) { this.r.body = JSON.stringify(b); this.r.headers['Content-Type'] = 'application/json'; this.log.push('json(body)'); return this; }
+    timeout(s) { this.r.timeout = s; this.log.push(`timeout(${s})`); return this; }
+    build() {
+      const errs = []; if (!this.r.url) errs.push('url is required'); if (this.r.method === 'GET' && this.r.body) errs.push('GET cannot have a body'); if (this.r.timeout <= 0) errs.push('timeout must be positive');
+      if (errs.length) return { ok: false, errs, log: this.log.slice() };
+      const qs = Object.entries(this.r.query).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+      return { ok: true, req: Object.freeze({ ...this.r, full: this.r.url + (qs ? '?' + qs : '') }), log: this.log.slice() };
+    }
+  };
+  /* singleton: count instances */
+  DP.singletonDemo = function (requests = 5) {
+    let created = 0; class Config { constructor() { created++; this.values = { region: 'west' }; } }
+    const plain = Array.from({ length: requests }, () => new Config()), plainCreated = created; created = 0;
+    let inst = null; const getConfig = () => inst || (inst = new Config());
+    const shared = Array.from({ length: requests }, () => getConfig());
+    shared[0].values.region = 'east';
+    return { plainCreated, singletonCreated: created, allSame: shared.every(s => s === shared[0]), seen: shared[4].values.region };
+  };
+  /* prototype: shallow vs deep clone */
+  DP.prototypeDemo = function () {
+    const proto = { name: 'Invoice template', lines: [{ item: 'Consulting', qty: 1 }], footer: 'Thank you' };
+    const shallow = { ...proto }; shallow.lines.push({ item: 'Travel', qty: 2 });
+    const proto2 = { name: 'Invoice template', lines: [{ item: 'Consulting', qty: 1 }], footer: 'Thank you' };
+    const deep = structuredCloneSafe(proto2); deep.lines.push({ item: 'Travel', qty: 2 });
+    return { shallowLeak: proto.lines.length, deepLeak: proto2.lines.length, cloneLines: deep.lines.length };
+  };
+  function structuredCloneSafe(o) { return JSON.parse(JSON.stringify(o)); }
+  /* adapter: legacy Fahrenheit sensor behind a Celsius interface */
+  DP.LegacySensor = class { constructor(f) { this.f = f; } readFahrenheit() { return this.f; } };
+  DP.CelsiusAdapter = class { constructor(s) { this.s = s; } celsius() { return +((this.s.readFahrenheit() - 32) * 5 / 9).toFixed(2); } };
+  /* decorator: drink with add-ons */
+  DP.BASE = { name: 'Green tea', price: 2.5 };
+  DP.ADDONS = { milk: ['oat milk', 0.4], pearls: ['tapioca pearls', 0.6], jelly: ['lychee jelly', 0.5], shot: ['extra shot', 0.75], cream: ['cheese foam', 0.8] };
+  DP.decorate = function (base, adds) {
+    let d = { cost: () => base.price, desc: () => base.name, layers: [base.name] };
+    const chain = [{ desc: d.desc(), cost: d.cost() }];
+    adds.forEach(a => { const inner = d, [nm, p] = DP.ADDONS[a]; d = { cost: () => +(inner.cost() + p).toFixed(2), desc: () => inner.desc() + ' + ' + nm, layers: inner.layers.concat(nm) }; chain.push({ desc: d.desc(), cost: d.cost() }); });
+    return { cost: d.cost(), desc: d.desc(), chain, layers: d.layers };
+  };
+  DP.subclassCount = k => 2 ** k; /* one subclass per combination */
+  /* composite: folder tree */
+  DP.TREE = { name: 'project', kids: [{ name: 'src', kids: [{ name: 'app.js', size: 42 }, { name: 'util.js', size: 18 }, { name: 'ui', kids: [{ name: 'button.js', size: 9 }, { name: 'menu.js', size: 14 }] }] }, { name: 'docs', kids: [{ name: 'guide.md', size: 25 }] }, { name: 'README.md', size: 6 }, { name: 'logo.png', size: 120 }] };
+  DP.size = n => n.kids ? n.kids.reduce((s, k) => s + DP.size(k), 0) : n.size;
+  DP.count = n => n.kids ? n.kids.reduce((s, k) => s + DP.count(k), 0) : 1;
+  /* facade */
+  DP.facadeDemo = function () {
+    const calls = [];
+    const sub = { projector: { on: () => calls.push('projector.on()'), input: s => calls.push(`projector.input(${s})`) }, amp: { on: () => calls.push('amp.on()'), volume: v => calls.push(`amp.volume(${v})`) }, lights: { dim: p => calls.push(`lights.dim(${p}%)`) }, player: { on: () => calls.push('player.on()'), play: t => calls.push(`player.play("${t}")`) } };
+    const facade = { watch(t) { sub.lights.dim(20); sub.projector.on(); sub.projector.input('hdmi1'); sub.amp.on(); sub.amp.volume(6); sub.player.on(); sub.player.play(t); } };
+    facade.watch('Nature documentary');
+    return { calls, clientCalls: 1 };
+  };
+  /* proxy: caching + lazy */
+  DP.proxyDemo = function (reqs = ['oslo', 'lima', 'oslo', 'cairo', 'lima', 'oslo', 'perth', 'cairo', 'oslo', 'lima'], ttl = Infinity) {
+    let real = 0; const service = { lookup: c => { real++; return { city: c, temp: 20 + (c.length * 7) % 13 }; } };
+    const cache = new Map(), log = [];
+    const proxy = { lookup: (c, t) => { const hit = cache.has(c) && t - cache.get(c).t < ttl; if (!hit) cache.set(c, { v: service.lookup(c), t }); log.push({ c, hit }); return cache.get(c).v; } };
+    reqs.forEach((c, t) => proxy.lookup(c, t));
+    return { real, total: reqs.length, hits: log.filter(l => l.hit).length, log };
+  };
+  /* ===== behavioural ===== */
+  /* strategy: shipping cost */
+  DP.STRATS = {
+    flat: { label: 'flat rate', cost: p => 6.0 },
+    weight: { label: 'by weight', cost: p => +(2 + 1.5 * p.kg).toFixed(2) },
+    distance: { label: 'by distance', cost: p => +(1 + 0.04 * p.km).toFixed(2) },
+    express: { label: 'express', cost: p => +(5 + 1.2 * p.kg + 0.05 * p.km).toFixed(2) }
+  };
+  DP.PARCELS = [{ id: 'A', kg: 0.5, km: 12 }, { id: 'B', kg: 3.2, km: 40 }, { id: 'C', kg: 8, km: 150 }, { id: 'D', kg: 1.1, km: 300 }];
+  DP.Checkout = class { constructor(s) { this.s = s; } setStrategy(s) { this.s = s; } quote(p) { return this.s.cost(p); } };
+  DP.cheapest = p => Object.entries(DP.STRATS).filter(([k]) => k !== 'express').reduce((b, [k, s]) => s.cost(p) < b[1] ? [k, s.cost(p)] : b, ['', Infinity]);
+  /* observer */
+  DP.Subject = class { constructor() { this.obs = new Set(); this.sent = 0; } subscribe(o) { this.obs.add(o); return () => this.obs.delete(o); } notify(ev) { for (const o of this.obs) { o.update(ev); this.sent++; } } };
+  DP.observerDemo = function () {
+    const station = new DP.Subject(), log = [], shown = { phone: [], board: [], alarm: [] };
+    const phone = { update: e => { shown.phone.push(e.t); log.push(`phone shows ${e.t}°`); } };
+    const board = { update: e => { shown.board.push(e.t); log.push(`board avg of ${shown.board.length}`); } };
+    const alarm = { update: e => { if (e.t >= 35) { shown.alarm.push(e.t); log.push(`ALARM ${e.t}°`); } } };
+    const steps = [];
+    const unP = station.subscribe(phone); station.subscribe(board); steps.push(['subscribe phone, board', station.obs.size]);
+    [[29], [31]].forEach(([t]) => { station.notify({ t }); steps.push([`reading ${t}°`, station.obs.size]); });
+    station.subscribe(alarm); steps.push(['subscribe alarm', station.obs.size]);
+    station.notify({ t: 36 }); steps.push(['reading 36°', station.obs.size]);
+    unP(); steps.push(['phone unsubscribes', station.obs.size]);
+    station.notify({ t: 33 }); steps.push(['reading 33°', station.obs.size]);
+    return { log, shown, sent: station.sent, steps };
+  };
+  /* command with undo/redo */
+  DP.editorDemo = function (script) {
+    script = script || [['type', 'Hello'], ['type', ' world'], ['delete', 6], ['type', ' there'], ['undo'], ['undo'], ['redo'], ['type', '!'], ['redo']];
+    const doc = { text: '' }, undo = [], redo = [], trace = [];
+    const make = (op, arg) => op === 'type' ? { name: `Type("${arg}")`, run() { doc.text += arg; }, undo() { doc.text = doc.text.slice(0, -arg.length); } }
+      : (() => { let cut = ''; return { name: `Delete(${arg})`, run() { cut = doc.text.slice(-arg); doc.text = doc.text.slice(0, -arg); }, undo() { doc.text += cut; } }; })();
+    for (const [op, arg] of script) {
+      let note;
+      if (op === 'undo') { const c = undo.pop(); if (c) { c.undo(); redo.push(c); note = `undo ${c.name}`; } else note = 'nothing to undo'; }
+      else if (op === 'redo') { const c = redo.pop(); if (c) { c.run(); undo.push(c); note = `redo ${c.name}`; } else note = 'nothing to redo (new command cleared the redo stack)'; }
+      else { const c = make(op, arg); c.run(); undo.push(c); redo.length = 0; note = `execute ${c.name}`; }
+      trace.push({ note, text: doc.text, undo: undo.map(c => c.name), redo: redo.map(c => c.name) });
+    }
+    return { trace, text: doc.text };
+  };
+  /* state: document workflow */
+  DP.STATES = {
+    Draft: { submit: 'Review', edit: 'Draft' },
+    Review: { approve: 'Published', reject: 'Draft', edit: null },
+    Published: { archive: 'Archived', edit: null, unpublish: 'Draft' },
+    Archived: {}
+  };
+  DP.runStates = function (events = ['edit', 'submit', 'edit', 'reject', 'edit', 'submit', 'approve', 'submit', 'archive', 'edit']) {
+    let s = 'Draft'; const trace = [];
+    for (const e of events) { const nx = DP.STATES[s][e]; if (nx) { trace.push({ from: s, e, to: nx, ok: true }); s = nx; } else trace.push({ from: s, e, to: s, ok: false }); }
+    return { trace, final: s, rejected: trace.filter(t => !t.ok).length };
+  };
+  /* template method: importer skeleton */
+  DP.importer = function (fmt, text) {
+    const steps = [];
+    const hooks = { csv: { parse: t => t.trim().split('\n').slice(1).map(l => { const [name, qty] = l.split(','); return { name, qty: +qty }; }) }, json: { parse: t => JSON.parse(t) } }[fmt];
+    const run = () => { steps.push('open()'); const rows = hooks.parse(text); steps.push(`parse() [${fmt}] → ${rows.length} rows`); const good = rows.filter(r => r.name && Number.isFinite(r.qty) && r.qty >= 0); steps.push(`validate() → ${good.length} valid, ${rows.length - good.length} rejected`); steps.push(`save() ${good.length} rows`); return good; };
+    const saved = run(); return { steps, saved };
+  };
+  DP.CSV = 'name,qty\nbolts,40\nnuts,x\nwashers,25\nscrews,-3\nrivets,12';
+  DP.JSONIN = '[{"name":"bolts","qty":40},{"name":"","qty":5},{"name":"hinges","qty":8}]';
+  /* iterator: lazy in-order traversal of a BST */
+  DP.bst = keys => { let root = null; const ins = (n, k) => !n ? { k, l: null, r: null } : (k < n.k ? (n.l = ins(n.l, k), n) : (n.r = ins(n.r, k), n)); keys.forEach(k => root = ins(root, k)); return root; };
+  DP.inorder = function* (n, visit) { if (!n) return; yield* DP.inorder(n.l, visit); if (visit) visit(n.k); yield n.k; yield* DP.inorder(n.r, visit); };
+  DP.takeLazy = function (keys, m) { const touched = []; const it = DP.inorder(DP.bst(keys), k => touched.push(k)), out = []; for (const v of it) { out.push(v); if (out.length === m) break; } return { out, touched: touched.length }; };
+  /* chain of responsibility: expense approvals */
+  DP.CHAIN = [['Team lead', 500], ['Manager', 5000], ['Director', 50000], ['Board', Infinity]];
+  DP.approve = function (amount) { const path = []; for (const [who, lim] of DP.CHAIN) { path.push(who); if (amount <= lim) return { who, path }; } };
+  VCS.dpat = DP;
+})();
+
+/* ---------- Recommender systems: rating matrices, cosine and Pearson similarity, user- and item-based neighbourhood prediction, baselines with user/item biases, matrix factorisation trained by SGD and ALS, RMSE on held-out ratings, top-N ranking metrics (precision@k, recall@k, NDCG) and cold start ---------- */
+(function () {
+  const VCS = window.VCS;
+  const R = {};
+  R.rng = function (seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+  R.gauss = r => { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  /* small example: 6 users × 6 films, 0 = unrated */
+  R.ITEMS = ['Star Drift', 'Moon Heist', 'Love in Lisbon', 'Paper Hearts', 'Deep Reef', 'Night Shift'];
+  R.USERS = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6'];
+  R.M = [
+    [5, 4, 1, 0, 2, 4],
+    [4, 5, 0, 1, 1, 5],
+    [1, 2, 5, 4, 0, 1],
+    [0, 1, 4, 5, 3, 2],
+    [2, 0, 3, 4, 5, 1],
+    [5, 0, 2, 1, 0, 0]
+  ];
+  R.mean = row => { const v = row.filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+  R.col = (M, j) => M.map(r => r[j]);
+  /* similarities over co-rated entries */
+  R.cosine = function (a, b) { let s = 0, na = 0, nb = 0; for (let k = 0; k < a.length; k++) if (a[k] > 0 && b[k] > 0) { s += a[k] * b[k]; na += a[k] * a[k]; nb += b[k] * b[k]; } return na && nb ? s / Math.sqrt(na * nb) : 0; };
+  R.pearson = function (a, b) {
+    const idx = a.map((_, k) => k).filter(k => a[k] > 0 && b[k] > 0); if (idx.length < 2) return 0;
+    const ma = R.mean(a), mb = R.mean(b); let s = 0, na = 0, nb = 0;
+    idx.forEach(k => { const x = a[k] - ma, y = b[k] - mb; s += x * y; na += x * x; nb += y * y; });
+    return na && nb ? s / Math.sqrt(na * nb) : 0;
+  };
+  /* adjusted cosine for items: subtract each user's mean */
+  R.adjCos = function (M, i, j) { let s = 0, na = 0, nb = 0; M.forEach(r => { if (r[i] > 0 && r[j] > 0) { const m = R.mean(r), x = r[i] - m, y = r[j] - m; s += x * y; na += x * x; nb += y * y; } }); return na && nb ? s / Math.sqrt(na * nb) : 0; };
+  R.simMatrix = (M, f) => M.map(a => M.map(b => f(a, b)));
+  /* user-based prediction with top-k neighbours who rated item i */
+  R.predictUser = function (M, u, i, k = 2, sim = 'pearson') {
+    const f = sim === 'pearson' ? R.pearson : R.cosine, mu = R.mean(M[u]);
+    const nb = M.map((r, v) => ({ v, s: f(M[u], r), r: r[i], m: R.mean(r) })).filter(x => x.v !== u && x.r > 0 && x.s > 0).sort((a, b) => b.s - a.s).slice(0, k);
+    if (!nb.length) return { pred: mu, nb, mu };
+    const num = nb.reduce((t, x) => t + x.s * (x.r - x.m), 0), den = nb.reduce((t, x) => t + Math.abs(x.s), 0);
+    return { pred: Math.min(5, Math.max(1, mu + num / den)), nb, mu, num, den };
+  };
+  /* item-based prediction: weighted average of u's ratings on the k most similar items */
+  R.predictItem = function (M, u, i, k = 2) {
+    const nb = M[u].map((r, j) => ({ j, r, s: R.adjCos(M, i, j) })).filter(x => x.j !== i && x.r > 0 && x.s > 0).sort((a, b) => b.s - a.s).slice(0, k);
+    if (!nb.length) return { pred: R.mean(M[u]), nb };
+    return { pred: nb.reduce((t, x) => t + x.s * x.r, 0) / nb.reduce((t, x) => t + x.s, 0), nb };
+  };
+  /* ---- synthetic dataset from true latent factors ---- */
+  R.synth = function (nu = 120, ni = 60, k = 3, density = 0.25, seed = 21, noise = 0.3, sc = 0.6) {
+    const r = R.rng(seed), U = [], V = [];
+    for (let u = 0; u < nu; u++) U.push(Array.from({ length: k }, () => R.gauss(r) * sc));
+    for (let i = 0; i < ni; i++) V.push(Array.from({ length: k }, () => R.gauss(r) * sc));
+    const bu = Array.from({ length: nu }, () => R.gauss(r) * 0.4), bi = Array.from({ length: ni }, () => R.gauss(r) * 0.5);
+    const train = [], test = [];
+    for (let u = 0; u < nu; u++) for (let i = 0; i < ni; i++) {
+      const p = r(); if (p > density) continue;
+      let v = 3.4 + bu[u] + bi[i] + U[u].reduce((s, x, f) => s + x * V[i][f], 0) + R.gauss(r) * noise;
+      v = Math.min(5, Math.max(1, Math.round(v)));
+      (r() < 0.2 ? test : train).push([u, i, v]);
+    }
+    return { nu, ni, train, test };
+  };
+  R.rmse = (pred, data) => Math.sqrt(data.reduce((s, [u, i, v]) => s + (pred(u, i) - v) ** 2, 0) / data.length);
+  R.globalMean = data => data.reduce((s, x) => s + x[2], 0) / data.length;
+  /* baseline: mu + b_u + b_i with damping */
+  R.baseline = function (D, lam = 5) {
+    const mu = R.globalMean(D.train), bi = Array(D.ni).fill(0), ci = Array(D.ni).fill(0), bu = Array(D.nu).fill(0), cu = Array(D.nu).fill(0);
+    D.train.forEach(([u, i, v]) => { bi[i] += v - mu; ci[i]++; }); for (let i = 0; i < D.ni; i++) bi[i] /= ci[i] + lam;
+    D.train.forEach(([u, i, v]) => { bu[u] += v - mu - bi[i]; cu[u]++; }); for (let u = 0; u < D.nu; u++) bu[u] /= cu[u] + lam;
+    return { mu, bu, bi, pred: (u, i) => Math.min(5, Math.max(1, mu + bu[u] + bi[i])) };
+  };
+  /* biased MF by SGD */
+  R.mfSGD = function (D, k = 3, epochs = 40, lr = 0.02, reg = 0.05, seed = 3) {
+    const r = R.rng(seed), P = Array.from({ length: D.nu }, () => Array.from({ length: k }, () => R.gauss(r) * 0.1)), Q = Array.from({ length: D.ni }, () => Array.from({ length: k }, () => R.gauss(r) * 0.1));
+    const bu = Array(D.nu).fill(0), bi = Array(D.ni).fill(0), mu = R.globalMean(D.train), hist = [];
+    const pred = (u, i) => Math.min(5, Math.max(1, mu + bu[u] + bi[i] + P[u].reduce((s, x, f) => s + x * Q[i][f], 0)));
+    const order = D.train.map((_, j) => j);
+    for (let e = 0; e < epochs; e++) {
+      for (let j = order.length - 1; j > 0; j--) { const t = Math.floor(r() * (j + 1)); [order[j], order[t]] = [order[t], order[j]]; }
+      for (const j of order) {
+        const [u, i, v] = D.train[j], err = v - (mu + bu[u] + bi[i] + P[u].reduce((s, x, f) => s + x * Q[i][f], 0));
+        bu[u] += lr * (err - reg * bu[u]); bi[i] += lr * (err - reg * bi[i]);
+        for (let f = 0; f < k; f++) { const pu = P[u][f], qi = Q[i][f]; P[u][f] += lr * (err * qi - reg * pu); Q[i][f] += lr * (err * pu - reg * qi); }
+      }
+      hist.push({ e: e + 1, train: R.rmse(pred, D.train), test: D.test.length ? R.rmse(pred, D.test) : 0 });
+    }
+    return { P, Q, bu, bi, mu, pred, hist };
+  };
+  /* ALS on mean-centred ratings (no biases) with ridge solves */
+  function solve(A, b) { const n = b.length, M = A.map((r, i) => r.concat(b[i])); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]]; for (let r = c + 1; r < n; r++) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } } const x = Array(n).fill(0); for (let r = n - 1; r >= 0; r--) { let s = M[r][n]; for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k]; x[r] = s / M[r][r]; } return x; }
+  R.solve = solve;
+  R.mfALS = function (D, k = 3, iters = 10, lam = 1.5, seed = 4) {
+    const r = R.rng(seed), mu = R.globalMean(D.train), P = Array.from({ length: D.nu }, () => Array.from({ length: k }, () => R.gauss(r) * 0.3)), Q = Array.from({ length: D.ni }, () => Array.from({ length: k }, () => R.gauss(r) * 0.3));
+    const byU = Array.from({ length: D.nu }, () => []), byI = Array.from({ length: D.ni }, () => []); D.train.forEach(([u, i, v]) => { byU[u].push([i, v - mu]); byI[i].push([u, v - mu]); });
+    const pred = (u, i) => Math.min(5, Math.max(1, mu + P[u].reduce((s, x, f) => s + x * Q[i][f], 0))), hist = [];
+    const upd = (X, Y, lists) => lists.forEach((L, a) => { const A = Array.from({ length: k }, (_, p) => Array.from({ length: k }, (_, q) => p === q ? lam * Math.max(1, L.length) : 0)), b = Array(k).fill(0); L.forEach(([o, v]) => { for (let p = 0; p < k; p++) { b[p] += v * Y[o][p]; for (let q = 0; q < k; q++) A[p][q] += Y[o][p] * Y[o][q]; } }); X[a] = solve(A, b); });
+    for (let t = 0; t < iters; t++) { upd(P, Q, byU); upd(Q, P, byI); hist.push({ e: t + 1, train: R.rmse(pred, D.train), test: R.rmse(pred, D.test) }); }
+    return { P, Q, pred, hist };
+  };
+  /* ranking metrics for one user's ranked list against a set of relevant items */
+  R.rankMetrics = function (ranked, relevant, k) {
+    const top = ranked.slice(0, k), hits = top.filter(i => relevant.has(i)).length;
+    let dcg = 0, idcg = 0; top.forEach((i, p) => { if (relevant.has(i)) dcg += 1 / Math.log2(p + 2); }); for (let p = 0; p < Math.min(k, relevant.size); p++) idcg += 1 / Math.log2(p + 2);
+    return { prec: hits / k, rec: relevant.size ? hits / relevant.size : 0, ndcg: idcg ? dcg / idcg : 0, hits };
+  };
+  /* top-N evaluation: for each user, rank that user's held-out items by predicted score; relevant = rated ≥ 4 */
+  R.topN = function (D, pred, k = 3) {
+    const byU = Array.from({ length: D.nu }, () => []); D.test.forEach(([u, i, v]) => byU[u].push([i, v]));
+    let P = 0, Rc = 0, N = 0, n = 0;
+    for (let u = 0; u < D.nu; u++) {
+      const L = byU[u], rel = new Set(L.filter(x => x[1] >= 4).map(x => x[0])); if (L.length <= k || !rel.size || rel.size === L.length) continue;
+      const ranked = L.map(([i]) => [i, pred(u, i)]).sort((a, b) => b[1] - a[1]).map(x => x[0]), m = R.rankMetrics(ranked, rel, k);
+      P += m.prec; Rc += m.rec; N += m.ndcg; n++;
+    }
+    return { prec: P / n, rec: Rc / n, ndcg: N / n, users: n };
+  };
+  R.popularity = function (D) { const s = Array(D.ni).fill(0), c = Array(D.ni).fill(0); D.train.forEach(([u, i, v]) => { s[i] += v; c[i]++; }); const score = s.map((x, i) => (x + 3.4 * 5) / (c[i] + 5)); return { score, pred: (u, i) => score[i] }; };
+  R.random = seed => { const r = R.rng(seed), cache = {}; return (u, i) => cache[u + ',' + i] ?? (cache[u + ',' + i] = r() * 4 + 1); };
+  /* cold start: a new user with n ratings, fold-in by ridge regression on item factors */
+  R.foldIn = function (Q, ratings, mu, lam = 1.5) {
+    const k = Q[0].length; if (!ratings.length) return null;
+    const A = Array.from({ length: k }, (_, p) => Array.from({ length: k }, (_, q) => p === q ? lam * ratings.length : 0)), b = Array(k).fill(0);
+    ratings.forEach(([i, v]) => { for (let p = 0; p < k; p++) { b[p] += (v - mu) * Q[i][p]; for (let q = 0; q < k; q++) A[p][q] += Q[i][p] * Q[i][q]; } });
+    return solve(A, b);
+  };
+  VCS.rec = R;
+})();

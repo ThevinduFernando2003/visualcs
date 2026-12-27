@@ -1342,5 +1342,50 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('linear probing unsuccessful vs ½(1 + 1/(1−α)²)', ht.ms[0] / 8.5, 1, 0.3); close('double hashing unsuccessful vs 1/(1−α)', ht.md[0] / 4, 1, 0.1); close('double hashing successful vs (1/α) ln 1/(1−α)', ht.md[1] / ((1 / 0.75) * Math.log(4)), 1, 0.1);
 }
 
+// --- Design principles & patterns: LCOM4 groups rebuilt by hand, polymorphic areas against closed forms, the Liskov contract, stub counts, instability and main-sequence distance recomputed, every pattern’s output (prices, sizes, call counts, cache hits, notification counts, undo/redo stacks, workflow rejections, approvals) checked independently ---
+{
+  const G = id => VCS.content[id].G().verify, DPx = VCS.dpat;
+  const sp = G('solid-principles'), PI = Math.PI;
+  eq('SOLID LCOM4 3 → parts 1,1,1', [sp.lcom, sp.parts], [3, [1, 1, 1]]);
+  close('OCP total area', sp.t0, PI * 2.25 + 10 + 6, 1e-4); close('OCP total area with hexagon', sp.t1, PI * 2.25 + 16 + 6 * Math.sqrt(3), 1e-4);
+  eq('LSP areas / ISP stubs / D before→after / I of abstraction and detail', [sp.lsp, sp.stubs, sp.d0, sp.d1, sp.ia], [[20, 16], 3 + 1 + 0 + 3, 1, 0, [0, 1]]);
+  const cp = G('creational-structural-patterns');
+  close('factory hexagon area', cp.hex, 3 * Math.sqrt(3) / 2, 1e-4);
+  eq('builder URL and errors', [cp.okUrl, cp.bad], ['https://api.example.com/orders?status=open', 2]);
+  eq('singleton / prototype', [cp.sg, cp.pr], [[5, 1], [2, 1]]);
+  eq('adapter 98.6 °F', cp.c, 37); close('decorator cost', cp.cost, 2.5 + 0.4 + 0.6 + 0.75, 1e-9);
+  eq('composite size / files', [cp.size, cp.files], [42 + 18 + 9 + 14 + 25 + 6 + 120, 7]);
+  { const reqs = ['oslo', 'lima', 'oslo', 'cairo', 'lima', 'oslo', 'perth', 'cairo', 'oslo', 'lima'], d = new Set(reqs).size; eq('facade calls / proxy real & hits', [cp.fa, cp.px], [7, [d, reqs.length - d]]); }
+  const bp = G('behavioural-patterns');
+  eq('strategy quotes', bp.q, DPx.PARCELS.map(p => [6, +(2 + 1.5 * p.kg).toFixed(2), +(1 + 0.04 * p.km).toFixed(2), +(5 + 1.2 * p.kg + 0.05 * p.km).toFixed(2)]));
+  eq('strategy cheapest', bp.best, DPx.PARCELS.map(p => { const c = { flat: 6, weight: 2 + 1.5 * p.kg, distance: 1 + 0.04 * p.km }; return Object.keys(c).reduce((a, b) => c[b] < c[a] ? b : a); }));
+  eq('observer notifications / alarm', [bp.sent, bp.alarm], [2 + 2 + 3 + 2, [36]]);
+  eq('command final text / stacks after two undos', [bp.text, bp.stacks], ['Hello!', [3, 1]]);
+  eq('state final / rejected', [bp.final, bp.rej], ['Archived', 3]);
+  eq('template CSV / JSON kept', [bp.csv, bp.json], [3, 2]);
+  eq('lazy iterator first 3', bp.it, [50, 30, 70, 20, 40, 60, 80, 35, 45, 65].sort((a, b) => a - b).slice(0, 3));
+  eq('approval chain', bp.chain, [120, 800, 5000, 12000, 75000].map(a => a <= 500 ? 'Team lead' : a <= 5000 ? 'Manager' : a <= 50000 ? 'Director' : 'Board'));
+}
+
+// --- Recommender systems: Pearson and cosine recomputed by hand, the user-based prediction formula replayed, item predictions checked against the user's own ratings, baselines ordered, SGD beating biases, the overfit gap, ALS improving, NDCG and precision recomputed for a hand list ---
+{
+  const G = id => VCS.content[id].G().verify, RC = VCS.rec, M = RC.M;
+  const cf = G('collaborative-filtering');
+  { const pear = (a, b) => { const k = a.map((_, j) => j).filter(j => a[j] && b[j]), ma = a.filter(x => x).reduce((s, x) => s + x, 0) / a.filter(x => x).length, mb = b.filter(x => x).reduce((s, x) => s + x, 0) / b.filter(x => x).length; let s = 0, x2 = 0, y2 = 0; k.forEach(j => { s += (a[j] - ma) * (b[j] - mb); x2 += (a[j] - ma) ** 2; y2 += (b[j] - mb) ** 2; }); return s / Math.sqrt(x2 * y2); };
+    eq('CF Pearson with U6', cf.sims, M.map(r => +pear(M[5], r).toFixed(4))); }
+  close('CF cosine U1–U3', cf.cos13, (5 * 1 + 4 * 2 + 1 * 5 + 4 * 1) / Math.sqrt((25 + 16 + 1 + 16) * (1 + 4 + 25 + 1)), 1e-4);
+  { const mean = r => r.filter(x => x).reduce((a, b) => a + b, 0) / r.filter(x => x).length, m6 = mean(M[5]);
+    const hand = i => { const nb = [0, 1, 2, 3, 4].filter(v => M[v][i] && cf.sims[v] > 0).sort((a, b) => cf.sims[b] - cf.sims[a]).slice(0, 2); const v = m6 + nb.reduce((t, x) => t + cf.sims[x] * (M[x][i] - mean(M[x])), 0) / nb.reduce((t, x) => t + cf.sims[x], 0); return +Math.min(5, Math.max(1, v)).toFixed(2); };
+    eq('CF U6 user-based predictions by hand', cf.ub.map(v => +v.toFixed(2)), [1, 4, 5].map(hand)); eq('CF Deep Reef clipped to 1', cf.ub[1], 1); }
+  eq('CF item-based within U6’s own rating range', cf.ib.every(v => v >= 1 && v <= 5), true);
+  const mf = G('matrix-factorisation-recsys');
+  eq('MF split sizes / density 25 %', [mf.n[0] + mf.n[1], Math.round((mf.n[0] + mf.n[1]) / 7200 * 100)], [1808, 25]);
+  eq('MF beats biases beats global mean', [mf.rm < mf.rb, mf.rb < mf.rg], [true, true]);
+  eq('MF overfit gap (train ≪ test, test worse than regularised)', [mf.tr0 < 0.2, mf.te0 > mf.rm], [true, true]);
+  eq('ALS improves each run and ends below biases', [mf.als[9] < mf.als[0], mf.als[9] < mf.rb], [true, true]);
+  eq('ranking NDCG: MF > biases > random', [mf.nd[0] > mf.nd[1], mf.nd[1] > mf.nd[2]], [true, true]);
+  close('NDCG@5 by hand', mf.ex[2], (1 / Math.log2(3) + 1 / Math.log2(6)) / (1 + 1 / Math.log2(3) + 0.5), 1e-9); eq('P@5 / R@5', [mf.ex[0], +mf.ex[1].toFixed(4)], [0.4, 0.6667]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
