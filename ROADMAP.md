@@ -44,8 +44,12 @@ Ideas for the next round. Suggestions are welcome.
 
 - [x] Vector databases at scale (HNSW, IVF-PQ, recall versus latency): *Vector Indexes at Scale: HNSW, IVF & Product Quantisation*
 - [x] LLM evaluation (golden sets, LLM-as-judge, regression testing): *Evaluating LLM Applications*
-- [ ] Change data capture (log-based CDC, outbox pattern)
-- [ ] Probabilistic data structures for streams (Count-Min sketch, HyperLogLog)
+- [x] Change data capture (log-based CDC, outbox pattern): *Change Data Capture & the Outbox Pattern*
+- [x] Probabilistic data structures for streams (Count-Min sketch, HyperLogLog): *Stream Sketches: Count-Min & HyperLogLog*
+- [ ] Consensus with Raft (leader election, log replication, safety)
+- [ ] LSM trees and compaction (memtables, SSTables, write and read amplification)
+- [ ] Query optimisation (cardinality estimates, join ordering, cost models)
+- [ ] Rate limiting and backpressure (token bucket, leaky bucket, queues)
 
 ## Platform
 

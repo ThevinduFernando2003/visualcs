@@ -4675,3 +4675,131 @@
   E.gate = function (S, tol = 0.1) { const a = E.byCat(S, 'emA'), b = E.byCat(S, 'emB'); return Object.keys(a).map(c => ({ cat: c, a: a[c].pass / a[c].n, b: b[c].pass / b[c].n, drop: a[c].pass / a[c].n - b[c].pass / b[c].n, fail: a[c].pass / a[c].n - b[c].pass / b[c].n > tol })); };
   VCS.leval = E;
 })();
+
+/* ---------- Change data capture: a scripted change log with LSNs and before/after images, query-based polling on updated_at (missed deletes and intermediate states), log-based replay, snapshot + log hand-off, key-partitioned ordering, the dual-write problem versus the transactional outbox with idempotent consumers, consumer lag (VCS.cdc) ---------- */
+(function () {
+  const C = {};
+  /* [time (s), op, id, after-image {status, amount}] — op c = insert, u = update, d = delete; LSNs are assigned in order */
+  C.SCRIPT = [
+    [1, 'c', 101, { status: 'new', amount: 40 }], [2, 'c', 102, { status: 'new', amount: 15 }], [3, 'u', 101, { status: 'paid', amount: 40 }],
+    [4, 'c', 103, { status: 'new', amount: 70 }], [6, 'u', 102, { status: 'paid', amount: 15 }], [7, 'u', 102, { status: 'shipped', amount: 15 }],
+    [8, 'd', 103, null], [9, 'c', 104, { status: 'new', amount: 25 }], [11, 'u', 101, { status: 'shipped', amount: 40 }],
+    [12, 'u', 104, { status: 'paid', amount: 30 }], [13, 'c', 105, { status: 'new', amount: 55 }], [14, 'd', 104, null],
+    [16, 'u', 105, { status: 'paid', amount: 55 }], [17, 'u', 101, { status: 'delivered', amount: 40 }], [18, 'c', 106, { status: 'new', amount: 12 }],
+    [19, 'u', 105, { status: 'cancelled', amount: 55 }]
+  ];
+  /* the change log as a log-based connector would emit it: lsn, ts, op, key, before, after */
+  C.log = function () { const st = {}; return C.SCRIPT.map(([t, op, id, after], i) => { const ev = { lsn: 1000 + i * 8, ts: t, op, id, before: st[id] ? { ...st[id] } : null, after: after ? { ...after } : null }; if (op === 'd') delete st[id]; else st[id] = { ...after, updated: t }; return ev; }); };
+  const fmt = st => Object.keys(st).map(Number).sort((a, b) => a - b).map(k => `${k}:${st[k].status}/${st[k].amount}`).join(' ');
+  C.fmt = fmt;
+  /* source table at time t */
+  C.truth = function (t = Infinity) { const st = {}; C.SCRIPT.forEach(([ts, op, id, after]) => { if (ts > t) return; if (op === 'd') delete st[id]; else st[id] = { ...after, updated: ts }; }); return st; };
+  /* apply one change event to a replica (upsert by key, delete by key) — idempotent for full row images */
+  C.apply = function (st, ev) { if (ev.op === 'd') delete st[ev.id]; else st[ev.id] = { ...ev.after, updated: ev.ts }; return st; };
+  C.same = (a, b) => fmt(a) === fmt(b);
+  /* query-based CDC: every `every` seconds run SELECT * WHERE updated > last_seen; deletes are invisible, intermediate states between polls are lost */
+  C.poll = function (every = 5, end = 20) {
+    const rep = {}, polls = []; let last = 0, queries = 0;
+    for (let t = every; t <= end; t += every) { const st = C.truth(t), rows = Object.entries(st).filter(([, r]) => r.updated > last).map(([k, r]) => [+k, { ...r }]); rows.forEach(([k, r]) => (rep[k] = r)); polls.push({ t, rows: rows.map(([k, r]) => `${k}:${r.status}`) }); queries++; last = t; }
+    const tr = C.truth(end), ghosts = Object.keys(rep).filter(k => !tr[k]).map(Number);
+    const seenVersions = polls.reduce((a, p) => a + p.rows.length, 0), changes = C.SCRIPT.filter(s => s[0] <= end).length;
+    return { rep, polls, queries, ghosts, seen: seenVersions, changes, missed: changes - seenVersions, correct: C.same(rep, tr) };
+  };
+  /* log-based CDC: replay every event in LSN order */
+  C.replay = function (events = C.log()) { const st = {}; events.forEach(e => C.apply(st, e)); return { rep: st, n: events.length, correct: C.same(st, C.truth()) }; };
+  /* initial snapshot taken at snapshot LSN, then stream the log from `from`: from = snap is exact, from < snap re-applies (harmless with full images), from > snap loses changes */
+  C.handoff = function (snapAt, from) {
+    const L = C.log(), rep = {}; L.filter(e => e.lsn <= snapAt).forEach(e => C.apply(rep, e));
+    const tail = L.filter(e => e.lsn > from); tail.forEach(e => C.apply(rep, e));
+    const overlap = L.filter(e => e.lsn > from && e.lsn <= snapAt).length, gap = L.filter(e => e.lsn > snapAt && e.lsn <= from).length;
+    return { rep, overlap, gap, streamed: tail.length, correct: C.same(rep, C.truth()) };
+  };
+  /* partitioning: events hashed by key keep per-key order; round-robin spreads one key over partitions and a consumer reading partitions at different speeds applies them out of order */
+  C.partitioned = function (P = 4, byKey = true) {
+    const L = C.log(), parts = Array.from({ length: P }, () => []);
+    L.forEach((e, i) => parts[byKey ? e.id % P : i % P].push(e));
+    const speed = parts.map((_, p) => 1 + p), out = [], idx = parts.map(() => 0); /* partition p delivers `1 + p` events per tick */
+    while (idx.some((v, p) => v < parts[p].length)) parts.forEach((q, p) => { for (let s = 0; s < speed[p] && idx[p] < q.length; s++) out.push(q[idx[p]++]); });
+    const rep = {}; out.forEach(e => C.apply(rep, e)); const tr = C.truth(), keys = new Set([...Object.keys(rep), ...Object.keys(tr)]);
+    const wrong = [...keys].filter(k => JSON.stringify(rep[k] && [rep[k].status, rep[k].amount]) !== JSON.stringify(tr[k] && [tr[k].status, tr[k].amount])).map(Number);
+    let inversions = 0; const lastLsn = {}; out.forEach(e => { if (lastLsn[e.id] > e.lsn) inversions++; lastLsn[e.id] = Math.max(lastLsn[e.id] || 0, e.lsn); });
+    return { parts: parts.map(q => q.map(e => e.id)), order: out.map(e => e.lsn), rep, wrong, inversions, correct: !wrong.length };
+  };
+  /* dual write vs outbox over n orders; crash points are drawn from a seeded generator. dual write: commit row, then publish (crash in between = lost event).
+     outbox: commit row + outbox row in one transaction; relay publishes then marks sent (crash in between = duplicate); consumer dedupes by event id */
+  C.delivery = function (n = 1000, pCrash = 0.02, s = 7) {
+    let seed = s; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    let dLost = 0, dPhantom = 0, oDup = 0, applied = 0, deduped = 0; const seenIds = new Set();
+    for (let i = 0; i < n; i++) {
+      const r = rnd(); if (r < pCrash) dLost++; else if (r < 2 * pCrash) dPhantom++; /* publish first then crash before commit: event for a row that never existed */
+      const deliveries = rnd() < pCrash ? 2 : 1; if (deliveries === 2) oDup++;
+      for (let k = 0; k < deliveries; k++) { if (seenIds.has(i)) deduped++; else { seenIds.add(i); applied++; } }
+    }
+    return { n, pCrash, dual: { lost: dLost, phantom: dPhantom, bad: dLost + dPhantom }, outbox: { lost: 0, delivered: n + oDup, dup: oDup, applied, deduped } };
+  };
+  /* consumer lag: producer rate per second varies, consumer drains at most `cap` events per second */
+  C.lag = function (cap = 140, rates = [80, 90, 100, 150, 220, 260, 240, 180, 120, 90, 70, 60, 60, 70, 80, 90, 80, 70, 60, 60]) {
+    let q = 0; const series = rates.map(r => { q = Math.max(0, q + r - cap); return q; }); const peak = Math.max(...series);
+    return { rates, cap, series, peak, peakAt: series.indexOf(peak), drained: series.findIndex((v, i) => i > series.indexOf(peak) && v === 0) };
+  };
+  VCS.cdc = C;
+})();
+
+/* ---------- Stream sketches: seeded 32-bit hashing, a Zipf click stream, Count-Min sketch (standard and conservative update, ε/δ bounds, heavy hitters), HyperLogLog (bucket + leading-zero rank, harmonic-mean estimate, linear-counting correction, error versus registers, lossless merge), memory versus exact structures (VCS.skt) ---------- */
+(function () {
+  const K = {};
+  /* murmur3 finaliser on an integer key mixed with a seed: a fast, well-spread 32-bit hash */
+  K.hash = function (x, seed = 0) { let h = (x ^ Math.imul(seed + 1, 0x9e3779b1)) >>> 0; h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; };
+  K.bits = (h, n = 32) => (h >>> 0).toString(2).padStart(32, '0').slice(32 - n);
+  /* Zipf(s) stream of N events over U item ids 1..U: a few items are very popular, most are rare */
+  K.stream = function (N = 20000, U = 2000, s = 1.1, seed = 5) {
+    let r = seed; const rnd = () => { r = (r * 1103515245 + 12345) % 2147483648; return r / 2147483648; };
+    const w = Array.from({ length: U }, (_, i) => 1 / Math.pow(i + 1, s)), cdf = []; let acc = 0; const tot = w.reduce((a, b) => a + b, 0); w.forEach(v => cdf.push((acc += v / tot)));
+    const out = new Array(N); for (let i = 0; i < N; i++) { const u = rnd(); let lo = 0, hi = U - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < u) lo = m + 1; else hi = m; } out[i] = lo + 1; }
+    return out;
+  };
+  K.exact = S => { const m = new Map(); S.forEach(x => m.set(x, (m.get(x) || 0) + 1)); return m; };
+  /* Count-Min sketch: d rows of w counters; add increments one counter per row, query takes the row minimum */
+  K.cms = function (w, d) { return { w, d, T: Array.from({ length: d }, () => new Uint32Array(w)), n: 0 }; };
+  K.cols = (S, x) => Array.from({ length: S.d }, (_, j) => K.hash(x, 101 + j) % S.w);
+  K.add = function (S, x, c = 1, conservative = false) {
+    const cs = K.cols(S, x); S.n += c;
+    if (!conservative) cs.forEach((col, j) => (S.T[j][col] += c));
+    else { const est = Math.min(...cs.map((col, j) => S.T[j][col])) + c; cs.forEach((col, j) => { if (S.T[j][col] < est) S.T[j][col] = est; }); }
+    return cs;
+  };
+  K.query = (S, x) => Math.min(...K.cols(S, x).map((col, j) => S.T[j][col]));
+  K.build = function (stream, w, d, conservative = false) { const S = K.cms(w, d); stream.forEach(x => K.add(S, x, 1, conservative)); return S; };
+  /* error report against exact counts: Count-Min never under-counts; with probability ≥ 1 − δ the over-count is ≤ εN, ε = e/w, δ = e^−d */
+  K.errors = function (S, ex) {
+    const N = S.n, eps = Math.E / S.w, delta = Math.exp(-S.d); let sum = 0, max = 0, over = 0, under = 0, exact = 0;
+    ex.forEach((c, x) => { const e = K.query(S, x) - c; if (e < 0) under++; if (e === 0) exact++; sum += e; max = Math.max(max, e); if (e > eps * N) over++; });
+    return { N, eps, delta, bound: eps * N, mean: sum / ex.size, max, beyond: over / ex.size, under, exact: exact / ex.size, bytes: S.w * S.d * 4 };
+  };
+  /* heavy hitters: items whose estimate ≥ φN (candidates checked as they stream past); no true heavy hitter is ever missed */
+  K.heavy = function (S, ex, phi) {
+    const thr = phi * S.n, rep = [...ex.keys()].filter(x => K.query(S, x) >= thr).sort((a, b) => K.query(S, b) - K.query(S, a)), truth = [...ex.keys()].filter(x => ex.get(x) >= thr);
+    return { thr, rep, truth, fp: rep.filter(x => ex.get(x) < thr), missed: truth.filter(x => !rep.includes(x)) };
+  };
+  /* HyperLogLog with 2^p registers over 32-bit hashes */
+  K.alpha = m => m === 16 ? 0.673 : m === 32 ? 0.697 : m === 64 ? 0.709 : 0.7213 / (1 + 1.079 / m);
+  K.hll = p => ({ p, m: 1 << p, R: new Uint8Array(1 << p) });
+  K.rank = function (h, p) { const rest = (h << p) >>> 0, maxr = 32 - p + 1; if (!rest) return maxr; return Math.min(Math.clz32(rest) + 1, maxr); };
+  K.hadd = function (H, x, seed = 7) { const h = K.hash(x, seed), b = h >>> (32 - H.p), r = K.rank(h, H.p); if (r > H.R[b]) H.R[b] = r; return { h, b, r }; };
+  K.hest = function (H) {
+    const m = H.m; let z = 0, zeros = 0; for (let i = 0; i < m; i++) { z += Math.pow(2, -H.R[i]); if (!H.R[i]) zeros++; }
+    const raw = K.alpha(m) * m * m / z; let est = raw, mode = 'harmonic';
+    if (raw <= 2.5 * m && zeros) { est = m * Math.log(m / zeros); mode = 'linear counting'; }
+    return { raw, est, zeros, mode, se: 1.04 / Math.sqrt(m), bytes: Math.ceil(m * 6 / 8) };
+  };
+  K.hbuild = function (items, p, seed = 7) { const H = K.hll(p); items.forEach(x => K.hadd(H, x, seed)); return H; };
+  K.merge = (A, B) => ({ p: A.p, m: A.m, R: A.R.map((v, i) => Math.max(v, B.R[i])) });
+  /* distinct items 1..D, each repeated, in a shuffled order — duplicates must not change the estimate */
+  K.distinct = (D, reps = 3, off = 0) => { const a = []; for (let r = 0; r < reps; r++) for (let i = 1; i <= D; i++) a.push(off + ((i * 7919 + r * 104729) % D) + 1); return a; };
+  /* relative error of HLL over several hash seeds, for a range of register counts */
+  K.errCurve = function (D = 50000, ps = [4, 6, 8, 10, 12, 14], seeds = 8) {
+    const items = []; for (let i = 1; i <= D; i++) items.push(i);
+    return ps.map(p => { let s2 = 0; const ests = []; for (let s = 0; s < seeds; s++) { const e = K.hest(K.hbuild(items, p, 31 + s)).est; ests.push(e); s2 += ((e - D) / D) ** 2; } return { p, m: 1 << p, rmse: Math.sqrt(s2 / seeds), theory: 1.04 / Math.sqrt(1 << p), ests }; });
+  };
+  VCS.skt = K;
+})();

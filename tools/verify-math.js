@@ -1476,5 +1476,29 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('eval gates fact / math / format', le.gate, [false, true, true]);
 }
 
+// --- Change data capture and stream sketches: polled versions and ghost rows recounted from the script, LSN boundary arithmetic, lag recurrence, Count-Min sizing and the never-under-count property, an HLL register update read from the hash bits, HLL standard error and merge ---
+{
+  const G = id => VCS.content[id].G().verify, C = VCS.cdc, K = VCS.skt;
+  const vc = G('change-data-capture');
+  { const st = {}; C.SCRIPT.forEach(([, op, id, a]) => { if (op === 'd') delete st[id]; else st[id] = a; }); eq('CDC final table from the script', Object.keys(st).map(Number).sort().map(k => `${k}:${st[k].status}/${st[k].amount}`).join(' '), vc.truth); }
+  { let seen = 0; C.SCRIPT.forEach(([t, op, id], j) => { const nx = C.SCRIPT.find((s, m) => m > j && s[2] === id), pt = Math.ceil(t / 5) * 5; if (op !== 'd' && pt <= 20 && (!nx || nx[0] > pt)) seen++; }); eq('CDC polling every 5 s sees versions that survive to a poll', vc.seen5[0], seen); }
+  eq('CDC ghost rows are exactly the deleted ids', vc.seen5[2], C.SCRIPT.filter(s => s[1] === 'd').map(s => s[2]));
+  eq('CDC changes and LSN range', [vc.seen5[1], vc.lsn], [16, [1000, 1000 + 15 * 8]]);
+  eq('CDC hand-off overlap and gap = 24 / 8', [vc.hand[1][0], vc.hand[2][0]], [24 / 8, 24 / 8]);
+  eq('CDC key partitioning keeps order', [vc.part[0], vc.part[1]], [0, true]);
+  eq('CDC outbox applies each order once', vc.dv[3], 1000);
+  { let q = 0, pk = 0, at = 0; [80, 90, 100, 150, 220, 260, 240, 180, 120, 90, 70, 60, 60, 70, 80, 90, 80, 70, 60, 60].forEach((r, t) => { q = Math.max(0, q + r - 140); if (q > pk) { pk = q; at = t; } }); eq('CDC lag recurrence peak', [vc.lag[0], vc.lag[1]], [pk, at]); }
+  const vs = G('stream-sketches');
+  eq('sketch Count-Min width ⌈e/0.01⌉, depth ⌈ln e⁴⌉, bytes', [Math.ceil(Math.E / 0.01), Math.ceil(Math.log(1 / Math.exp(-4)) - 1e-9), vs.bytes], [272, 4, 272 * 4 * 4]);
+  eq('sketch bound εN = e/272 · 20 000', vs.bound, Math.round(Math.E / 272 * 20000));
+  { const S = K.stream(), ex = K.exact(S), T = K.build(S, 100, 3); let under = 0; ex.forEach((c, x) => { if (K.query(T, x) < c) under++; }); eq('sketch Count-Min never under-counts (100 × 3)', under, 0); }
+  eq('sketch no heavy hitter missed', vs.hh[3], 0);
+  { const b = K.bits(K.hash(1999, 7)); eq('sketch HLL register and rank from the hash bits', vs.upd, [parseInt(b.slice(0, 4), 2), b.indexOf('1', 4) - 4 + 1]); }
+  close('sketch HLL standard error 1.04/√1024', 1.04 / Math.sqrt(1024), 0.0325, 1e-9);
+  eq('sketch HLL 100 000 within 3 standard errors', Math.abs(vs.est[1] - 1e5) / 1e5 < 3 * 0.0325, true);
+  eq('sketch merged union within 3 % of 50 000', Math.abs(vs.merge - 50000) / 50000 < 0.03, true);
+  eq('sketch error falls with registers', vs.curve.every((c, i) => !i || c[1] < vs.curve[i - 1][1]), true);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
