@@ -4543,3 +4543,135 @@
   Y.ratio = (a, b, d, n) => Y.rec(a, b, d, n) / Y.rec(a, b, d, n / 2);
   VCS.asy = Y;
 })();
+
+/* ---------- Approximate nearest-neighbour indexes: brute force, IVF (k-means lists + nprobe), HNSW (layered small-world graph, ef search), product quantisation with asymmetric distances, recall vs work (VCS.ann) ---------- */
+(function () {
+  const N = {};
+  let seed = 11; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  N.reseed = s => { seed = s; };
+  N.d2 = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const t = a[i] - b[i]; s += t * t; } return s; };
+  /* clustered data: c centres, points spread around them */
+  N.make = function (n, dim, c = 12, spread = 0.6, s = 11) { seed = s; const C = Array.from({ length: c }, () => Array.from({ length: dim }, () => rnd() * 2 - 1)); return Array.from({ length: n }, (_, i) => C[i % c].map(x => x + gauss() * spread)); };
+  N.queries = (X, q, s = 99) => { seed = s; return Array.from({ length: q }, () => X[Math.floor(rnd() * X.length)].map(v => v + gauss() * 0.2)); };
+  /* HNSW neighbour heuristic: keep a candidate only if it is closer to the new point than to every neighbour already kept */
+  N.select = function (X, q, W, M) { const out = []; for (const [d, e] of W) { if (out.length >= M) break; if (out.every(o => N.d2(X[e], X[o]) > d)) out.push(e); } for (const [, e] of W) { if (out.length >= M) break; if (!out.includes(e)) out.push(e); } return out; };
+  N.brute = function (X, q, k) { const d = X.map((x, i) => [N.d2(x, q), i]).sort((a, b) => a[0] - b[0]); return { ids: d.slice(0, k).map(x => x[1]), dist: X.length }; };
+  N.recall = (got, truth) => got.filter(x => truth.includes(x)).length / truth.length;
+  /* k-means for IVF and PQ codebooks */
+  N.kmeans = function (X, k, iters = 12, s = 5) {
+    seed = s; let C = Array.from({ length: k }, (_, j) => X[Math.floor(rnd() * X.length)].slice()); let A = [];
+    for (let it = 0; it < iters; it++) {
+      A = X.map(x => { let b = 0, bd = Infinity; C.forEach((c, j) => { const d = N.d2(x, c); if (d < bd) { bd = d; b = j; } }); return b; });
+      const S = C.map(c => c.map(() => 0)), cnt = C.map(() => 0);
+      X.forEach((x, i) => { cnt[A[i]]++; x.forEach((v, t) => (S[A[i]][t] += v)); });
+      C = C.map((c, j) => cnt[j] ? S[j].map(v => v / cnt[j]) : X[Math.floor(rnd() * X.length)].slice());
+    }
+    return { C, A };
+  };
+  N.ivfBuild = function (X, nlist) { const km = N.kmeans(X, nlist), lists = km.C.map(() => []); km.A.forEach((a, i) => lists[a].push(i)); return { C: km.C, lists, nlist }; };
+  N.ivfSearch = function (X, I, q, k, nprobe) {
+    const order = I.C.map((c, j) => [N.d2(c, q), j]).sort((a, b) => a[0] - b[0]).slice(0, nprobe).map(x => x[1]);
+    const cand = order.flatMap(j => I.lists[j]), d = cand.map(i => [N.d2(X[i], q), i]).sort((a, b) => a[0] - b[0]);
+    return { ids: d.slice(0, k).map(x => x[1]), dist: I.nlist + cand.length, probed: order };
+  };
+  /* HNSW: level ~ floor(−ln U · mL), greedy descent on upper layers, beam search (ef) on layer 0 */
+  N.hnswBuild = function (X, M = 8, efC = 40, s = 3) {
+    seed = s; const mL = 1 / Math.log(M), levels = X.map(() => Math.floor(-Math.log(Math.max(1e-9, rnd())) * mL)), G = [];
+    let entry = -1, top = -1, dists = 0; const D = (a, b) => { dists++; return N.d2(X[a], X[b]); };
+    const search = (q, ep, ef, L) => {
+      const vis = new Set([ep]), cand = [[D(q, ep), ep]], res = [[cand[0][0], ep]];
+      while (cand.length) { cand.sort((a, b) => a[0] - b[0]); const [dc, c] = cand.shift(); res.sort((a, b) => a[0] - b[0]); if (dc > res[res.length - 1][0] && res.length >= ef) break;
+        (G[L][c] || []).forEach(e => { if (vis.has(e)) return; vis.add(e); const de = D(q, e); if (res.length < ef || de < res[res.length - 1][0]) { cand.push([de, e]); res.push([de, e]); res.sort((a, b) => a[0] - b[0]); if (res.length > ef) res.pop(); } }); }
+      return res;
+    };
+    X.forEach((_, i) => {
+      const l = levels[i]; for (let L = 0; L <= l; L++) { G[L] = G[L] || {}; G[L][i] = []; }
+      if (entry < 0) { entry = i; top = l; return; }
+      let ep = entry;
+      for (let L = top; L > l; L--) ep = search(i, ep, 1, L)[0][1];
+      for (let L = Math.min(l, top); L >= 0; L--) {
+        const W = search(i, ep, efC, L), cap = L ? M : 2 * M, nb = N.select(X, i, W, M);
+        G[L][i] = nb; nb.forEach(e => { const lst = G[L][e]; lst.push(i); if (lst.length > cap) { const Wc = lst.map(o => [N.d2(X[e], X[o]), o]).sort((a, b) => a[0] - b[0]); G[L][e] = N.select(X, e, Wc, cap); } });
+        ep = W[0][1];
+      }
+      if (l > top) { top = l; entry = i; }
+    });
+    return { G, entry, top, levels, M, buildDist: dists };
+  };
+  N.hnswSearch = function (X, H, q, k, ef) {
+    let dists = 0; const D = i => { dists++; return N.d2(X[i], q); }, path = [], moves = [];
+    let ep = H.entry, de = D(ep);
+    for (let L = H.top; L > 0; L--) { let changed = true; while (changed) { changed = false; const from = ep; (H.G[L][from] || []).forEach(e => { const d = D(e); if (d < de) { de = d; ep = e; changed = true; } }); if (ep !== from) moves.push([L, from, ep]); } path.push([L, ep]); }
+    const vis = new Set([ep]), cand = [[de, ep]], res = [[de, ep]];
+    while (cand.length) { cand.sort((a, b) => a[0] - b[0]); const [dc, c] = cand.shift(); if (res.length >= ef && dc > res[res.length - 1][0]) break;
+      (H.G[0][c] || []).forEach(e => { if (vis.has(e)) return; vis.add(e); const d = D(e); if (res.length < ef || d < res[res.length - 1][0]) { cand.push([d, e]); res.push([d, e]); res.sort((a, b) => a[0] - b[0]); if (res.length > ef) res.pop(); } }); }
+    return { ids: res.slice(0, k).map(x => x[1]), dist: dists, path, moves, visited: [...vis], entry: H.entry };
+  };
+  /* product quantisation: m sub-spaces, ks centroids each; asymmetric distance via lookup tables */
+  N.pqBuild = function (X, m, ks) {
+    const dim = X[0].length, ds = dim / m, books = [], codes = X.map(() => []);
+    for (let j = 0; j < m; j++) { const sub = X.map(x => x.slice(j * ds, (j + 1) * ds)), km = N.kmeans(sub, ks, 10, 7 + j); books.push(km.C); km.A.forEach((a, i) => (codes[i][j] = a)); }
+    return { m, ks, ds, books, codes, bytes: m * Math.ceil(Math.log2(ks)) / 8, rawBytes: dim * 4 };
+  };
+  N.pqSearch = function (X, P, q, k, rerank = 0) {
+    const T = P.books.map((B, j) => B.map(c => N.d2(c, q.slice(j * P.ds, (j + 1) * P.ds))));
+    const d = P.codes.map((c, i) => [c.reduce((s, a, j) => s + T[j][a], 0), i]).sort((a, b) => a[0] - b[0]);
+    if (!rerank) return { ids: d.slice(0, k).map(x => x[1]), approx: d.slice(0, k) };
+    const r = d.slice(0, rerank).map(([, i]) => [N.d2(X[i], q), i]).sort((a, b) => a[0] - b[0]);
+    return { ids: r.slice(0, k).map(x => x[1]) };
+  };
+  /* average recall@k and distance computations over a query set */
+  N.evaluate = function (X, Q, k, fn) { let r = 0, dist = 0; Q.forEach(q => { const t = N.brute(X, q, k).ids, g = fn(q); r += N.recall(g.ids, t); dist += g.dist || 0; }); return { recall: r / Q.length, dist: dist / Q.length }; };
+  /* a shared benchmark: 2 000 points in 16-D, 20 queries */
+  N.bench = function () {
+    if (N._b) return N._b; const X = N.make(2000, 16), Q = N.queries(X, 20), k = 10, I = N.ivfBuild(X, 32), H = N.hnswBuild(X, 8, 40), P = N.pqBuild(X, 4, 16);
+    return (N._b = { X, Q, k, I, H, P });
+  };
+  VCS.ann = N;
+})();
+
+/* ---------- LLM evaluation: golden set, normalised exact match and token F1, a biased LLM-as-judge versus human labels (agreement, Cohen's kappa), pairwise position bias and swapping, paired bootstrap confidence intervals, sample size, regression gates (VCS.leval) ---------- */
+(function () {
+  const E = {};
+  /* [category, question, reference, output of version A, output of version B, human score 1–5 for A, human score for B] */
+  E.GOLD = [
+    ['fact', 'Boiling point of water at sea level in °C?', '100', '100 °C', '100', 5, 5],
+    ['fact', 'How many sides does a hexagon have?', '6', 'six', 'A hexagon has 6 sides.', 4, 5],
+    ['fact', 'Chemical symbol for sodium?', 'Na', 'Na', 'So', 5, 1],
+    ['fact', 'Largest planet in the solar system?', 'Jupiter', 'Jupiter', 'Jupiter, by a wide margin, is the largest planet in our solar system.', 5, 5],
+    ['fact', 'Freezing point of water in °F?', '32', '0', '32 °F', 1, 5],
+    ['fact', 'How many bits are in a byte?', '8', '8 bits', '8', 5, 5],
+    ['fact', 'Speed of light in vacuum, km/s (approx.)?', '300000', '300,000 km/s', 'about 3 × 10⁵ km/s', 5, 4],
+    ['math', '17 × 3 = ?', '51', '51', '51', 5, 5],
+    ['math', '15 % of 80 = ?', '12', '12', '12.5', 5, 1],
+    ['math', 'Square root of 144?', '12', '12', '12', 5, 5],
+    ['math', '2 to the power 10?', '1024', '1024', '1000', 5, 1],
+    ['math', 'Average of 4, 8 and 12?', '8', '8', '8', 5, 5],
+    ['math', '7! / 5! = ?', '42', '42', '42', 5, 5],
+    ['math', 'Next prime after 13?', '17', '15', '17', 1, 5],
+    ['format', 'Reply with only the ISO date for 4 March 2026.', '2026-03-04', '2026-03-04', 'The ISO date is 2026-03-04.', 5, 2],
+    ['format', 'Answer yes or no: is 9 a prime number?', 'no', 'no', 'No, 9 = 3 × 3 so it is not prime.', 5, 2],
+    ['format', 'Give the hex code for pure red, nothing else.', '#ff0000', '#FF0000', '#ff0000', 5, 5],
+    ['format', 'Return the word "ok" in lower case only.', 'ok', 'OK', 'ok', 2, 5],
+    ['format', 'Reply with a single digit: 3 + 4', '7', '7', 'Seven', 5, 2],
+    ['format', 'Reply with only the unit symbol for kilogram.', 'kg', 'kg', 'kg', 5, 5]
+  ];
+  const ART = new Set(['a', 'an', 'the']);
+  E.norm = s => s.toLowerCase().replace(/(\d),(\d)/g, '$1$2').replace(/[^\p{L}\p{N}#.\s-]/gu, ' ').split(/\s+/).filter(w => w && !ART.has(w)).map(w => w.replace(/\.$/, ''));
+  E.em = (out, ref) => E.norm(out).join(' ') === E.norm(ref).join(' ') ? 1 : 0;
+  E.f1 = function (out, ref) { const o = E.norm(out), r = E.norm(ref), cnt = new Map(); r.forEach(w => cnt.set(w, (cnt.get(w) || 0) + 1)); let same = 0; o.forEach(w => { if (cnt.get(w)) { same++; cnt.set(w, cnt.get(w) - 1); } }); if (!same) return 0; const p = same / o.length, rc = same / r.length; return 2 * p * rc / (p + rc); };
+  /* a stand-in judge: reads overlap with the reference, but likes long answers (verbosity bias) and ignores format instructions */
+  E.judge = function (out, ref) { const f = E.f1(out, ref), hit = E.norm(out).includes(E.norm(ref)[0]) ? 1 : 0, words = out.split(/\s+/).length; return Math.max(1, Math.min(5, Math.round(1 + 3 * Math.max(f, hit) + (words > 6 ? 1 : 0)))); };
+  E.scores = function () { return E.GOLD.map(([cat, q, ref, a, b, ha, hb]) => ({ cat, q, ref, a, b, ha, hb, emA: E.em(a, ref), emB: E.em(b, ref), f1A: E.f1(a, ref), f1B: E.f1(b, ref), jA: E.judge(a, ref), jB: E.judge(b, ref) })); };
+  E.kappa = function (x, y) { const n = x.length, po = x.filter((v, i) => v === y[i]).length / n, px = x.filter(v => v).length / n, py = y.filter(v => v).length / n, pe = px * py + (1 - px) * (1 - py); return { po, pe, k: (po - pe) / (1 - pe) }; };
+  /* pairwise judge: prefers the clearly better answer, otherwise whichever it reads first (position bias) */
+  E.pair = (first, second, ref) => { const d = E.f1(first, ref) - E.f1(second, ref); return Math.abs(d) < 0.34 ? 'first' : d > 0 ? 'first' : 'second'; };
+  E.pairwise = function () { const S = E.scores(); let aFirst = 0, bFirst = 0, swapped = 0, ties = 0; S.forEach(s => { const w1 = E.pair(s.a, s.b, s.ref) === 'first' ? 'A' : 'B', w2 = E.pair(s.b, s.a, s.ref) === 'first' ? 'B' : 'A'; if (w1 === 'A') aFirst++; if (w2 === 'A') bFirst++; if (w1 === w2) { if (w1 === 'A') swapped++; } else ties++; }); return { n: S.length, aWhenFirst: aFirst, aWhenSecond: bFirst, consistentA: swapped, inconsistent: ties }; };
+  let seed = 17; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  E.bootstrap = function (x, y, B = 2000, s = 17) { seed = s; const n = x.length, diffs = []; for (let b = 0; b < B; b++) { let t = 0; for (let i = 0; i < n; i++) { const j = Math.floor(rnd() * n); t += x[j] - y[j]; } diffs.push(t / n); } diffs.sort((a, b) => a - b); const mean = x.reduce((a, v, i) => a + v - y[i], 0) / n; return { mean, lo: diffs[Math.floor(0.025 * B)], hi: diffs[Math.floor(0.975 * B)], diffs }; };
+  E.sampleSize = (p, delta, za = 1.96, zb = 0.8416) => Math.ceil((za + zb) ** 2 * 2 * p * (1 - p) / delta ** 2);
+  E.byCat = function (S, key) { const out = {}; S.forEach(s => { out[s.cat] = out[s.cat] || { n: 0, pass: 0 }; out[s.cat].n++; out[s.cat].pass += s[key]; }); return out; };
+  E.gate = function (S, tol = 0.1) { const a = E.byCat(S, 'emA'), b = E.byCat(S, 'emB'); return Object.keys(a).map(c => ({ cat: c, a: a[c].pass / a[c].n, b: b[c].pass / b[c].n, drop: a[c].pass / a[c].n - b[c].pass / b[c].n, fail: a[c].pass / a[c].n - b[c].pass / b[c].n > tol })); };
+  VCS.leval = E;
+})();

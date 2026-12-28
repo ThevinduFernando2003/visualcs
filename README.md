@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-349-6366f1)
+![Topics](https://img.shields.io/badge/topics-351-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **349 topics, 11 subjects, 70 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
+| 🧠 **351 topics, 11 subjects, 70 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **3664 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **3684 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
@@ -94,7 +94,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | ML in Production | [Concept Drift Detection: DDM, ADWIN, CUSUM, Page–Hinkley & PSI](topics/ai-engineering/concept-drift.html) · [MLOps: Pipelines, Feature Stores & Safe Deployment](topics/ai-engineering/mlops.html) |
 | 🧠 Artificial Intelligence | Search, Planning & Decisions | [Search Algorithms (BFS, UCS, A*)](topics/artificial-intelligence/search-algorithms.html) · [Automated Planning (STRIPS & PDDL)](topics/artificial-intelligence/ai-planning.html) · [MDPs & Value Iteration](topics/artificial-intelligence/mdp-value-iteration.html) |
 |  | Language & LLM Systems | [Embeddings & Vector Search](topics/ai-engineering/embeddings.html) · [Retrieval-Augmented Generation](topics/ai-engineering/rag.html) · [LLM Fundamentals: Tokens, Sampling, LoRA, MoE & KV Cache](topics/ai-engineering/llm-fundamentals.html) |
-|  | Adapting LLMs & Agents | [Prompting vs RAG vs Fine-Tuning & LoRA](topics/ai-engineering/finetune-rag-lora.html) · [AI Agents & Tool Calling](topics/ai-engineering/ai-agents-tool-calling.html) |
+|  | Adapting LLMs & Agents | [Prompting vs RAG vs Fine-Tuning & LoRA](topics/ai-engineering/finetune-rag-lora.html) · [AI Agents & Tool Calling](topics/ai-engineering/ai-agents-tool-calling.html) · [Vector Indexes at Scale: HNSW, IVF & Product Quantisation](topics/ai-engineering/vector-indexes-ann.html) · [Evaluating LLM Applications](topics/ai-engineering/llm-evaluation.html) |
 |  | Natural Language Processing | [NLP Foundations: Tokens, Zipf & Morphology](topics/artificial-intelligence/nlp-foundations.html) · [Edit Distance & Spelling Correction](topics/artificial-intelligence/edit-distance-spelling.html) · [N-gram Language Models](topics/artificial-intelligence/ngram-language-models.html) · [POS Tagging with HMMs & Viterbi](topics/artificial-intelligence/pos-tagging-hmm.html) · [Grammars & Parsing Natural Language](topics/artificial-intelligence/nl-grammar-parsing.html) · [PCFGs & Dependency Parsing](topics/artificial-intelligence/pcfg-dependency-parsing.html) · [Vector Semantics: PPMI, tf-idf & word2vec](topics/artificial-intelligence/vector-semantics.html) · [Contextual Embeddings, BPE & BERT](topics/artificial-intelligence/contextual-embeddings.html) · [Word Sense Disambiguation](topics/artificial-intelligence/word-sense-disambiguation.html) · [Text Classification & Sentiment](topics/artificial-intelligence/text-classification.html) · [Machine Translation & BLEU](topics/artificial-intelligence/machine-translation.html) · [Information Extraction & NLP Applications](topics/artificial-intelligence/information-extraction.html) |
 |  | Fuzzy Logic & Soft Computing | [Fuzzy Sets: Membership Functions, α-Cuts & Hedges](topics/artificial-intelligence/fuzzy-sets-membership.html) · [Fuzzy Set Operations: Complement, t-Norms & s-Norms](topics/artificial-intelligence/fuzzy-set-operations.html) · [Fuzzy Relations: Max-Min Composition, Closure & Inference](topics/artificial-intelligence/fuzzy-relations-composition.html) · [Fuzzy C-Means Clustering: Centres, Memberships & the Fuzzifier](topics/artificial-intelligence/fuzzy-c-means.html) · [Mamdani Fuzzy Inference: Rules, Aggregation & Centroid](topics/artificial-intelligence/mamdani-fuzzy-inference.html) |
 | 🖥️ Computer Systems | Digital Logic | [Combinational Logic & K-Maps](topics/computer-systems/combinational-logic.html) · [Binary Adders & 2’s Complement](topics/computer-systems/binary-adders.html) · [Latches, Flip-Flops & Counters](topics/computer-systems/sequential-logic.html) · [Build a 4-bit Nanoprocessor](topics/computer-systems/nanoprocessor.html) |

@@ -1453,5 +1453,28 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('ratios ≈ 2^exponent', [Math.abs(as.rat[2] - 3) < 0.05, Math.abs(as.rat[3] - 7) < 0.05, Math.abs(as.rat[4] - 4) < 0.01], [true, true, true]);
 }
 
+// --- Vector indexes and LLM evaluation: exact top-k recomputed independently, IVF and HNSW recall/cost sanity, PQ bytes, exact-match vectors derived by hand, F1 and kappa from their formulas, bootstrap mean and interval, sample-size formula and category gates ---
+{
+  const G = id => VCS.content[id].G().verify, AN = VCS.ann, B = AN.bench();
+  const va = G('vector-indexes-ann');
+  { const q = B.Q[0], mine = B.X.map((x, i) => [x.reduce((s, v, t) => s + (v - q[t]) ** 2, 0), i]).sort((a, b) => a[0] - b[0]).slice(0, 10).map(x => x[1]);
+    eq('ANN brute force matches an independent sort', AN.brute(B.X, q, 10).ids, mine); }
+  eq('ANN IVF lists hold every vector once', va.lists, 2000);
+  eq('ANN IVF recall and cost rise with nprobe', va.ivf.every((v, i) => !i || (v[0] >= va.ivf[i - 1][0] && v[1] > va.ivf[i - 1][1])), true);
+  eq('ANN HNSW ef 10 beats IVF nprobe 4 on recall with fewer distances', va.hn[0][0] > va.ivf[2][0] && va.hn[0][1] < va.ivf[2][1], true);
+  eq('ANN HNSW levels shrink upwards, all on level 0', [va.lv[0], va.lv.every((v, i) => !i || v < va.lv[i - 1])], [2000, true]);
+  eq('ANN PQ bytes: 16 × 4 and 4 × log2(16) / 8', va.bytes, [64, 2]);
+  eq('ANN re-ranking raises PQ recall', va.pq[1] > va.pq[0], true);
+  const le = G('llm-evaluation');
+  eq('eval exact-match totals from hand-checked items', le.em, [[0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1].reduce((a, b) => a + b, 0), [1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1].reduce((a, b) => a + b, 0)]);
+  close('eval F1 for “100 °C” vs “100” = 2·0.5·1/1.5', le.f0, 2 * 0.5 * 1 / 1.5, 1e-4);
+  close('eval κ judge from p_o, p_e', le.kj[1], (le.kj[0] - 0.665) / (1 - 0.665), 1e-3);
+  eq('eval judge agrees more than exact match', le.kj[1] > le.ke[1], true);
+  eq('eval position bias counts', le.pw, [17, 8, 9]);
+  eq('eval bootstrap mean = (14 − 10)/20 and CI spans 0', [le.bs[0], le.bs[1] < 0 && le.bs[2] > 0], [0.2, true]);
+  eq('eval sample size (1.96 + 0.8416)²·2·0.16/Δ²', le.n, [Math.ceil((1.96 + 0.8416) ** 2 * 0.32 / 0.0025), Math.ceil((1.96 + 0.8416) ** 2 * 0.32 / 0.01)]);
+  eq('eval gates fact / math / format', le.gate, [false, true, true]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

@@ -42,8 +42,8 @@ All of these are now on the site. Each line names the topic or topics that cover
 
 Ideas for the next round. Suggestions are welcome.
 
-- [ ] Vector databases at scale (HNSW, IVF-PQ, recall versus latency)
-- [ ] LLM evaluation (golden sets, LLM-as-judge, regression testing)
+- [x] Vector databases at scale (HNSW, IVF-PQ, recall versus latency): *Vector Indexes at Scale: HNSW, IVF & Product Quantisation*
+- [x] LLM evaluation (golden sets, LLM-as-judge, regression testing): *Evaluating LLM Applications*
 - [ ] Change data capture (log-based CDC, outbox pattern)
 - [ ] Probabilistic data structures for streams (Count-Min sketch, HyperLogLog)
 
