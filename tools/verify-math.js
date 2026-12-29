@@ -1974,5 +1974,53 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     eq('h matches a brute-force pair count; hill-climbing steps move one queen and never raise h; GA best fitness never drops (elitism)', [hOk, climb, ga], [true, true, true]); }
 }
 
+// --- Probabilistic AI: Q* against BFS shortest paths, Q-learning reaching the optimum, SARSA's safer path; Bayesian-network posteriors against an independent joint enumeration, variable elimination and d-separation against numeric independence on random networks, sampling accuracy; EM responsibilities, monotone log-likelihood, the k = 1 closed form and BIC ---
+{
+  const G = id => VCS.content[id].G().verify, P = VCS.pai;
+  const r = G('reinforcement-learning'), g = P.GRID;
+  { const dist = {}, key = (a, b) => a + ',' + b, q = [g.goal]; dist[key(...g.goal)] = 0;
+    while (q.length) { const [a, b] = q.shift(); for (const [da, db] of P.ACTS) { const na = a + da, nb = b + db; if (na < 0 || nb < 0 || na >= g.rows || nb >= g.cols || P.isLedge(g, na, nb) || key(na, nb) in dist) continue; dist[key(na, nb)] = dist[key(a, b)] + 1; q.push([na, nb]); } }
+    const Q = P.qStar(); let ok = true;
+    for (let a = 0; a < g.rows; a++) for (let b = 0; b < g.cols; b++) { if (P.isLedge(g, a, b) || (a === g.goal[0] && b === g.goal[1])) continue; for (let k = 0; k < 4; k++) { const m = P.move(g, [a, b], k), want = m.r + (m.done ? 0 : -dist[key(...m.s)]); if (Math.abs(Q[a * g.cols + b][k] - want) > 1e-9) ok = false; } }
+    eq('Q* from value iteration = step reward − BFS distance to the goal, for every state and action', ok, true); }
+  eq('Q* at the start: up −8, right −58 (fall), down −9, left −9', r.qs, [-8, -58, -9, -9]);
+  eq('Q-learning (seed 2) greedy path reaches the goal with the optimal return −8; SARSA −10', [r.qPath, r.qDone, r.sPath], [-8, true, -10]);
+  eq('steps beside the ledge on the greedy paths: SARSA 1, Q-learning 5', r.adj, [1, 5]);
+  { let all = true; for (let s = 1; s <= 5; s++) { const t = P.td('q', { seed: s, eps: 0.2, episodes: 1500 }); if (t.final.ret !== -8 || !t.final.done) all = false; } eq('Q-learning with ε = 0.2 learns the optimal −8 path for 5 seeds', all, true); }
+  eq('online returns over 20 seeds: SARSA better than Q-learning', r.means[1] > r.means[0], true);
+  close('mean last-100 return, Q-learning (20 seeds)', r.means[0], -17.7, 0.05); close('mean last-100 return, SARSA (20 seeds)', r.means[1], -16.07, 0.05);
+  eq('updates: Q-learning −3 → −5; TD(0) 0 → 1.75', r.upd, [-5, 1.75]);
+  close('discounted return −1, −1, −1, 10 at γ = 0.9', r.disc, -1 - 0.9 - 0.81 + 7.29, 1e-12);
+  eq('bandit: greedy regret ≫ ε-greedy; ε-greedy picks the best arm ≥ 85% late', [r.bandit[0][1] > 5 * r.bandit[1][1], r.late >= 0.85], [true, true]);
+  const b = G('bayesian-networks'), B = P.OUTAGE;
+  { const pr = (v, val, a) => { const n = B.nodes[v], p = n.cpt[n.parents.map(x => a[x] ? 'T' : 'F').join('')]; return val ? p : 1 - p; };
+    const all = []; for (let m = 0; m < 32; m++) { const a = {}; B.order.forEach((v, i) => a[v] = !!(m >> i & 1)); all.push([a, B.order.reduce((s, v) => s * pr(v, a[v], a), 1)]); }
+    const q = (x, ev) => { let num = 0, den = 0; all.forEach(([a, p]) => { if (Object.keys(ev).every(k => a[k] === ev[k])) { den += p; if (a[x]) num += p; } }); return num / den; };
+    const want = [q('Deploy', { Alert: true }), q('Deploy', { Alert: true, Tickets: true }), q('Deploy', { Alert: true, Power: true }), q('Down', { Alert: true }), q('Deploy', { Power: true })];
+    eq('posteriors match an independent 32-row joint table', b.post.map((v, i) => Math.abs(v - want[i]) < 1e-12), [true, true, true, true, true]);
+    close('sum of the joint table', all.reduce((s, [, p]) => s + p, 0), 1, 1e-12); }
+  close('P(Down) by hand', b.pDown, 0.02 * 0.1 * 0.95 + 0.02 * 0.9 * 0.9 + 0.98 * 0.1 * 0.4 + 0.98 * 0.9 * 0.01, 1e-12);
+  close('P(Alert) by hand', b.pA, b.pDown * 0.9 + (1 - b.pDown) * 0.05, 1e-12);
+  eq('posteriors rounded: 0.376, 0.609, 0.105, 0.560, 0.100; 10 parameters', [b.post.map(v => +v.toFixed(3)), b.params], [[0.376, 0.609, 0.105, 0.56, 0.1], 10]);
+  eq('d-separation answers: yes, no, yes, no, yes', b.ds, [true, false, true, false, true]);
+  { const R = P.rng(31); let ve = true, ds = true, n = 0;
+    for (let k = 0; k < 60; k++) { const bn = P.randomBN(R, 5 + Math.floor(R() * 2)), vs = bn.order;
+      const X = vs[Math.floor(R() * vs.length)], ev = {}; vs.forEach(v => { if (v !== X && R() < 0.3) ev[v] = R() < 0.5; });
+      if (P.margin(bn, ev) > 1e-12 && Math.abs(P.eliminate(bn, X, ev).p - P.enumerate(bn, X, ev).p) > 1e-9) ve = false;
+      for (let t = 0; t < 6; t++) { const x = vs[Math.floor(R() * vs.length)], y = vs[Math.floor(R() * vs.length)]; if (x === y) continue; const Z = vs.filter(v => v !== x && v !== y && R() < 0.35); n++; if (P.dsep(bn, x, y, Z) !== P.numericIndep(bn, x, y, Z)) ds = false; } }
+    eq(`60 random networks: variable elimination = enumeration; d-separation = numeric independence on ${n} queries`, [ve, ds], [true, true]); }
+  eq('sampling (10 000): rejection, likelihood weighting and Gibbs within 0.03 of the exact 0.376', b.samp.filter((v, i) => i !== 1).map(v => Math.abs(v - b.post[0]) < 0.03), [true, true, true]);
+  eq('rejection keeps ≈ N·P(Alert) samples (within 4σ)', Math.abs(b.samp[1] - 10000 * b.pA) < 4 * Math.sqrt(10000 * b.pA * (1 - b.pA)), true);
+  const m = G('gaussian-mixtures-em');
+  close('hand E-step: γ(x = 4) = e^(−0.5) / (e^(−0.5) + e^(−1.125))', m.r0[2], Math.exp(-0.5) / (Math.exp(-0.5) + Math.exp(-1.125)), 1e-12);
+  { const g1 = m.r0, N1 = g1.reduce((s, v) => s + v, 0), mu1 = P.TINY.reduce((s, x, i) => s + g1[i] * x, 0) / N1; close('hand M-step μ₁ = Σγx / Σγ', m.th1[0][1], mu1, 1e-12); eq('log-likelihood rises after one hand iteration', m.llTiny[1] > m.llTiny[0], true); }
+  eq('EM on 300 points: weights ≈ 0.6/0.4 (±0.07), means ≈ 2/6 (±0.25), σ ≈ 0.8/1.2 (±0.15)', [Math.abs(m.th[0][0] - 0.6) < 0.07, Math.abs(m.th[0][1] - 2) < 0.25, Math.abs(m.th[1][1] - 6) < 0.25, Math.abs(Math.sqrt(m.th[0][2]) - 0.8) < 0.15, Math.abs(Math.sqrt(m.th[1][2]) - 1.2) < 0.15], [true, true, true, true, true]);
+  eq('BIC chooses k = 2; ℓ increases with k', [m.bestK, m.lls.every((v, i) => !i || v >= m.lls[i - 1] - 1e-6)], [2, true]);
+  { let mono = true, sum1 = true; for (let s = 1; s <= 8; s++) { const d = P.gaussData(s, [[0.5, 0, 1], [0.3, 3, 0.5], [0.2, 7, 2]], 200); for (let k = 1; k <= 4; k++) { const e = P.em(d.x, k); e.hist.forEach((h, i) => { if (i && h.ll < e.hist[i - 1].ll - 1e-9) mono = false; }); P.eStep(d.x, e.th).forEach(r => { if (Math.abs(r.reduce((a, c) => a + c, 0) - 1) > 1e-9) sum1 = false; }); } }
+    eq('32 EM runs on random mixtures: log-likelihood never decreases; responsibilities sum to 1', [mono, sum1], [true, true]); }
+  { const x = P.DATA.x, n = x.length, mu = x.reduce((a, c) => a + c, 0) / n, v = x.reduce((a, c) => a + (c - mu) * (c - mu), 0) / n, e = P.em(x, 1); eq('k = 1: EM gives the sample mean and (biased) variance', [Math.abs(e.th[0][1] - mu) < 1e-9, Math.abs(e.th[0][2] - v) < 1e-9, e.th[0][0]], [true, true, 1]); }
+  { const x = P.DATA.x, km = P.kmeans1(x, 2), c = km.c; const g0 = x.filter(v => Math.abs(v - c[0]) <= Math.abs(v - c[1])), g1 = x.filter(v => Math.abs(v - c[0]) > Math.abs(v - c[1])); close('k-means fixed point: centre = mean of its points', c[0], g0.reduce((a, b) => a + b, 0) / g0.length, 1e-9); void g1; }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

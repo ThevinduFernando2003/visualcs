@@ -6450,3 +6450,112 @@
     MAP, COLOURS, nbrs, ac3, solve, validColouring, bruteColourable, randomGraph,
     attacks, randState, neighbourGrid, hillClimb, hillStats, randomRestart, anneal, acceptP, fitness, genetic, crossover, countQueens, START };
 })();
+/* ---- Probabilistic AI engine (VCS.pai): multi-armed bandits (greedy, ε-greedy, UCB1), a ledge grid world with exact Q* by value iteration, tabular Q-learning and SARSA with learning curves and greedy paths; Bayesian networks with exact inference by enumeration and variable elimination, prior/rejection/likelihood-weighting/Gibbs sampling and d-separation; 1-D Gaussian mixtures fitted by EM with log-likelihood tracking, k-means for comparison and BIC model selection ---- */
+(function () {
+  const VCS = window.VCS;
+  const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const argmax = a => { let b = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[b]) b = i; return b; };
+
+  // --- Bandits: Bernoulli arms ---
+  const ARMS = [0.3, 0.5, 0.55, 0.7];
+  function bandit(policy, o = {}) { const arms = o.arms || ARMS, T = o.T || 1000, runs = o.runs || 200, eps = o.eps == null ? 0.1 : o.eps, R = rng(o.seed || 1), best = Math.max(...arms), bi = arms.indexOf(best);
+    const optCurve = new Array(T).fill(0); let totReward = 0, regret = 0;
+    for (let r = 0; r < runs; r++) { const n = arms.map(() => 0), q = arms.map(() => 0);
+      for (let t = 0; t < T; t++) { let a;
+        if (policy === 'ucb') { const u = n.findIndex(x => x === 0); a = u >= 0 ? u : argmax(q.map((v, i) => v + Math.SQRT2 * Math.sqrt(Math.log(t + 1) / n[i]))); }
+        else if (policy === 'eps' && R() < eps) a = Math.floor(R() * arms.length); else a = argmax(q);
+        const rw = R() < arms[a] ? 1 : 0; n[a]++; q[a] += (rw - q[a]) / n[a]; totReward += rw; regret += best - arms[a]; if (a === bi) optCurve[t]++; } }
+    return { pctOptimal: optCurve.map(c => c / runs), meanReward: totReward / (runs * T), regret: regret / runs };
+  }
+
+  // --- Ledge grid world: 4 × 7, start bottom-left, goal bottom-right, ledge between ---
+  const GRID = { rows: 4, cols: 7, start: [3, 0], goal: [3, 6], ledge: [[3, 1], [3, 2], [3, 3], [3, 4], [3, 5]], step: -1, fall: -50 };
+  const ACTS = [[-1, 0], [0, 1], [1, 0], [0, -1]], ANAME = ['up', 'right', 'down', 'left'];
+  const isLedge = (g, r, c) => g.ledge.some(([a, b]) => a === r && b === c);
+  function move(g, s, a) { const r = Math.min(g.rows - 1, Math.max(0, s[0] + ACTS[a][0])), c = Math.min(g.cols - 1, Math.max(0, s[1] + ACTS[a][1]));
+    if (isLedge(g, r, c)) return { s: g.start.slice(), r: g.fall, done: false, fell: true }; return { s: [r, c], r: g.step, done: r === g.goal[0] && c === g.goal[1], fell: false }; }
+  const sid = (g, s) => s[0] * g.cols + s[1];
+  function qStar(g = GRID, gamma = 1) { const N = g.rows * g.cols, Q = Array.from({ length: N }, () => [0, 0, 0, 0]);
+    for (let it = 0; it < 500; it++) { let d = 0; for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) { if ((r === g.goal[0] && c === g.goal[1]) || isLedge(g, r, c)) continue; const i = sid(g, [r, c]);
+      for (let a = 0; a < 4; a++) { const m = move(g, [r, c], a), v = m.r + (m.done ? 0 : gamma * Math.max(...Q[sid(g, m.s)])); d = Math.max(d, Math.abs(v - Q[i][a])); Q[i][a] = v; } } if (d < 1e-12) break; }
+    return Q; }
+  function greedyPath(g, Q, max = 60) { let s = g.start.slice(); const path = [s.slice()]; let ret = 0, fell = 0; for (let k = 0; k < max; k++) { const a = argmax(Q[sid(g, s)]), m = move(g, s, a); ret += m.r; if (m.fell) fell++; s = m.s; path.push(s.slice()); if (m.done) return { path, ret, done: true, fell }; } return { path, ret, done: false, fell }; }
+  function td(method, o = {}) { const g = o.grid || GRID, eps = o.eps == null ? 0.1 : o.eps, alpha = o.alpha || 0.5, gamma = o.gamma == null ? 1 : o.gamma, E = o.episodes || 500, R = rng(o.seed || 1), N = g.rows * g.cols;
+    const Q = Array.from({ length: N }, () => [0, 0, 0, 0]), returns = [], falls = [], snaps = {}; const want = new Set(o.snap || [10, 50, 500]);
+    const pick = s => R() < eps ? Math.floor(R() * 4) : argmax(Q[sid(g, s)]);
+    for (let e = 1; e <= E; e++) { let s = g.start.slice(), a = pick(s), G = 0, f = 0;
+      for (let k = 0; k < 1000; k++) { const m = move(g, s, a), i = sid(g, s), j = sid(g, m.s); G += m.r; if (m.fell) f++;
+        if (method === 'q') { const target = m.r + (m.done ? 0 : gamma * Math.max(...Q[j])); Q[i][a] += alpha * (target - Q[i][a]); s = m.s; if (m.done) break; a = pick(s); }
+        else { const a2 = pick(m.s), target = m.r + (m.done ? 0 : gamma * Q[j][a2]); Q[i][a] += alpha * (target - Q[i][a]); s = m.s; a = a2; if (m.done) break; } }
+      returns.push(G); falls.push(f); if (want.has(e)) snaps[e] = greedyPath(g, Q); }
+    return { Q, returns, falls, snaps, final: greedyPath(g, Q) };
+  }
+  const avg = (a, from, to) => { const s = a.slice(from, to); return s.reduce((x, y) => x + y, 0) / s.length; };
+  const tdUpdate = (v, r, gamma, vNext, alpha) => v + alpha * (r + gamma * vNext - v);
+  const discounted = (rs, gamma) => rs.reduce((s, r, k) => s + Math.pow(gamma, k) * r, 0);
+
+  // --- Bayesian networks over Boolean variables: cpt[key of parent values] = P(var = true | parents) ---
+  const OUTAGE = { order: ['Power', 'Deploy', 'Down', 'Alert', 'Tickets'],
+    nodes: { Power: { parents: [], cpt: { '': 0.02 } }, Deploy: { parents: [], cpt: { '': 0.1 } }, Down: { parents: ['Power', 'Deploy'], cpt: { TT: 0.95, TF: 0.9, FT: 0.4, FF: 0.01 } }, Alert: { parents: ['Down'], cpt: { T: 0.9, F: 0.05 } }, Tickets: { parents: ['Down'], cpt: { T: 0.7, F: 0.02 } } } };
+  const pk = (bn, v, asg) => bn.nodes[v].parents.map(p => asg[p] ? 'T' : 'F').join('');
+  const pv = (bn, v, val, asg) => { const p = bn.nodes[v].cpt[pk(bn, v, asg)]; return val ? p : 1 - p; };
+  function joint(bn, asg) { return bn.order.reduce((s, v) => s * pv(bn, v, asg[v], asg), 1); }
+  function enumerate(bn, X, ev) { // P(X = true | ev), with the count of joint terms summed
+    const hidden = bn.order.filter(v => v !== X && !(v in ev)); let pt = 0, pf = 0, terms = 0;
+    for (let m = 0; m < (1 << hidden.length); m++) { const a = Object.assign({}, ev); hidden.forEach((h, i) => a[h] = !!(m >> i & 1)); a[X] = true; pt += joint(bn, a); a[X] = false; pf += joint(bn, a); terms += 2; }
+    return { p: pt / (pt + pf), terms, pe: pt + pf };
+  }
+  // factors: {vars: [...], t: Map(key bits → value)}
+  function cptFactor(bn, v, ev) { const vars = [v, ...bn.nodes[v].parents].filter(x => !(x in ev)), t = new Map();
+    for (let m = 0; m < (1 << vars.length); m++) { const a = Object.assign({}, ev); vars.forEach((x, i) => a[x] = !!(m >> i & 1)); t.set(m, pv(bn, v, a[v], a)); } return { vars, t }; }
+  function multiply(f, g) { const vars = [...new Set([...f.vars, ...g.vars])], t = new Map();
+    for (let m = 0; m < (1 << vars.length); m++) { const a = {}; vars.forEach((x, i) => a[x] = m >> i & 1); const kf = f.vars.reduce((s, x, i) => s | (a[x] << i), 0), kg = g.vars.reduce((s, x, i) => s | (a[x] << i), 0); t.set(m, f.t.get(kf) * g.t.get(kg)); } return { vars, t }; }
+  function sumOut(f, x) { const vars = f.vars.filter(v => v !== x), t = new Map(), xi = f.vars.indexOf(x);
+    for (let m = 0; m < (1 << vars.length); m++) { let s = 0; for (const b of [0, 1]) { let k = 0, j = 0; f.vars.forEach((v, i) => { const bit = i === xi ? b : (m >> j++ & 1); k |= bit << i; }); s += f.t.get(k); } t.set(m, s); } return { vars, t }; }
+  function eliminate(bn, X, ev, order) { let fs = bn.order.map(v => cptFactor(bn, v, ev)); const elim = order || bn.order.filter(v => v !== X && !(v in ev)), sizes = [];
+    for (const h of elim) { const use = fs.filter(f => f.vars.includes(h)); if (!use.length) continue; fs = fs.filter(f => !f.vars.includes(h)); const prod = use.reduce(multiply); sizes.push(prod.vars.length); fs.push(sumOut(prod, h)); }
+    const fin = fs.reduce(multiply), xi = fin.vars.indexOf(X); let pt = 0, pf = 0; fin.t.forEach((val, k) => { if (k >> xi & 1) pt += val; else pf += val; }); return { p: pt / (pt + pf), maxFactor: Math.max(0, ...sizes) }; }
+  function sampleOne(bn, R, fixed) { const a = {}; let w = 1; for (const v of bn.order) { const p = pv(bn, v, true, a); if (fixed && v in fixed) { a[v] = fixed[v]; w *= fixed[v] ? p : 1 - p; } else a[v] = R() < p; } return { a, w }; }
+  function prior(bn, N, seed = 1) { const R = rng(seed); return Array.from({ length: N }, () => sampleOne(bn, R).a); }
+  function rejection(bn, X, ev, N, seed = 1) { const R = rng(seed); let kept = 0, xt = 0; const curve = [];
+    for (let i = 1; i <= N; i++) { const a = sampleOne(bn, R).a; if (Object.keys(ev).every(k => a[k] === ev[k])) { kept++; if (a[X]) xt++; } if (i % Math.max(1, N / 50) === 0) curve.push([i, kept ? xt / kept : null]); } return { p: kept ? xt / kept : null, kept, curve }; }
+  function likelihood(bn, X, ev, N, seed = 1) { const R = rng(seed); let wt = 0, ws = 0; const curve = [];
+    for (let i = 1; i <= N; i++) { const { a, w } = sampleOne(bn, R, ev); ws += w; if (a[X]) wt += w; if (i % Math.max(1, N / 50) === 0) curve.push([i, wt / ws]); } return { p: wt / ws, curve }; }
+  function gibbs(bn, X, ev, N, seed = 1, burn = 500) { const R = rng(seed), free = bn.order.filter(v => !(v in ev)), a = Object.assign({}, ev); free.forEach(v => a[v] = R() < 0.5); let xt = 0, cnt = 0; const curve = [];
+    for (let i = 1; i <= N + burn; i++) { for (const v of free) { a[v] = true; const jt = joint(bn, a); a[v] = false; const jf = joint(bn, a); a[v] = R() < jt / (jt + jf); }
+      if (i > burn) { cnt++; if (a[X]) xt++; if (cnt % Math.max(1, N / 50) === 0) curve.push([cnt, xt / cnt]); } } return { p: xt / cnt, curve }; }
+  // d-separation by the moralised ancestral graph
+  function dsep(bn, X, Y, Z) { const anc = new Set(), stack = [X, Y, ...Z]; while (stack.length) { const v = stack.pop(); if (anc.has(v)) continue; anc.add(v); bn.nodes[v].parents.forEach(p => stack.push(p)); }
+    const adj = {}; anc.forEach(v => adj[v] = new Set()); anc.forEach(v => { const ps = bn.nodes[v].parents; ps.forEach(p => { adj[v].add(p); adj[p].add(v); }); ps.forEach(p => ps.forEach(q => { if (p !== q) adj[p].add(q); })); });
+    const blocked = new Set(Z), seen = new Set([X]), q = [X]; while (q.length) { const v = q.shift(); if (v === Y) return false; adj[v].forEach(u => { if (!seen.has(u) && !blocked.has(u)) { seen.add(u); q.push(u); } }); } return true; }
+  function numericIndep(bn, X, Y, Z) { const others = bn.order; let ok = true;
+    for (let m = 0; m < (1 << Z.length); m++) { const ez = {}; Z.forEach((z, i) => ez[z] = !!(m >> i & 1));
+      const pz = margin(bn, ez); if (pz < 1e-15) continue;
+      for (const x of [true, false]) for (const y of [true, false]) { const pxyz = margin(bn, Object.assign({ [X]: x, [Y]: y }, ez)), pxz = margin(bn, Object.assign({ [X]: x }, ez)), pyz = margin(bn, Object.assign({ [Y]: y }, ez)); if (Math.abs(pxyz / pz - (pxz / pz) * (pyz / pz)) > 1e-9) ok = false; } }
+    return ok; void others; }
+  function margin(bn, ev) { const hidden = bn.order.filter(v => !(v in ev)); let s = 0; for (let m = 0; m < (1 << hidden.length); m++) { const a = Object.assign({}, ev); hidden.forEach((h, i) => a[h] = !!(m >> i & 1)); s += joint(bn, a); } return s; }
+  function randomBN(R, n = 5) { const order = Array.from({ length: n }, (_, i) => 'V' + i), nodes = {}; order.forEach((v, i) => { const parents = order.slice(0, i).filter(() => R() < 0.4).slice(0, 3), cpt = {}; for (let m = 0; m < (1 << parents.length); m++) cpt[parents.map((_, j) => (m >> j & 1) ? 'T' : 'F').join('')] = 0.05 + 0.9 * R(); nodes[v] = { parents, cpt }; }); return { order, nodes }; }
+  const paramCount = bn => bn.order.reduce((s, v) => s + Object.keys(bn.nodes[v].cpt).length, 0);
+
+  // --- 1-D Gaussian mixtures and EM ---
+  const normal = (x, m, v) => Math.exp(-((x - m) * (x - m)) / (2 * v)) / Math.sqrt(2 * Math.PI * v);
+  function gaussData(seed = 5, comps = [[0.6, 2, 0.8], [0.4, 6, 1.2]], n = 300) { const R = rng(seed), out = [], lab = [];
+    for (let i = 0; i < n; i++) { let u = R(), k = 0; while (k < comps.length - 1 && u > comps[k][0]) { u -= comps[k][0]; k++; } const z = Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()); out.push(comps[k][1] + comps[k][2] * z); lab.push(k); } return { x: out, lab }; }
+  const DATA = gaussData();
+  const loglik = (x, th) => x.reduce((s, xi) => s + Math.log(th.reduce((t, [w, m, v]) => t + w * normal(xi, m, v), 0)), 0);
+  function initTheta(x, k) { const s = x.slice().sort((a, b) => a - b), n = s.length, mean = s.reduce((a, b) => a + b, 0) / n, v = s.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n;
+    return Array.from({ length: k }, (_, j) => [1 / k, s[Math.floor((j + 0.5) * n / k)], v]); }
+  function eStep(x, th) { return x.map(xi => { const p = th.map(([w, m, v]) => w * normal(xi, m, v)), s = p.reduce((a, b) => a + b, 0); return p.map(q => q / s); }); }
+  function mStep(x, R, minVar = 1e-3) { const k = R[0].length, n = x.length; return Array.from({ length: k }, (_, j) => { const Nj = R.reduce((s, r) => s + r[j], 0), m = R.reduce((s, r, i) => s + r[j] * x[i], 0) / Nj, v = Math.max(minVar, R.reduce((s, r, i) => s + r[j] * (x[i] - m) * (x[i] - m), 0) / Nj); return [Nj / n, m, v]; }); }
+  function em(x, k, o = {}) { let th = o.init ? o.init.map(t => t.slice()) : initTheta(x, k); const hist = [{ th: th.map(t => t.slice()), ll: loglik(x, th) }]; const maxIt = o.maxIt || 300, tol = o.tol || 1e-8;
+    for (let it = 1; it <= maxIt; it++) { const R = eStep(x, th); th = mStep(x, R); const ll = loglik(x, th); hist.push({ th: th.map(t => t.slice()), ll }); if (Math.abs(ll - hist[hist.length - 2].ll) < tol) break; }
+    return { th, ll: hist[hist.length - 1].ll, its: hist.length - 1, hist };
+  }
+  const bic = (ll, k, n) => -2 * ll + (3 * k - 1) * Math.log(n);
+  function kmeans1(x, k, init) { let c = init ? init.slice() : initTheta(x, k).map(t => t[1]), its = 0; for (; its < 100; its++) { const g = c.map(() => []); x.forEach(xi => { let b = 0; c.forEach((cj, j) => { if (Math.abs(xi - cj) < Math.abs(xi - c[b])) b = j; }); g[b].push(xi); }); const n = g.map((gi, j) => gi.length ? gi.reduce((a, b) => a + b, 0) / gi.length : c[j]); if (n.every((v, j) => Math.abs(v - c[j]) < 1e-12)) break; c = n; } return { c, its }; }
+  const TINY = [1, 2, 4, 5, 7, 8], TINY_INIT = [[0.5, 2, 4], [0.5, 7, 4]];
+
+  VCS.pai = { rng, argmax, ARMS, bandit, GRID, ACTS, ANAME, isLedge, move, qStar, greedyPath, td, avg, tdUpdate, discounted,
+    OUTAGE, joint, enumerate, eliminate, prior, rejection, likelihood, gibbs, dsep, numericIndep, margin, randomBN, paramCount,
+    normal, gaussData, DATA, loglik, initTheta, eStep, mStep, em, bic, kmeans1, TINY, TINY_INIT };
+})();

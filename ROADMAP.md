@@ -1,6 +1,6 @@
 # Roadmap
 
-VisualCS now has **399 topics** across 12 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
+VisualCS now has **402 topics** across 12 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
 
 Want to help? Pick an item, open an issue with the **New topic** template, and see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -60,7 +60,7 @@ Checked against the topic lists of widely used DSA, computer-science and web tut
 - [x] Databases: SQL fundamentals and window functions; relational algebra and query optimisation; isolation levels and MVCC; LSM trees and compaction
 - [x] Operating systems: processes and threads; disk scheduling; file systems
 - [x] Networks: TCP and UDP; DHCP, ARP and NAT
-- [ ] AI: adversarial search; reinforcement learning; local search and genetic algorithms; constraint satisfaction; Bayesian networks; Gaussian mixtures and EM
+- [x] AI: adversarial search; reinforcement learning; local search and genetic algorithms; constraint satisfaction; Bayesian networks; Gaussian mixtures and EM
 - [ ] Programming: object-oriented programming; memory, pointers and garbage collection; regular expressions; the Linux shell; NumPy and pandas vectorisation; Kubernetes
 
 ## Platform
