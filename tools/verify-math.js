@@ -2078,5 +2078,60 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { let threw = 0; ['(ab', 'a)', '*a', '[ab'].forEach(p => { try { P.parse(p); } catch (e) { threw++; } }); eq('malformed patterns are rejected by the parser', threw, 4); }
 }
 
+// --- Programming tools: shell pipelines against direct computation, pipefail, && / || truth table, glob translation against an independent matcher, permission round trips; broadcasting against the stated rule and a naive implementation, strides and views, reductions, summation error; groupby, merge and pivot against brute force; scheduler feasibility and argmax, rolling-update invariants, the HPA formula, Service selection ---
+{
+  const G = id => VCS.content[id].G().verify, P = VCS.prgb;
+  const sh = G('linux-shell');
+  { const paths = P.LOG.filter(l => l.split(' ')[3] === '500').map(l => l.split(' ')[2]), cnt = {}; paths.forEach(p => cnt[p] = (cnt[p] || 0) + 1);
+    const want = Object.entries(cnt).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1)).slice(0, 3).map(([p, c]) => c + ' ' + p);
+    eq('pipeline grep 500 | cut | sort | uniq -c | sort -rn | head = direct count of failing paths', sh.out, want); }
+  eq('stage line counts 6 6 6 3 3 3', sh.counts, [6, 6, 6, 3, 3, 3]);
+  eq('grep with no match | wc -l: status 0, with pipefail 1', sh.st, [0, 1]);
+  { let ok = true; for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) { const r = P.andOr([['a', a], '&&', ['b', b], '||', ['c', c]]); const wantRan = ['a'].concat(a === 0 ? ['b'] : []).concat((a === 0 ? b : a) !== 0 ? ['c'] : []); const wantSt = (a === 0 ? b : a) !== 0 ? c : 0; if (JSON.stringify(r.ran) !== JSON.stringify(wantRan) || r.status !== wantSt) ok = false; }
+    eq('a && b || c over all 8 status combinations (left to right, equal precedence)', ok, true); }
+  { const rnd = (() => { let s = 7; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })(); let ok = true; const al = 'ab.c1';
+    for (let t = 0; t < 3000; t++) { const n = Array.from({ length: Math.floor(rnd() * 6) }, () => al[Math.floor(rnd() * al.length)]).join(''), pp = Array.from({ length: 1 + Math.floor(rnd() * 4) }, () => ['*', '?', 'a', 'b', '.', '[ab]', '[!a]', '[a-c]', '1'][Math.floor(rnd() * 9)]).join('');
+      if (P.globRe(pp).test(n) !== P.globRec(pp, n)) ok = false; }
+    eq('glob → regex translation agrees with an independent recursive matcher on 3000 cases', ok, true); }
+  eq('globs: *.log, data?.csv, report-202[56].csv, .*', sh.globs.map(g => g[1]), [['app.log', 'error.log'], ['data1.csv', 'data2.csv'], ['report-2025.csv', 'report-2026.csv'], ['.env', '.hidden.log']]);
+  { let ok = true; for (let m = 0; m < 512; m++) if (P.permOct(P.permStr(m)) !== m) ok = false; eq('permission string ↔ octal round trip for all 512 modes', ok, true); }
+  eq('754 → rwxr-xr--, rw-r----- → 640, umask 022 → 644 / 755', sh.perm, ['rwxr-xr--', 0o640, 0o644, 0o755]);
+
+  const np = G('numpy-pandas-vectorisation');
+  eq('float64 (4, 3) strides (24, 8); transpose (8, 24); X[:, 1] = 4 6 8 2', [np.strides, np.tstr, np.col], [[24, 8], [8, 24], [4, 6, 8, 2]]);
+  eq('column sums 20 20 24; centred columns sum to 0', [np.s, [0, 1, 2].map(j => np.C.reduce((a, r) => a + r[j], 0))], [[20, 20, 24], [0, 0, 0]]);
+  eq('outer product (3, 1) × (1, 4)', np.outer, [[10, 20, 30, 40], [20, 40, 60, 80], [30, 60, 90, 120]]);
+  eq('(4, 3) with (4,) fails; (4, 1) gives (4, 3)', [np.err, np.fix], [true, [4, 3]]);
+  { const rnd = (() => { let s = 3; return () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648; })(); let ok = true, both = 0;
+    for (let t = 0; t < 400; t++) { const da = 1 + Math.floor(rnd() * 3), db = 1 + Math.floor(rnd() * 3), sa = Array.from({ length: da }, () => [1, 2, 3][Math.floor(rnd() * 3)]), sb = Array.from({ length: db }, () => [1, 2, 3][Math.floor(rnd() * 3)]);
+      const want = (() => { const n = Math.max(da, db), o = []; for (let i = 0; i < n; i++) { const x = sa[da - n + i] ?? 1, y = sb[db - n + i] ?? 1; if (x !== y && x !== 1 && y !== 1) return null; o.push(Math.max(x, y)); } return o; })();
+      if (JSON.stringify(P.bShape(sa, sb)) !== JSON.stringify(want)) ok = false;
+      if (want) { both++; const A = P.nd(sa, i => i * 3 + 1), B = P.nd(sb, i => i * 7 - 2), r = P.bop(A, B, (x, y) => x * 10 + y); if (JSON.stringify(r.data) !== JSON.stringify(P.bopNaive(A, B, (x, y) => x * 10 + y))) ok = false;
+        if (P.bView(A, want).strides.some((s, k) => { const src = sa[k - (want.length - da)]; return (src === undefined || src === 1) && want[k] > 1 && s !== 0; })) ok = false; } }
+    eq('random shapes: result shape follows the rule, stride-0 broadcast equals the naive index rule, stretched axes have stride 0', [ok, both > 100], [true, true]); }
+  eq('summation 0.1 × 10⁶: naive error ≈ 1.33e-6, pairwise and compensated 0', [Math.abs(np.sm[0] - 1.3329e-6) < 1e-9, np.sm[1], np.sm[2]], [true, 0, 0]);
+  { const by = {}; P.SALES.forEach(r => by[r.region] = (by[r.region] || 0) + r.units); eq('groupby units = brute-force dict totals, keys sorted', np.g, Object.keys(by).sort().map(k => [k, by[k]])); }
+  eq('revenue by region East 596, North 666, South 975', np.rev, [['East', 596], ['North', 666], ['South', 975]]);
+  eq('left merge 8 rows, 2 with NaN manager; inner 6; outer 9', [np.lm, P.merge(P.SALES, P.MANAGERS, 'region').length, P.merge(P.SALES, P.MANAGERS, 'region', 'outer').length], [[8, 2], 6, 9]);
+  { const pv = P.pivot(P.SALES, 'region', 'product', 'units'); let ok = true; pv.index.forEach((a, i) => pv.columns.forEach((b, j) => { const v = P.SALES.filter(r => r.region === a && r.product === b).reduce((s, r) => s + r.units, 0); if ((pv.values[i][j] ?? 0) !== v) ok = false; })); eq('pivot_table cells = filtered sums; total 460', [ok, pv.values.flat().reduce((s, v) => s + (v || 0), 0)], [true, 460]); }
+
+  const k = G('kubernetes');
+  eq('placements: api-1 b, api-2 a, db-0 b, worker-1 c, worker-2 a, cache-0 a, batch-1 Pending', k.nodes, ['node-b', 'node-a', 'node-b', 'node-c', 'node-a', 'node-a', null]);
+  { const used = Object.fromEntries(P.NODES.map(n => [n.name, { cpu: 0, mem: 0 }])); let ok = true;
+    P.schedule(P.NODES, P.PODS).forEach((l, i) => { const p = P.PODS[i], feas = P.NODES.filter(n => used[n.name].cpu + p.cpu <= n.cpu && used[n.name].mem + p.mem <= n.mem).map(n => n.name);
+      if (JSON.stringify(feas) !== JSON.stringify(l.feasible)) ok = false; if (l.node) { if (l.scores.find(s => s[0] === l.node)[1] !== Math.max(...l.scores.map(s => s[1]))) ok = false; used[l.node].cpu += p.cpu; used[l.node].mem += p.mem; } else if (feas.length) ok = false;
+      Object.values(used).forEach((u, j) => { if (u.cpu > P.NODES[j].cpu || u.mem > P.NODES[j].mem) ok = false; }); });
+    eq('scheduler: feasible set = nodes with room, binds the max score, never over-commits requests', ok, true); }
+  eq('free CPU after scheduling 1000 / 1000 / 500 m (2500 in total, none ≥ 2500)', k.free, [1000, 1000, 500]);
+  eq('rollout n = 4: surge 1, unavailable 1, (peak, old, new, ready, available) per round', [k.surge, k.ro], [[1, 1], [[4, 4, 0, 0, 4], [5, 3, 1, 0, 3], [5, 2, 2, 1, 3], [5, 1, 3, 2, 3], [5, 0, 4, 3, 3], [4, 0, 4, 4, 4]]]);
+  { let ok = true; for (let n = 1; n <= 20; n++) for (const [sp, up] of [[25, 25], [0, 25], [25, 0], [50, 50], [100, 0]]) { const s = P.pctUp(sp, n), u = P.pctDown(up, n); if (!s && !u) continue; const r = P.rolling(n, sp, up), L = r.steps[r.steps.length - 1];
+      if (r.steps.some(x => x.peak > n + s || x.avail < n - u)) ok = false; if (L.old !== 0 || L.newReady !== n) ok = false; if (r.steps.length > 2 * n + 3) ok = false; }
+    eq('rolling updates for n = 1…20 and 5 policies: Pods ≤ n + surge, ready ≥ n − unavailable, always complete', ok, true); }
+  eq('surge rounds up, unavailable rounds down: 25% of 10 → 3 and 2', [P.pctUp(25, 10), P.pctDown(25, 10)], [3, 2]);
+  eq('HPA: 4@90/60 → 6, 4@63/60 → 4 (tolerance), 4@20/60 → 2, 3@300/50 → 10 (max)', k.hpa, [6, 4, 2, 10]);
+  eq('HPA 8 Pods at 30% vs 60% → 4; 5 Pods at 45% vs 50% → 5', [P.hpa(8, 30, 60), P.hpa(5, 45, 50)], [4, 5]);
+  eq('Service endpoints: app=web → 3 ready incl. canary; with tier=front → 2', k.ep, [['web-7f9c-a', 'web-7f9c-b', 'web-canary'], ['web-7f9c-a', 'web-7f9c-b']]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

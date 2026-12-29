@@ -6667,3 +6667,121 @@
     factFrames, allocator, fragStats, ALLOC_SEQ, runAlloc, HEAP, reachable, refcount, markSweep, cheney, randomHeap,
     parse, thompson, nfaRun, backtrack, redos, randomRegex, randomStr, matchOne, astSize };
 })();
+
+/* ---- Programming tools engine (VCS.prgb): a mini shell with text pipelines (grep, cut, sort, uniq, wc, head, tail, tr), exit statuses with && / || and pipefail, glob matching, permission bits and umask; NumPy-style strided arrays with broadcasting by zero strides, views versus copies, reductions and float summation error; pandas-style groupby, merge and pivot; a Kubernetes scheduler (filter and score), Deployment rolling updates with maxSurge / maxUnavailable, the HPA formula and Service endpoint selection ---- */
+(function () {
+  const VCS = window.VCS;
+
+  // ---------- Shell ----------
+  const LOG = ['2026-12-01T09:00:01 GET /api/orders 200 41ms', '2026-12-01T09:00:02 POST /login 200 120ms', '2026-12-01T09:00:04 GET /api/cart 500 950ms', '2026-12-01T09:00:05 GET /api/orders 500 1012ms', '2026-12-01T09:00:07 GET /api/users 404 12ms', '2026-12-01T09:00:08 GET /api/orders 200 38ms', '2026-12-01T09:00:10 POST /api/cart 500 870ms', '2026-12-01T09:00:11 GET /api/orders 500 990ms', '2026-12-01T09:00:13 POST /login 401 25ms', '2026-12-01T09:00:14 GET /api/cart 200 55ms', '2026-12-01T09:00:16 GET /api/orders 500 1100ms', '2026-12-01T09:00:17 GET /api/users 500 760ms'];
+  const cLess = (a, b) => a < b ? -1 : a > b ? 1 : 0; // byte order, as with LC_ALL=C
+  const numPrefix = s => { const m = /^\s*(-?\d+(\.\d+)?)/.exec(s); return m ? parseFloat(m[1]) : 0; };
+  function runCmd(argv, lines) { const [c, ...a] = argv, flag = f => a.includes(f), opt = f => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : null; };
+    switch (c) {
+      case 'cat': return { out: lines, status: 0 };
+      case 'grep': { const pat = a.filter((x, i) => !x.startsWith('-') && !(i && a[i - 1] === '-e'))[0], re = new RegExp(pat, flag('-i') ? 'i' : ''), inv = flag('-v'), out = lines.filter(l => re.test(l) !== inv); return { out: flag('-c') ? [String(out.length)] : out, status: out.length ? 0 : 1 }; }
+      case 'cut': { const d = opt('-d') || '\t', fs = opt('-f').split(',').map(Number); return { out: lines.map(l => { const p = l.split(d); return fs.map(k => p[k - 1] ?? '').join(d); }), status: 0 }; }
+      case 'sort': { const n = flag('-n') || flag('-rn') || flag('-nr'), r = flag('-r') || flag('-rn') || flag('-nr'), k = opt('-k'), key = l => k ? (l.trim().split(/\s+/)[Number(k) - 1] || '') : l;
+        const out = lines.slice().sort((x, y) => { let v = n ? numPrefix(key(x)) - numPrefix(key(y)) : 0; if (!v) v = cLess(n ? x : key(x), n ? y : key(y)); return r ? -v : v; }); return { out, status: 0 }; }
+      case 'uniq': { const out = []; let prev = null, cnt = 0; const flush = () => { if (prev !== null) out.push(flag('-c') ? String(cnt).padStart(7) + ' ' + prev : prev); };
+        lines.forEach(l => { if (l === prev) cnt++; else { flush(); prev = l; cnt = 1; } }); flush(); return { out, status: 0 }; }
+      case 'wc': return { out: [String(lines.length)], status: 0 };
+      case 'head': return { out: lines.slice(0, Number(opt('-n') || 10)), status: 0 };
+      case 'tail': return { out: lines.slice(-Number(opt('-n') || 10)), status: 0 };
+      case 'tr': { const [x, y] = a; return { out: lines.map(l => l.split('').map(ch => { const i = x.indexOf(ch); return i < 0 ? ch : y[Math.min(i, y.length - 1)]; }).join('')), status: 0 }; }
+      case 'false': return { out: [], status: 1 };
+      case 'true': return { out: lines, status: 0 };
+    } throw new Error('unknown command ' + c);
+  }
+  function pipeline(cmds, input = LOG, pipefail = false) { let cur = input; const stages = [];
+    cmds.forEach(cmd => { const r = runCmd(cmd, cur); stages.push({ cmd: cmd.join(' '), out: r.out, status: r.status }); cur = r.out; });
+    const last = stages[stages.length - 1].status, fail = stages.map(s => s.status).filter(s => s).pop() || 0;
+    return { stages, out: cur, status: pipefail ? fail : last };
+  }
+  // a && b || c — left to right, equal precedence; items: [name, status]
+  function andOr(items) { let status = null; const ran = []; let op = null;
+    items.forEach(it => { if (it === '&&' || it === '||') { op = it; return; }
+      if (op === null || (op === '&&' && status === 0) || (op === '||' && status !== 0)) { ran.push(it[0]); status = it[1]; } });
+    return { ran, status }; }
+  // globbing: * ? [set] [!set]; a leading dot must be matched explicitly
+  function globRe(p) { let s = '^'; for (let i = 0; i < p.length; i++) { const c = p[i]; if (c === '*') s += '[^/]*'; else if (c === '?') s += '[^/]'; else if (c === '[') { const j = p.indexOf(']', i + 2); let body = p.slice(i + 1, j); if (body[0] === '!') body = '^' + body.slice(1); s += '[' + body.replace(/\\/g, '\\\\') + ']'; i = j; } else s += c.replace(/[.+^${}()|\\]/g, '\\$&'); } return new RegExp(s + '$'); }
+  const glob = (p, names) => names.filter(n => (n[0] !== '.' || p[0] === '.') && globRe(p).test(n)).sort(cLess);
+  function globRec(p, n) { // independent recursive matcher for checking
+    if (!p.length) return !n.length; const c = p[0];
+    if (c === '*') return globRec(p.slice(1), n) || (n.length > 0 && n[0] !== '/' && globRec(p, n.slice(1)));
+    if (!n.length) return false;
+    if (c === '?') return n[0] !== '/' && globRec(p.slice(1), n.slice(1));
+    if (c === '[') { const j = p.indexOf(']', 2); let body = p.slice(1, j), neg = false; if (body[0] === '!') { neg = true; body = body.slice(1); } let hit = false; for (let k = 0; k < body.length; k++) { if (body[k + 1] === '-' && k + 2 < body.length) { if (n[0] >= body[k] && n[0] <= body[k + 2]) hit = true; k += 2; } else if (body[k] === n[0]) hit = true; } return hit !== neg && globRec(p.slice(j + 1), n.slice(1)); }
+    return c === n[0] && globRec(p.slice(1), n.slice(1)); }
+  const FILES = ['app.log', 'app.log.1', 'error.log', 'notes.txt', 'report-2026.csv', 'report-2025.csv', 'run.sh', '.env', '.hidden.log', 'data1.csv', 'data2.csv', 'data10.csv'];
+  const RWX = 'rwx';
+  const permStr = o => [6, 3, 0].map(sh => [4, 2, 1].map((b, k) => (o >> sh) & b ? RWX[k] : '-').join('')).join('');
+  const permOct = s => [0, 3, 6].reduce((acc, i) => acc * 8 + (s[i] !== '-' ? 4 : 0) + (s[i + 1] !== '-' ? 2 : 0) + (s[i + 2] !== '-' ? 1 : 0), 0);
+  const umask = (m, dir) => (dir ? 0o777 : 0o666) & ~m;
+  const oct = n => n.toString(8).padStart(3, '0');
+
+  // ---------- NumPy-style arrays ----------
+  const prod = s => s.reduce((a, b) => a * b, 1);
+  const cStrides = (shape, item = 8) => { const st = Array(shape.length); let acc = item; for (let i = shape.length - 1; i >= 0; i--) { st[i] = acc; acc *= shape[i]; } return st; };
+  const nd = (shape, fn) => ({ shape: shape.slice(), strides: cStrides(shape, 1), offset: 0, data: Array.from({ length: prod(shape) }, (_, i) => fn ? fn(i) : 0) });
+  const at = (A, idx) => A.data[A.offset + idx.reduce((s, x, k) => s + x * A.strides[k], 0)];
+  const transpose = A => ({ shape: A.shape.slice().reverse(), strides: A.strides.slice().reverse(), offset: A.offset, data: A.data });
+  const isC = A => JSON.stringify(A.strides) === JSON.stringify(cStrides(A.shape, 1));
+  const sliceCol = (A, j) => ({ shape: [A.shape[0]], strides: [A.strides[0]], offset: A.offset + j * A.strides[1], data: A.data }); // a view
+  function bShape(a, b) { const n = Math.max(a.length, b.length), out = []; for (let i = 1; i <= n; i++) { const x = a[a.length - i] ?? 1, y = b[b.length - i] ?? 1; if (x !== y && x !== 1 && y !== 1) return null; out.unshift(Math.max(x, y)); } return out; }
+  function bView(A, shape) { const k = shape.length - A.shape.length; return { shape: shape.slice(), offset: A.offset, data: A.data, strides: shape.map((s, i) => i < k ? 0 : A.shape[i - k] === 1 && s !== 1 ? 0 : A.strides[i - k]) }; } // broadcast = stride 0
+  function idxIter(shape, f) { const n = prod(shape), idx = Array(shape.length).fill(0); for (let c = 0; c < n; c++) { f(idx.slice()); for (let d = shape.length - 1; d >= 0; d--) { if (++idx[d] < shape[d]) break; idx[d] = 0; } } }
+  function bop(A, B, op) { const sh = bShape(A.shape, B.shape); if (!sh) throw new Error(`operands could not be broadcast together with shapes (${A.shape}) (${B.shape})`); const a = bView(A, sh), b = bView(B, sh), out = []; idxIter(sh, ix => out.push(op(at(a, ix), at(b, ix)))); return { shape: sh, strides: cStrides(sh, 1), offset: 0, data: out }; }
+  function bopNaive(A, B, op) { // the rule stated directly: align right; size-1 or missing axes repeat
+    const sh = bShape(A.shape, B.shape), out = []; if (!sh) return null;
+    idxIter(sh, ix => { const pick = X => X.shape.map((s, k) => s === 1 ? 0 : ix[ix.length - X.shape.length + k]); out.push(op(at(A, pick(A)), at(B, pick(B)))); }); return out; }
+  function reduce(A, axis, f = (x, y) => x + y, init = 0) { const sh = A.shape.filter((_, k) => k !== axis), out = []; idxIter(sh.length ? sh : [1], ix => { let acc = init; for (let t = 0; t < A.shape[axis]; t++) { const full = sh.length ? ix.slice() : []; full.splice(axis, 0, t); acc = f(acc, at(A, full)); } out.push(acc); }); return { shape: sh, data: out }; }
+  const toNested = A => { const go = (d, pre) => d === A.shape.length ? at(A, pre) : Array.from({ length: A.shape[d] }, (_, i) => go(d + 1, pre.concat(i))); return go(0, []); };
+  function sums(n = 1e6, v = 0.1) { let naive = 0; for (let i = 0; i < n; i++) naive += v;
+    const pw = (lo, hi) => { if (hi - lo <= 8) { let s = 0; for (let i = lo; i < hi; i++) s += v; return s; } const m = (lo + hi) >> 1; return pw(lo, m) + pw(m, hi); };
+    let s = 0, c = 0; for (let i = 0; i < n; i++) { const y = v - c, t = s + y; c = (t - s) - y; s = t; }
+    return { exact: n * v, naive, pairwise: pw(0, n), kahan: s }; }
+
+  // ---------- pandas-style frames ----------
+  const SALES = [{ region: 'North', product: 'pens', units: 120, price: 1.5 }, { region: 'South', product: 'pens', units: 80, price: 1.5 }, { region: 'North', product: 'books', units: 30, price: 12 }, { region: 'East', product: 'pens', units: 60, price: 1.6 }, { region: 'South', product: 'books', units: 45, price: 11 }, { region: 'North', product: 'pens', units: 90, price: 1.4 }, { region: 'East', product: 'bags', units: 20, price: 25 }, { region: 'South', product: 'bags', units: 15, price: 24 }];
+  const MANAGERS = [{ region: 'North', manager: 'M-01' }, { region: 'South', manager: 'M-02' }, { region: 'West', manager: 'M-03' }];
+  function groupby(rows, key, col, agg) { const g = new Map(); rows.forEach(r => { const k = r[key]; if (!g.has(k)) g.set(k, []); g.get(k).push(r[col]); });
+    const f = { sum: v => v.reduce((a, b) => a + b, 0), mean: v => v.reduce((a, b) => a + b, 0) / v.length, count: v => v.length, max: v => Math.max(...v), min: v => Math.min(...v) }[agg];
+    return [...g.keys()].sort(cLess).map(k => [k, f(g.get(k))]); } // pandas sorts group keys by default
+  function merge(L, R, on, how = 'inner') { const out = [], rk = R.map(r => r[on]);
+    L.forEach(l => { const ms = R.filter(r => r[on] === l[on]); if (ms.length) ms.forEach(r => out.push(Object.assign({}, l, r))); else if (how === 'left' || how === 'outer') { const fill = {}; Object.keys(R[0]).forEach(c => { if (c !== on) fill[c] = null; }); out.push(Object.assign({}, l, fill)); } });
+    if (how === 'outer') R.forEach(r => { if (!L.some(l => l[on] === r[on])) { const fill = {}; Object.keys(L[0]).forEach(c => { if (c !== on) fill[c] = null; }); out.push(Object.assign(fill, r)); } });
+    return out; }
+  function pivot(rows, idx, col, val, agg = 'sum') { const R = [...new Set(rows.map(r => r[idx]))].sort(cLess), C = [...new Set(rows.map(r => r[col]))].sort(cLess);
+    return { index: R, columns: C, values: R.map(a => C.map(b => { const v = rows.filter(r => r[idx] === a && r[col] === b).map(r => r[val]); return v.length ? (agg === 'sum' ? v.reduce((x, y) => x + y, 0) : v.length) : null; })) }; }
+
+  // ---------- Kubernetes ----------
+  const NODES = [{ name: 'node-a', cpu: 4000, mem: 8192 }, { name: 'node-b', cpu: 4000, mem: 16384 }, { name: 'node-c', cpu: 2000, mem: 4096 }];
+  const PODS = [{ name: 'api-1', cpu: 1000, mem: 2048 }, { name: 'api-2', cpu: 1000, mem: 2048 }, { name: 'db-0', cpu: 2000, mem: 8192 }, { name: 'worker-1', cpu: 1500, mem: 512 }, { name: 'worker-2', cpu: 1500, mem: 512 }, { name: 'cache-0', cpu: 500, mem: 4096 }, { name: 'batch-1', cpu: 2500, mem: 2048 }];
+  function schedule(nodes, pods, strategy = 'least') { const used = Object.fromEntries(nodes.map(n => [n.name, { cpu: 0, mem: 0 }])), log = [];
+    pods.forEach(p => { const fit = nodes.filter(n => used[n.name].cpu + p.cpu <= n.cpu && used[n.name].mem + p.mem <= n.mem);
+      const score = n => { const fc = (n.cpu - used[n.name].cpu - p.cpu) / n.cpu, fm = (n.mem - used[n.name].mem - p.mem) / n.mem, least = (fc + fm) / 2 * 100; return Math.round(strategy === 'least' ? least : 100 - least); };
+      const scores = fit.map(n => [n.name, score(n)]); let best = null; scores.forEach(s => { if (!best || s[1] > best[1]) best = s; });
+      if (best) { used[best[0]].cpu += p.cpu; used[best[0]].mem += p.mem; }
+      log.push({ pod: p.name, feasible: fit.map(n => n.name), scores, node: best ? best[0] : null, used: JSON.parse(JSON.stringify(used)) }); });
+    return log; }
+  const pctUp = (p, n) => Math.ceil(p * n / 100), pctDown = (p, n) => Math.floor(p * n / 100);
+  function rolling(replicas = 4, surgePct = 25, unavailPct = 25) { const surge = pctUp(surgePct, replicas), unav = pctDown(unavailPct, replicas); if (!surge && !unav) throw new Error('maxSurge and maxUnavailable cannot both be 0');
+    let old = replicas, oldReady = replicas, nw = 0, newReady = 0; const steps = [{ t: 0, create: 0, kill: 0, peak: old, old, nw, newReady, total: old, avail: old }];
+    for (let t = 0; t < 50 && (old > 0 || newReady < replicas); t++) {
+      const create = Math.max(0, Math.min(replicas + surge - (old + nw), replicas - nw)); nw += create; const peak = old + nw;
+      const kill = Math.max(0, Math.min(old, (oldReady + newReady) - (replicas - unav))); old -= kill; oldReady -= kill;
+      steps.push({ t: t + 1, create, kill, peak, old, nw, newReady, total: old + nw, avail: oldReady + newReady });
+      newReady = nw; // pods created this round pass their readiness probe by the next round
+    }
+    steps.push({ t: steps.length, create: 0, kill: 0, peak: old + nw, old, nw, newReady, total: old + nw, avail: oldReady + newReady });
+    return { surge, unav, steps }; }
+  function hpa(current, metric, target, min = 1, max = 10, tol = 0.1) { const ratio = metric / target; if (Math.abs(ratio - 1) <= tol) return current; return Math.min(max, Math.max(min, Math.ceil(current * ratio))); }
+  const CLUSTER = [{ name: 'web-7f9c-a', labels: { app: 'web', tier: 'front' }, ready: true }, { name: 'web-7f9c-b', labels: { app: 'web', tier: 'front' }, ready: true }, { name: 'web-7f9c-c', labels: { app: 'web', tier: 'front' }, ready: false }, { name: 'api-5d2e-a', labels: { app: 'api', tier: 'back' }, ready: true }, { name: 'web-canary', labels: { app: 'web', track: 'canary' }, ready: true }];
+  const endpoints = (pods, sel) => pods.filter(p => p.ready && Object.entries(sel).every(([k, v]) => p.labels[k] === v)).map(p => p.name);
+  function reconcile(desired, running) { const d = desired - running; return d > 0 ? { create: d, delete: 0 } : { create: 0, delete: -d }; }
+
+  VCS.prgb = { LOG, runCmd, pipeline, andOr, globRe, glob, globRec, FILES, permStr, permOct, umask, oct, cLess,
+    prod, cStrides, nd, at, transpose, isC, sliceCol, bShape, bView, bop, bopNaive, reduce, toNested, idxIter, sums,
+    SALES, MANAGERS, groupby, merge, pivot, NODES, PODS, schedule, rolling, pctUp, pctDown, hpa, CLUSTER, endpoints, reconcile };
+})();
