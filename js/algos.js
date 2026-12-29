@@ -6302,3 +6302,151 @@
 
   VCS.tnet = { inetSum, checksum, ip2w, bytes2w, udpChecksum, UDP_EX, TCP_HDR, UDP_HDR, tcpRun, throughput, bdp, udpRun, LAN, dhcpRun, arpRun, nat, FLOWS, natDemo };
 })();
+/* ---- Search and constraints engine (VCS.srch): game-tree minimax and alpha-beta with a step trace, move ordering and the Knuth–Moore best case, exact tic-tac-toe solving, expectimax and UCB1; CSP backtracking with MRV, degree and LCV heuristics, forward checking, MAC and AC-3; 8-queens local search (steepest-ascent hill climbing, sideways moves, random restarts, simulated annealing) and a genetic algorithm ---- */
+(function () {
+  const VCS = window.VCS;
+  const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  // --- Game trees: a node is a number (leaf utility for MAX) or an array of children ---
+  const LEAVES = [2, 6, 4, 2, 6, 8, 3, 8, 4, 2, 8, 4, 1, 7, 6, 8, 9, 2, 6, 5, 2, 1, 7, 7, 3, 3, 4];
+  function build(leaves, b) { let lvl = leaves.slice(); while (lvl.length > 1) { const up = []; for (let i = 0; i < lvl.length; i += b) up.push(lvl.slice(i, i + b)); lvl = up; } return lvl[0]; }
+  const TREE = build(LEAVES, 3);
+  function minimax(n, max = true) { if (typeof n === 'number') return n; const v = n.map(c => minimax(c, !max)); return max ? Math.max(...v) : Math.min(...v); }
+  // alpha-beta with a log of every visit; path = list of child indexes from the root
+  function alphabeta(root, max = true) {
+    const log = [], pruned = []; let leaves = 0;
+    function ab(n, path, a, b, mx) {
+      if (typeof n === 'number') { leaves++; log.push({ type: 'leaf', path, v: n, a, b }); return n; }
+      let v = mx ? -Infinity : Infinity;
+      for (let i = 0; i < n.length; i++) {
+        const cv = ab(n[i], path.concat(i), a, b, !mx);
+        if (mx) { v = Math.max(v, cv); a = Math.max(a, v); } else { v = Math.min(v, cv); b = Math.min(b, v); }
+        if (a >= b) { for (let j = i + 1; j < n.length; j++) pruned.push(path.concat(j)); log.push({ type: 'cut', path, v, a, b, cut: n.length - 1 - i }); break; }
+      }
+      log.push({ type: 'value', path, v, a, b }); return v;
+    }
+    const value = ab(root, [], -Infinity, Infinity, max);
+    return { value, leaves, log, pruned };
+  }
+  // reorder children best-first (or worst-first) by their true minimax value
+  function order(n, mode = 'best', max = true) {
+    if (typeof n === 'number') return n;
+    const kids = n.map(c => order(c, mode, !max)), val = kids.map(c => minimax(c, !max)), idx = kids.map((_, i) => i);
+    const best = (i, j) => max ? val[j] - val[i] : val[i] - val[j];
+    idx.sort((i, j) => mode === 'best' ? best(i, j) : -best(i, j) || 0);
+    return idx.map(i => kids[i]);
+  }
+  const knuthMoore = (b, d) => Math.pow(b, Math.ceil(d / 2)) + Math.pow(b, Math.floor(d / 2)) - 1;
+  function randomTree(R, b, d, lo = 0, hi = 20) { return d === 0 ? lo + Math.floor(R() * (hi - lo + 1)) : Array.from({ length: b }, () => randomTree(R, b, d - 1, lo, hi)); }
+
+  // --- Tic-tac-toe solved exactly: X = +1, O = −1 ---
+  const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+  const winner = b => { for (const [p, q, r] of LINES) if (b[p] && b[p] === b[q] && b[p] === b[r]) return b[p]; return 0; };
+  function tttCount() { // games (leaves), nodes (all positions in the full tree incl. root) and outcome counts
+    const b = Array(9).fill(0); let games = 0, nodes = 0; const out = { X: 0, O: 0, draw: 0 };
+    (function go(turn, k) { nodes++; const w = winner(b); if (w || k === 9) { games++; out[w === 1 ? 'X' : w === -1 ? 'O' : 'draw']++; return; } for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = turn; go(-turn, k + 1); b[i] = 0; } })(1, 0);
+    return { games, nodes, out };
+  }
+  function tttSolve(prune) { // value of the empty board and nodes visited by minimax or alpha-beta
+    const b = Array(9).fill(0); let nodes = 0;
+    function go(turn, k, a, be) { nodes++; const w = winner(b); if (w) return w; if (k === 9) return 0;
+      let v = turn === 1 ? -2 : 2;
+      for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = turn; const c = go(-turn, k + 1, a, be); b[i] = 0;
+        if (turn === 1) { v = Math.max(v, c); a = Math.max(a, v); } else { v = Math.min(v, c); be = Math.min(be, v); }
+        if (prune && a >= be) break; }
+      return v; }
+    const value = go(1, 0, -2, 2); return { value, nodes };
+  }
+  function tttBest(board, turn) { // best move for `turn` on a board (array of 9 in {1,−1,0}) with its value
+    const b = board.slice(); let best = null, bv = turn === 1 ? -2 : 2;
+    const go = (t, a, be) => { const w = winner(b); if (w) return w; if (!b.includes(0)) return 0; let v = t === 1 ? -2 : 2; for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = t; const c = go(-t, a, be); b[i] = 0; if (t === 1) { v = Math.max(v, c); a = Math.max(a, v); } else { v = Math.min(v, c); be = Math.min(be, v); } if (a >= be) break; } return v; };
+    for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = turn; const v = go(-turn, -2, 2); b[i] = 0; if (turn === 1 ? v > bv : v < bv) { bv = v; best = i; } }
+    return { move: best, value: bv };
+  }
+  // expectimax: {max:[...]}, {min:[...]}, {chance:[[p, node], ...]} or a number
+  function expectimax(n) { if (typeof n === 'number') return n; if (n.max) return Math.max(...n.max.map(expectimax)); if (n.min) return Math.min(...n.min.map(expectimax)); return n.chance.reduce((s, [p, c]) => s + p * expectimax(c), 0); }
+  const EXPECT = { max: [{ chance: [[0.5, 10], [0.5, 0]] }, { chance: [[0.9, 4], [0.1, 6]] }] }; // risky 5 vs safe 4.2
+  const EXPECT_MM = { max: [{ min: [10, 0] }, { min: [4, 6] }] };
+  const ucb1 = (w, n, N, c = Math.SQRT2) => n === 0 ? Infinity : w / n + c * Math.sqrt(Math.log(N) / n);
+
+  // --- CSP: binary "different" constraints (map / graph colouring) ---
+  const MAP = { vars: ['N', 'S', 'E', 'NE', 'W', 'SW', 'C'], edges: [['N', 'NE'], ['N', 'W'], ['N', 'C'], ['NE', 'C'], ['NE', 'E'], ['W', 'C'], ['W', 'SW'], ['C', 'E'], ['C', 'SW'], ['C', 'S'], ['E', 'S'], ['SW', 'S']] };
+  const COLOURS = ['red', 'green', 'blue', 'yellow'];
+  function nbrs(csp) { const m = {}; csp.vars.forEach(v => m[v] = []); csp.edges.forEach(([a, b]) => { m[a].push(b); m[b].push(a); }); return m; }
+  function ac3(csp, dom, queue) { // dom: {var: [values]} copied; returns {ok, dom, log}
+    const N = nbrs(csp), D = {}; Object.keys(dom).forEach(k => D[k] = dom[k].slice()); const log = [];
+    const Q = queue ? queue.slice() : csp.edges.flatMap(([a, b]) => [[a, b], [b, a]]);
+    while (Q.length) { const [x, y] = Q.shift(); const before = D[x].length; D[x] = D[x].filter(vx => D[y].some(vy => vy !== vx));
+      if (D[x].length < before) { log.push({ arc: [x, y], removed: before - D[x].length, left: D[x].slice() }); if (!D[x].length) return { ok: false, dom: D, log }; N[x].forEach(z => { if (z !== y) Q.push([z, x]); }); } }
+    return { ok: true, dom: D, log };
+  }
+  function solve(csp, k = 3, opt = {}) { // opt: {inference: 'none'|'fc'|'mac', mrv, degree, lcv}
+    const N = nbrs(csp), vals = COLOURS.slice(0, k), asg = {}, trace = []; let assigns = 0, backtracks = 0;
+    let dom = {}; csp.vars.forEach(v => dom[v] = vals.slice());
+    const consistent = (v, x) => N[v].every(u => asg[u] === undefined || asg[u] !== x);
+    const pick = () => { let un = csp.vars.filter(v => asg[v] === undefined); if (opt.mrv) { const m = Math.min(...un.map(v => dom[v].length)); un = un.filter(v => dom[v].length === m); }
+      if (opt.degree) { const dg = v => N[v].filter(u => asg[u] === undefined).length, m = Math.max(...un.map(dg)); un = un.filter(v => dg(v) === m); } return un[0]; };
+    const valueOrder = v => { const d = dom[v].slice(); if (!opt.lcv) return d; const cost = x => N[v].filter(u => asg[u] === undefined && dom[u].includes(x)).length; return d.map((x, i) => [x, i]).sort((p, q) => cost(p[0]) - cost(q[0]) || p[1] - q[1]).map(p => p[0]); };
+    function bt() {
+      if (csp.vars.every(v => asg[v] !== undefined)) return true;
+      const v = pick();
+      for (const x of valueOrder(v)) {
+        if (opt.inference === 'none' || !opt.inference) { if (!consistent(v, x)) continue; }
+        asg[v] = x; assigns++; const saved = dom; dom = {}; Object.keys(saved).forEach(u => dom[u] = saved[u].slice()); dom[v] = [x];
+        let ok = true;
+        if (opt.inference === 'fc') { for (const u of N[v]) if (asg[u] === undefined) { dom[u] = dom[u].filter(y => y !== x); if (!dom[u].length) ok = false; } }
+        if (ok && opt.inference === 'mac') { const r = ac3(csp, dom, N[v].filter(u => asg[u] === undefined).map(u => [u, v])); ok = r.ok; dom = r.dom; }
+        trace.push({ v, x, ok, dom: JSON.parse(JSON.stringify(dom)) });
+        if (ok && bt()) return true;
+        delete asg[v]; dom = saved; backtracks++;
+      }
+      return false;
+    }
+    const found = bt();
+    return { found, solution: found ? Object.assign({}, asg) : null, assigns, backtracks, trace };
+  }
+  const validColouring = (csp, s) => !!s && csp.vars.every(v => s[v] !== undefined) && csp.edges.every(([a, b]) => s[a] !== s[b]);
+  function bruteColourable(csp, k) { const n = csp.vars.length, idx = {}; csp.vars.forEach((v, i) => idx[v] = i); const c = Array(n).fill(0);
+    for (let t = 0; t < Math.pow(k, n); t++) { let r = t; for (let i = 0; i < n; i++) { c[i] = r % k; r = Math.floor(r / k); } if (csp.edges.every(([a, b]) => c[idx[a]] !== c[idx[b]])) return true; } return false; }
+  function randomGraph(R, n, p) { const vars = Array.from({ length: n }, (_, i) => 'v' + i), edges = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (R() < p) edges.push([vars[i], vars[j]]); return { vars, edges }; }
+
+  // --- 8-queens local search: state[c] = row of the queen in column c ---
+  function attacks(s) { let h = 0; for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) if (s[i] === s[j] || Math.abs(s[i] - s[j]) === j - i) h++; return h; }
+  const randState = (R, n = 8) => Array.from({ length: n }, () => Math.floor(R() * n));
+  function neighbourGrid(s) { const n = s.length; return Array.from({ length: n }, (_, c) => Array.from({ length: n }, (_, r) => { if (s[c] === r) return null; const t = s.slice(); t[c] = r; return attacks(t); })); }
+  function hillClimb(s0, R, sideways = 0) { // steepest ascent on h; ties broken at random; sideways moves when the best equals the current h
+    let s = s0.slice(), h = attacks(s), side = 0; const path = [{ s: s.slice(), h }];
+    while (h > 0) { const g = neighbourGrid(s); let best = Infinity, cand = [];
+      g.forEach((col, c) => col.forEach((v, r) => { if (v === null) return; if (v < best) { best = v; cand = [[c, r]]; } else if (v === best) cand.push([c, r]); }));
+      if (best > h || (best === h && side >= sideways)) break;
+      side = best === h ? side + 1 : 0; const [c, r] = cand[Math.floor(R() * cand.length)]; s[c] = r; h = best; path.push({ s: s.slice(), h, move: [c, r] }); }
+    return { s, h, solved: h === 0, steps: path.length - 1, path };
+  }
+  function hillStats(trials = 1000, sideways = 0, seed = 1) { const R = rng(seed); let solved = 0, stepsOk = 0, stepsFail = 0;
+    for (let t = 0; t < trials; t++) { const r = hillClimb(randState(R), R, sideways); if (r.solved) { solved++; stepsOk += r.steps; } else stepsFail += r.steps; }
+    return { trials, solved, rate: solved / trials, avgOk: solved ? stepsOk / solved : 0, avgFail: trials - solved ? stepsFail / (trials - solved) : 0 };
+  }
+  function randomRestart(seed = 1, sideways = 0) { const R = rng(seed); let restarts = 0, steps = 0; for (;;) { const r = hillClimb(randState(R), R, sideways); steps += r.steps; if (r.solved) return { restarts, steps, s: r.s }; restarts++; } }
+  function anneal(s0, seed = 1, o = {}) { const R = rng(seed), T0 = o.T0 || 2, a = o.alpha || 0.995, maxIt = o.maxIt || 5000; let s = s0.slice(), h = attacks(s), T = T0; const curve = [[0, h, T]]; let uphill = 0;
+    for (let k = 1; k <= maxIt && h > 0; k++) { const c = Math.floor(R() * s.length); let r = Math.floor(R() * (s.length - 1)); if (r >= s[c]) r++; const t = s.slice(); t[c] = r; const ht = attacks(t), d = ht - h;
+      if (d <= 0 || R() < Math.exp(-d / T)) { if (d > 0) uphill++; s = t; h = ht; } T *= a; if (k % 10 === 0 || h === 0) curve.push([k, h, T]); }
+    return { s, h, solved: h === 0, its: curve[curve.length - 1][0], curve, uphill };
+  }
+  const acceptP = (d, T) => d <= 0 ? 1 : Math.exp(-d / T);
+  const fitness = s => 28 - attacks(s); // non-attacking pairs for 8 queens (C(8,2) = 28)
+  function genetic(seed = 1, o = {}) { const R = rng(seed), P = o.pop || 60, pm = o.pm == null ? 0.3 : o.pm, maxG = o.maxGen || 500; let pop = Array.from({ length: P }, () => randState(R)); const hist = [];
+    for (let g = 0; g <= maxG; g++) { const f = pop.map(fitness), bi = f.indexOf(Math.max(...f)); hist.push({ g, best: f[bi], mean: f.reduce((x, y) => x + y, 0) / P, s: pop[bi].slice() }); if (f[bi] === 28) break;
+      const tot = f.reduce((x, y) => x + y, 0), sel = () => { let r = R() * tot; for (let i = 0; i < P; i++) { r -= f[i]; if (r <= 0) return pop[i]; } return pop[P - 1]; };
+      const next = [pop[bi].slice()]; // elitism: keep the best
+      while (next.length < P) { const a = sel(), b = sel(), cut = 1 + Math.floor(R() * 7), child = a.slice(0, cut).concat(b.slice(cut)); if (R() < pm) child[Math.floor(R() * 8)] = Math.floor(R() * 8); next.push(child); }
+      pop = next; }
+    return { hist, solved: hist[hist.length - 1].best === 28, gens: hist[hist.length - 1].g, best: hist[hist.length - 1].s };
+  }
+  const crossover = (a, b, cut) => [a.slice(0, cut).concat(b.slice(cut)), b.slice(0, cut).concat(a.slice(cut))];
+  function countQueens(n = 8) { let c = 0; const col = [], d1 = [], d2 = []; (function go(r) { if (r === n) { c++; return; } for (let k = 0; k < n; k++) if (!col[k] && !d1[r + k] && !d2[r - k + n]) { col[k] = d1[r + k] = d2[r - k + n] = 1; go(r + 1); col[k] = d1[r + k] = d2[r - k + n] = 0; } })(0); return c; }
+  const START = [3, 6, 2, 3, 2, 5, 6, 3]; // a fixed 8-queens start with h = 13
+
+  VCS.srch = { rng, LEAVES, TREE, build, minimax, alphabeta, order, knuthMoore, randomTree, winner, tttCount, tttSolve, tttBest, expectimax, EXPECT, EXPECT_MM, ucb1,
+    MAP, COLOURS, nbrs, ac3, solve, validColouring, bruteColourable, randomGraph,
+    attacks, randState, neighbourGrid, hillClimb, hillStats, randomRestart, anneal, acceptP, fitness, genetic, crossover, countQueens, START };
+})();

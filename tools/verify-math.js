@@ -1926,5 +1926,53 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     eq('40 random NAT runs: one stable public port per inside socket, ports unique, every reply maps back, unmapped dropped', ok, true); }
 }
 
+// --- AI search: minimax and alpha-beta on random trees, the Knuth–Moore best case with distinct leaves, tic-tac-toe counts and values against an independent negamax, CSP solvers against brute force with MAC ⊆ FC ⊆ plain node counts, 8-queens h against brute force, local-search invariants and the 92 solutions ---
+{
+  const G = id => VCS.content[id].G().verify, A = VCS.srch;
+  const a = G('adversarial-search');
+  eq('demo tree: MIN values 6, 7, 4 and root 7; alpha-beta agrees', [a.mins, a.root, a.abv], [[6, 7, 4], 7, 7]);
+  eq('leaves evaluated: given 17, best-first 11 (= Knuth–Moore), worst-first 27', [a.leaves, a.km], [[17, 11, 27], 11]);
+  eq('cuts in the given order', a.cuts, [[[0, 1], 1], [[0, 2], 1], [[1, 2], 2], [[2], 2]]);
+  { const R = A.rng(21); let same = true, km = true, bound = true;
+    for (let k = 0; k < 300; k++) { const b = 2 + Math.floor(R() * 3), d = 2 + Math.floor(R() * 4), T = A.randomTree(R, b, d, -9, 9), r = A.alphabeta(T); if (r.value !== A.minimax(T)) same = false; if (r.leaves > Math.pow(b, d)) bound = false;
+      const n = Math.pow(b, d), perm = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+      const D = A.build(perm, b), best = A.alphabeta(A.order(D, 'best')); if (best.leaves !== A.knuthMoore(b, d) || best.value !== A.minimax(D)) km = false; }
+    eq('300 random trees: alpha-beta value = minimax, leaves ≤ bᵈ; with distinct leaves and perfect ordering, leaves = b^⌈d/2⌉ + b^⌊d/2⌋ − 1', [same, bound, km], [true, true, true]); }
+  eq('tic-tac-toe: 255 168 games, 549 946 nodes, X 131 184, O 77 904, draws 46 080', a.ttt, [255168, 549946, 131184, 77904, 46080]);
+  eq('tic-tac-toe value 0 by minimax and alpha-beta', [a.tttv[0], a.tttv[1]], [0, 0]);
+  { const R = A.rng(4); let ok = true; const neg = (b, t) => { const w = A.winner(b); if (w) return w * t; if (!b.includes(0)) return 0; let v = -2; for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = t; v = Math.max(v, -neg(b, -t)); b[i] = 0; } return v; };
+    for (let k = 0; k < 40; k++) { const b = Array(9).fill(0); let t = 1; const m = Math.floor(R() * 5); for (let j = 0; j < m; j++) { const e = b.map((v, i) => v ? -1 : i).filter(i => i >= 0); b[e[Math.floor(R() * e.length)]] = t; t = -t; } if (A.winner(b)) continue; const r = A.tttBest(b, t); if (r.value !== neg(b.slice(), t) * t) ok = false; }
+    eq('40 random tic-tac-toe positions: alpha-beta best-move value = independent negamax', ok, true); }
+  eq('expectimax risky 5 vs minimax safe 4', a.exp, [5, 4]);
+  close('UCB1(6, 10, 30) = 0.6 + √2·√(ln 30 / 10)', a.ucb, 0.6 + Math.SQRT2 * Math.sqrt(Math.log(30) / 10), 1e-12);
+  const c = G('constraint-satisfaction');
+  eq('map, 3 colours: [found, assignments, backtracks] plain / FC / MAC / FC+MRV+degree+LCV', c.counts, [[true, 20, 13], [true, 12, 5], [true, 10, 3], [true, 7, 0]]);
+  eq('first dead end of plain backtracking', c.first, ['N=red', 'S=red', 'E=green', 'NE=blue', 'W=green', 'SW=blue']);
+  eq('forward checking rejects NE = blue (C wiped out)', c.fc, [['N', 'red', true], ['S', 'red', true], ['E', 'green', true], ['NE', 'blue', false]]);
+  eq('heuristic solution is a valid colouring with C first', [A.validColouring(A.MAP, c.sol), c.sol.C], [true, 'red']);
+  eq('AC-3 after C = red: 6 revisions, rim domains {green, blue}', [c.ac[0], c.ac[1], A.MAP.vars.filter(v => v !== 'C').every(v => JSON.stringify(c.ac[2][v]) === '["green","blue"]')], [true, 6, true]);
+  eq('2 colours: no solution; 4 colours: no backtracking', [c.two, c.four], [false, [true, 0]]);
+  { const R = A.rng(8); let agree = true, valid = true, nest = true;
+    for (let k = 0; k < 150; k++) { const n = 4 + Math.floor(R() * 5), g = A.randomGraph(R, n, 0.3 + R() * 0.4), K = 2 + Math.floor(R() * 3), truth = A.bruteColourable(g, K);
+      const rs = [{}, { inference: 'fc' }, { inference: 'mac' }, { inference: 'mac', mrv: true, degree: true, lcv: true }].map(o => A.solve(g, K, o));
+      rs.forEach(r => { if (r.found !== truth) agree = false; if (r.found && !A.validColouring(g, r.solution)) valid = false; });
+      if (!(rs[2].assigns <= rs[1].assigns && rs[1].assigns <= rs[0].assigns)) nest = false; }
+    eq('150 random graphs: every solver agrees with brute force, solutions valid, nodes MAC ≤ FC ≤ plain', [agree, valid, nest], [true, true, true]); }
+  { const R = A.rng(6); let ok = true; for (let k = 0; k < 40; k++) { const n = 4 + Math.floor(R() * 3), g = A.randomGraph(R, n, 0.5), d = {}; g.vars.forEach(v => d[v] = ['a', 'b', 'c'].filter(() => R() < 0.8)); const r = A.ac3(g, d);
+      if (r.ok) g.edges.forEach(([x, y]) => { [[x, y], [y, x]].forEach(([p, q]) => { if (r.dom[p].some(vp => !r.dom[q].some(vq => vq !== vp))) ok = false; }); }); g.vars.forEach(v => { if (r.dom[v].some(x => !d[v].includes(x))) ok = false; }); }
+    eq('AC-3 on random problems: result is arc consistent and only removes values', ok, true); }
+  const l = G('local-search-genetic-algorithms');
+  eq('start h = 13; best neighbour 8; climb 13 → 8 → 5 → 3 → 2 → 1, stuck', [l.h0, l.bestN, l.path, l.stuck], [13, 8, [13, 8, 5, 3, 2, 1], [false, 1]]);
+  eq('1 000 starts solved: 135 plain, 951 with 100 sideways moves', l.rates, [135, 951]);
+  eq('sideways 37 steps; annealing solves at 432 with 40 uphill; GA generation 36 with a true solution; 9 of 10 seeds', [l.sw, l.an, l.ga, l.gaBest, l.seeds], [[true, 37], [true, 432, 40], [true, 36], 0, 9]);
+  eq('N-queens solution counts n = 4…8', [4, 5, 6, 7, 8].map(n => A.countQueens(n)), [2, 10, 4, 40, 92]);
+  close('annealing acceptance e^(−1/2)', l.p[0], Math.exp(-0.5), 1e-12);
+  { const R = A.rng(15); let hOk = true, climb = true, ga = true;
+    for (let k = 0; k < 200; k++) { const s = A.randState(R); let h = 0; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (i < j && (s[i] === s[j] || s[i] - s[j] === j - i || s[j] - s[i] === j - i)) h++; if (A.attacks(s) !== h) hOk = false;
+      const r = A.hillClimb(s, R, 20); r.path.forEach((p, i) => { if (i && (p.h > r.path[i - 1].h || p.s.filter((v, c) => v !== r.path[i - 1].s[c]).length !== 1 || A.attacks(p.s) !== p.h)) climb = false; }); }
+    for (let sd = 1; sd <= 5; sd++) { const g = A.genetic(sd, { maxGen: 80 }); g.hist.forEach((q, i) => { if (i && q.best < g.hist[i - 1].best) ga = false; if (A.fitness(q.s) !== q.best) ga = false; }); }
+    eq('h matches a brute-force pair count; hill-climbing steps move one queen and never raise h; GA best fitness never drops (elitism)', [hOk, climb, ga], [true, true, true]); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
