@@ -1,6 +1,6 @@
 # Roadmap
 
-VisualCS now has **383 topics** across 12 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
+VisualCS now has **387 topics** across 12 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
 
 Want to help? Pick an item, open an issue with the **New topic** template, and see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -56,7 +56,7 @@ Checked against the topic lists of widely used DSA, computer-science and web tut
 - [x] Algorithm techniques: binary search; two pointers, sliding windows and prefix sums; backtracking; greedy algorithms and Huffman coding; bit manipulation; string matching (KMP, Rabin–Karp, Z); number-theory algorithms; Fenwick trees and sparse tables; computational geometry → *Algorithm Techniques* area (9 topics)
 - [x] Security: symmetric encryption and modes; public-key cryptography; hashing, MACs and password storage; TLS and certificates; web application attacks; authentication and OAuth; network security → new Security & Cryptography subject: symmetric-encryption, public-key-cryptography, hashing-macs-passwords, tls-certificates, web-application-security, authentication-oauth, network-security
 - [x] System design: caching; load balancing and consistent hashing; message queues; rate limiting and backpressure; API design; replication and sharding; consensus with Raft
-- [ ] Web fundamentals: HTML and the DOM; CSS layout; the JavaScript event loop; HTTP in depth
+- [x] Web fundamentals: HTML and the DOM; CSS layout; the JavaScript event loop; HTTP in depth
 - [ ] Databases: SQL fundamentals and window functions; relational algebra and query optimisation; isolation levels and MVCC; LSM trees and compaction
 - [ ] Operating systems: processes and threads; disk scheduling; file systems
 - [ ] Networks: TCP and UDP; DHCP, ARP and NAT

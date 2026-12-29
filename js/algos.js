@@ -5731,3 +5731,206 @@
 
   VCS.sdb = { METHODS, retryPost, paginate, etag, etagSim, condGet, readSeq, commitLatency, atRisk, NEW_ORDERS, BOUNDS, rangeShard, hashShard, shardLoad, rangeQueryShards, modMoves, partitionMoves, SCRIPT, raft, commitIndexFor, tolerate };
 })();
+/* ---- Web platform engine (VCS.web): an HTML tokenizer and tree builder with the standard error-recovery rules (void elements, implied </p> and </li>, stray </p>), DOM event dispatch through capture, target and bubble phases with stopPropagation, classic vs defer vs async script timelines, a JavaScript event-loop interpreter (call stack, microtasks, timer tasks), CSS specificity and cascade resolution, the box model, the flexbox flexible-length algorithm with min/max freezing, grid fr tracks, HTTP cache age and freshness (RFC 9111), CORS preflight rules, and head-of-line blocking for HTTP/1.1, HTTP/2 and HTTP/3 ---- */
+(function () {
+  const VCS = window.VCS;
+
+  // --- HTML parsing ---
+  const VOID = ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'];
+  const CLOSES_P = ['address', 'article', 'aside', 'blockquote', 'details', 'div', 'dl', 'fieldset', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'ul'];
+  function tokenize(html) {
+    const re = /<!--[\s\S]*?-->|<!doctype[^>]*>|<\/\s*([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)((?:\s+[^\s=>\/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>|[^<]+/gi, out = []; let m;
+    while ((m = re.exec(html))) {
+      if (m[0].startsWith('<!--')) out.push({ type: 'comment', text: m[0].slice(4, -3) });
+      else if (/^<!doctype/i.test(m[0])) out.push({ type: 'doctype' });
+      else if (m[1]) out.push({ type: 'end', tag: m[1].toLowerCase() });
+      else if (m[2]) { const attrs = {}; (m[3] || '').replace(/([^\s=>\/]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g, (_, k, v) => { attrs[k.toLowerCase()] = v == null ? '' : v.replace(/^["']|["']$/g, ''); }); out.push({ type: 'start', tag: m[2].toLowerCase(), attrs }); }
+      else out.push({ type: 'text', text: m[0] });
+    }
+    return out;
+  }
+  function parseHTML(html) {
+    const root = { tag: '#document', children: [] }, stack = [root], log = [];
+    const cur = () => stack[stack.length - 1], open = t => stack.some(n => n.tag === t);
+    const popTo = t => { while (stack.length > 1) { const n = stack.pop(); if (n.tag === t) return; } };
+    for (const tk of tokenize(html)) {
+      if (tk.type === 'start') {
+        if (CLOSES_P.includes(tk.tag) && open('p')) { popTo('p'); log.push(`<${tk.tag}> closes the open <p>`); }
+        if (tk.tag === 'li') { for (let i = stack.length - 1; i > 0; i--) { if (stack[i].tag === 'li') { stack.length = i; log.push('<li> closes the previous <li>'); break; } if (['ul', 'ol'].includes(stack[i].tag)) break; } }
+        const el = { tag: tk.tag, attrs: tk.attrs, children: [] }; cur().children.push(el);
+        if (!VOID.includes(tk.tag)) stack.push(el); else log.push(`<${tk.tag}> is a void element (no children, no end tag)`);
+      } else if (tk.type === 'end') {
+        if (open(tk.tag)) popTo(tk.tag);
+        else if (tk.tag === 'p') { cur().children.push({ tag: 'p', attrs: {}, children: [] }); log.push('stray </p> → an empty <p></p> is inserted'); }
+        else log.push(`stray </${tk.tag}> ignored`);
+      } else if (tk.type === 'text') { if (tk.text.trim()) cur().children.push({ tag: '#text', text: tk.text.trim() }); }
+      else if (tk.type === 'comment') cur().children.push({ tag: '#comment', text: tk.text });
+    }
+    return { root, log };
+  }
+  const serialize = n => n.tag === '#text' ? n.text : n.tag === '#comment' ? `<!--${n.text}-->` : n.tag === '#document' ? n.children.map(serialize).join('') : `<${n.tag}${Object.entries(n.attrs || {}).map(([k, v]) => ` ${k}="${v}"`).join('')}>` + (VOID.includes(n.tag) ? '' : n.children.map(serialize).join('') + `</${n.tag}>`);
+  const countNodes = n => 1 + (n.children || []).reduce((s, c) => s + countNodes(c), 0);
+  const BROKEN = '<ul><li>One<li>Two</ul><p>Intro<div>Box</div></p><img src="a.png"><br>';
+
+  // --- events ---
+  const PATH = ['window', 'document', 'html', 'body', 'div#list', 'ul', 'li#item2', 'button'];
+  const LISTENERS = [['div#list', 'capture'], ['ul', 'bubble'], ['button', 'bubble'], ['body', 'bubble'], ['window', 'capture']];
+  function dispatch(path = PATH, listeners = LISTENERS, stopAt = null) {
+    const target = path[path.length - 1], log = [];
+    const fire = (node, phase) => { listeners.filter(([n, ph]) => n === node && (phase === 2 || ph === (phase === 1 ? 'capture' : 'bubble'))).forEach(() => log.push([phase, node])); return stopAt && node === stopAt[0] && phase === stopAt[1]; };
+    for (const n of path.slice(0, -1)) if (fire(n, 1)) return log;
+    if (fire(target, 2)) return log;
+    for (const n of path.slice(0, -1).reverse()) if (fire(n, 3)) return log;
+    return log;
+  }
+
+  // --- script loading ---
+  function loadTimeline(mode, o = {}) {
+    const pre = o.pre ?? 20, post = o.post ?? 40, dl = o.dl ?? 100, ex = o.ex ?? 30, found = pre, ready = found + dl, bars = [];
+    if (mode === 'classic') { bars.push(['parse', 0, pre], ['download', found, ready], ['execute', ready, ready + ex], ['parse', ready + ex, ready + ex + post]); return { bars, dcl: ready + ex + post, run: ready, parseEnd: ready + ex + post }; }
+    const parseEnd = pre + post; bars.push(['parse', 0, pre], ['download', found, ready], ['parse', pre, parseEnd]);
+    if (mode === 'defer') { const s = Math.max(parseEnd, ready); bars.push(['execute', s, s + ex]); return { bars, dcl: s + ex, run: s, parseEnd }; }
+    const s = ready; bars.push(['execute', s, s + ex]); return { bars, dcl: s < parseEnd ? parseEnd + ex : parseEnd, run: s, parseEnd };
+  }
+
+  // --- event loop ---
+  const PROG = [['log', 'A'], ['timeout', 0, [['log', 'B']]], ['then', [[['log', 'C']], [['log', 'D']]]], ['micro', [['log', 'E']]], ['async', [['log', 'F']], [['log', 'G']]], ['timeout', 0, [['log', 'H'], ['then', [[['log', 'I']]]]]], ['log', 'J']];
+  const SRC = ["console.log('A');", "setTimeout(() => console.log('B'), 0);", "Promise.resolve().then(() => console.log('C')).then(() => console.log('D'));", "queueMicrotask(() => console.log('E'));", "(async () => { console.log('F'); await null; console.log('G'); })();", "setTimeout(() => { console.log('H'); Promise.resolve().then(() => console.log('I')); }, 0);", "console.log('J');"];
+  function eventLoop(prog = PROG, delays) {
+    const out = [], micro = [], tasks = [], steps = []; let seq = 0, now = 0, stack = [];
+    const lbl = body => body.filter(o => o[0] === 'log').map(o => o[1]).join('');
+    const snap = note => steps.push({ note, stack: stack.slice(), micro: micro.map(m => m.name), tasks: tasks.slice().sort((a, b) => a.due - b.due || a.seq - b.seq).map(t => t.name), out: out.slice() });
+    const run = (body, ctx) => body.forEach(op => exec(op, ctx));
+    function exec(op, ctx) {
+      const [k] = op;
+      if (k === 'log') { out.push(op[1]); snap(`console.log('${op[1]}') runs on the call stack (${ctx})`); }
+      else if (k === 'timeout') { const d = delays && delays[op[2][0][1]] != null ? delays[op[2][0][1]] : op[1]; tasks.push({ due: now + Math.max(1, d), seq: seq++, body: op[2], name: `timer ${lbl(op[2])}` }); snap(`setTimeout(…, ${d}) registers a timer task for ${lbl(op[2])}`); }
+      else if (k === 'micro') { micro.push({ body: op[1], name: `micro ${lbl(op[1])}` }); snap(`queueMicrotask queues ${lbl(op[1])}`); }
+      else if (k === 'then') { const chain = op[1]; const q = i => micro.push({ body: chain[i], name: `then ${lbl(chain[i])}`, after: () => { if (i + 1 < chain.length) { q(i + 1); snap(`${lbl(chain[i])} returned → the next .then (${lbl(chain[i + 1])}) is queued`); } } }); q(0); snap(`Promise.resolve().then(${lbl(chain[0])}) queues a microtask`); }
+      else if (k === 'async') { stack.push('async fn'); run(op[1], 'async function, before await'); micro.push({ body: op[2], name: `resume ${lbl(op[2])}` }); stack.pop(); snap(`await suspends the async function; its continuation (${lbl(op[2])}) is queued as a microtask`); }
+    }
+    stack.push('script'); snap('the script starts as the first task'); run(prog, 'main script'); stack.pop(); snap('script finished → call stack empty → drain microtasks');
+    const drain = () => { while (micro.length) { const m = micro.shift(); stack.push(m.name); run(m.body, m.name); stack.pop(); if (m.after) m.after(); } };
+    drain(); snap('microtask queue empty → the event loop may render, then takes the next task');
+    while (tasks.length) { tasks.sort((a, b) => a.due - b.due || a.seq - b.seq); const t = tasks.shift(); now = t.due; stack.push(t.name); snap(`next task: ${t.name}`); run(t.body, t.name); stack.pop(); drain(); snap(`${t.name} done; microtasks drained`); }
+    return { out, steps };
+  }
+  const framesBlocked = (ms, hz = 60) => Math.floor(ms / (1000 / hz));
+
+  // --- CSS ---
+  function specificity(sel) {
+    let a = 0, b = 0, c = 0, i = 0; const s = sel.trim();
+    const arg = () => { let d = 0, j = i; for (; j < s.length; j++) { if (s[j] === '(') d++; else if (s[j] === ')') { d--; if (d === 0) break; } } const inner = s.slice(i + 1, j); i = j + 1; return inner; };
+    const splitList = t => { const out = []; let d = 0, st = 0; for (let j = 0; j < t.length; j++) { if (t[j] === '(') d++; else if (t[j] === ')') d--; else if (t[j] === ',' && !d) { out.push(t.slice(st, j)); st = j + 1; } } out.push(t.slice(st)); return out; };
+    const max = list => list.map(specificity).sort((x, y) => y[0] - x[0] || y[1] - x[1] || y[2] - x[2])[0];
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === '#') { a++; i++; while (i < s.length && /[\w-]/.test(s[i])) i++; }
+      else if (ch === '.') { b++; i++; while (i < s.length && /[\w-]/.test(s[i])) i++; }
+      else if (ch === '[') { b++; while (i < s.length && s[i] !== ']') i++; i++; }
+      else if (ch === ':' && s[i + 1] === ':') { c++; i += 2; while (i < s.length && /[\w-]/.test(s[i])) i++; if (s[i] === '(') arg(); }
+      else if (ch === ':') {
+        i++; let n = ''; while (i < s.length && /[\w-]/.test(s[i])) n += s[i++];
+        if (['before', 'after', 'first-line', 'first-letter'].includes(n)) c++;
+        else if (['is', 'not', 'has'].includes(n) && s[i] === '(') { const m = max(splitList(arg())); a += m[0]; b += m[1]; c += m[2]; }
+        else if (n === 'where' && s[i] === '(') arg();
+        else { b++; if (s[i] === '(') arg(); }
+      }
+      else if (/[a-zA-Z]/.test(ch)) { c++; while (i < s.length && /[\w-]/.test(s[i])) i++; }
+      else i++;
+    }
+    return [a, b, c];
+  }
+  const cmpSpec = (x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  const CASCADE = [
+    { src: 'button { color: gray }', sel: 'button', value: 'gray', order: 1 },
+    { src: '.btn { color: blue }', sel: '.btn', value: 'blue', order: 2 },
+    { src: '#buy.btn { color: green }', sel: '#buy.btn', value: 'green', order: 3 },
+    { src: '.btn.primary { color: purple }', sel: '.btn.primary', value: 'purple', order: 4 },
+    { src: 'style="color: orange"', inline: true, value: 'orange', order: 5 },
+    { src: '.btn { color: red !important }', sel: '.btn', value: 'red', important: true, order: 6 }
+  ];
+  function cascade(decls = CASCADE) {
+    const key = d => [d.important ? 1 : 0, d.inline ? 1 : 0, ...(d.inline ? [0, 0, 0] : specificity(d.sel)), d.order];
+    const ranked = decls.map(d => ({ d, k: key(d) })).sort((x, y) => { for (let j = 0; j < 6; j++) if (x.k[j] !== y.k[j]) return y.k[j] - x.k[j]; return 0; });
+    return { winner: ranked[0].d, ranked: ranked.map(r => [r.d.src, r.k]) };
+  }
+  const boxWidth = (w, pad, border, sizing) => sizing === 'border-box' ? { content: w - 2 * pad - 2 * border, total: w } : { content: w, total: w + 2 * pad + 2 * border };
+  const collapse = (m1, m2) => m1 >= 0 && m2 >= 0 ? Math.max(m1, m2) : m1 < 0 && m2 < 0 ? Math.min(m1, m2) : m1 + m2;
+  function flex(container, items, gap = 0) {
+    const n = items.length, gaps = gap * (n - 1), clamp = (v, it) => Math.min(it.max ?? Infinity, Math.max(it.min ?? 0, v));
+    const hyp = items.map(it => clamp(it.basis, it)), grow = hyp.reduce((s, v) => s + v, 0) + gaps < container;
+    const frozen = items.map((it, i) => (grow ? it.grow : it.shrink) === 0 || (grow && it.basis > hyp[i]) || (!grow && it.basis < hyp[i]));
+    const size = items.map((it, i) => frozen[i] ? hyp[i] : it.basis), rounds = [];
+    const init = container - gaps - items.reduce((s, it, i) => s + (frozen[i] ? hyp[i] : it.basis), 0);
+    for (let guard = 0; guard < 10 && frozen.some(f => !f); guard++) {
+      const un = items.map((_, i) => i).filter(i => !frozen[i]);
+      let free = container - gaps - items.reduce((s, it, i) => s + (frozen[i] ? size[i] : it.basis), 0);
+      const sumF = un.reduce((s, i) => s + (grow ? items[i].grow : items[i].shrink), 0);
+      if (sumF < 1) { const scaled = init * sumF; if (Math.abs(scaled) < Math.abs(free)) free = scaled; }
+      const target = {};
+      if (grow) un.forEach(i => { target[i] = items[i].basis + free * items[i].grow / sumF; });
+      else { const sc = un.reduce((s, i) => s + items[i].shrink * items[i].basis, 0); un.forEach(i => { target[i] = items[i].basis - Math.abs(free) * items[i].shrink * items[i].basis / sc; }); }
+      let total = 0; const viol = {};
+      un.forEach(i => { const cl = clamp(target[i], items[i]); viol[i] = cl - target[i]; total += viol[i]; size[i] = cl; });
+      rounds.push({ free, target: Object.assign({}, target), viol: Object.assign({}, viol) });
+      if (Math.abs(total) < 1e-9) un.forEach(i => { frozen[i] = true; });
+      else if (total > 0) un.forEach(i => { if (viol[i] > 0) frozen[i] = true; });
+      else un.forEach(i => { if (viol[i] < 0) frozen[i] = true; });
+    }
+    return { sizes: size.map(v => Math.round(v * 100) / 100), grow, rounds };
+  }
+  const FLEX_GROW = { container: 600, items: [{ name: 'A', basis: 100, grow: 1, shrink: 1 }, { name: 'B', basis: 100, grow: 2, shrink: 1 }, { name: 'C', basis: 100, grow: 1, shrink: 1, max: 150 }] };
+  const FLEX_SHRINK = { container: 400, items: [{ name: 'A', basis: 300, grow: 0, shrink: 1 }, { name: 'B', basis: 200, grow: 0, shrink: 1 }] };
+  function gridTracks(container, tracks, gap = 0) {
+    const fixed = tracks.filter(t => typeof t === 'number').reduce((s, v) => s + v, 0), fr = tracks.filter(t => typeof t === 'string').reduce((s, t) => s + parseFloat(t), 0);
+    const unit = (container - fixed - gap * (tracks.length - 1)) / fr;
+    return { unit, sizes: tracks.map(t => typeof t === 'number' ? t : Math.round(parseFloat(t) * unit * 100) / 100) };
+  }
+
+  // --- HTTP caching (RFC 9111 section 4.2) ---
+  function cacheAge(h) {
+    const apparent = Math.max(0, h.responseTime - h.date), delay = h.responseTime - h.requestTime, corrected = (h.age || 0) + delay, initial = Math.max(apparent, corrected), resident = h.now - h.responseTime;
+    return { apparent, delay, corrected, initial, resident, current: initial + resident };
+  }
+  function freshness(h, shared = false) {
+    if (shared && h.sMaxAge != null) return { life: h.sMaxAge, via: 's-maxage' };
+    if (h.maxAge != null) return { life: h.maxAge, via: 'max-age' };
+    if (h.expires != null) return { life: Math.max(0, h.expires - h.date), via: 'Expires − Date' };
+    if (h.lastModified != null) return { life: Math.floor(0.1 * (h.date - h.lastModified)), via: 'heuristic 10% of (Date − Last-Modified)' };
+    return { life: 0, via: 'none' };
+  }
+  const RESP = { requestTime: 1000, date: 1001, responseTime: 1002, age: 100, maxAge: 600, sMaxAge: 3600, now: 1300 };
+  function cacheVerdict(h, shared = false) { const a = cacheAge(h), f = freshness(h, shared); return { age: a, fresh: f, isFresh: f.life > a.current, left: f.life - a.current }; }
+
+  // --- CORS ---
+  const SAFE_METHODS = ['GET', 'HEAD', 'POST'], SAFE_HEADERS = ['accept', 'accept-language', 'content-language', 'content-type'], SAFE_TYPES = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain'];
+  function preflight(req) {
+    const why = [];
+    if (!SAFE_METHODS.includes(req.method)) why.push(`method ${req.method}`);
+    Object.keys(req.headers || {}).forEach(k => { const l = k.toLowerCase(); if (!SAFE_HEADERS.includes(l)) why.push(`header ${k}`); else if (l === 'content-type' && !SAFE_TYPES.includes(req.headers[k].split(';')[0].trim().toLowerCase())) why.push(`Content-Type ${req.headers[k]}`); });
+    return { needed: why.length > 0, why };
+  }
+  const CORS_REQS = [
+    { name: 'GET /items', method: 'GET', headers: {} },
+    { name: 'POST form', method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
+    { name: 'POST JSON', method: 'POST', headers: { 'Content-Type': 'application/json' } },
+    { name: 'GET + Authorization', method: 'GET', headers: { Authorization: 'Bearer …' } },
+    { name: 'DELETE /items/7', method: 'DELETE', headers: {} },
+    { name: 'GET + X-Trace-Id', method: 'GET', headers: { 'X-Trace-Id': 'a1' } }
+  ];
+  function corsAllowed(origin, credentials, acao, acac) { if (acao == null) return false; if (credentials) return acao === origin && acac === 'true'; return acao === '*' || acao === origin; }
+
+  // --- head-of-line blocking ---
+  function hol(proto, o = {}) {
+    const streams = o.streams || ['css', 'js', 'img'], per = o.per || 4, gap = o.gap ?? 10, base = o.base ?? 40, lost = o.lost ?? 4, rexmit = o.rexmit ?? 120, rtt = o.rtt ?? 80;
+    const pk = []; for (let r = 0; r < per; r++) streams.forEach(s => pk.push(s));
+    const arr = pk.map((s, k) => base + gap * k + (k === lost ? rexmit : 0)), del = arr.slice();
+    if (proto === 'h2') { let m = 0; for (let k = 0; k < del.length; k++) { m = Math.max(m, arr[k]); del[k] = m; } }
+    const done = {}; streams.forEach(s => { done[s] = Math.max(...pk.map((x, k) => x === s ? del[k] : -1)); });
+    const setup = proto === 'h3' ? rtt : 2 * rtt;
+    return { pk, arr, del, done, setup, total: Object.fromEntries(streams.map(s => [s, setup + done[s]])) };
+  }
+
+  VCS.web = { VOID, CLOSES_P, tokenize, parseHTML, serialize, countNodes, BROKEN, PATH, LISTENERS, dispatch, loadTimeline, PROG, SRC, eventLoop, framesBlocked, specificity, cmpSpec, CASCADE, cascade, boxWidth, collapse, flex, FLEX_GROW, FLEX_SHRINK, gridTracks, cacheAge, freshness, RESP, cacheVerdict, preflight, CORS_REQS, corsAllowed, hol };
+})();

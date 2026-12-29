@@ -1775,5 +1775,34 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { const tol = n => { let f = 0; while (n - (f + 1) >= Math.floor(n / 2) + 1) f++; return f; }; eq('fault tolerance by brute force: n = 1…9', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(B.tolerate), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(tol)); }
 }
 
+// --- Web platform: DOM and event order by hand, event-loop order from real Node.js child processes, specificity and flex/grid by hand formulas, cache age (RFC 9111) and CORS safelists by hand, HOL completion times by hand ---
+{
+  const G = id => VCS.content[id].G().verify, W = VCS.web, cp = require('child_process');
+  const h = G('html-dom');
+  eq('HTML recovery: li auto-closed, div closes p, stray </p> → empty p, void img/br; 13 nodes', [h.dom, h.nodes, h.log], ['<ul><li>One</li><li>Two</li></ul><p>Intro</p><div>Box</div><p></p><img src="a.png"><br>', 13, 5]);
+  eq('event order: capture window, div#list → target button → bubble ul, body; stop in ul drops body', [h.events, h.stopped], [[[1, 'window'], [1, 'div#list'], [2, 'button'], [3, 'ul'], [3, 'body']], [[1, 'window'], [1, 'div#list'], [2, 'button'], [3, 'ul']]]);
+  eq('DOMContentLoaded: classic 20+100+30+40, defer max(60,120)+30, async 60', [h.dcl, h.run], [[190, 150, 60], [120, 120, 120]]);
+  const e = G('js-event-loop'), run = src => cp.execFileSync(process.execPath, ['-e', src]).toString().trim().split(/\s+/);
+  eq('event-loop order equals real Node.js output', e.out, run(W.SRC.join('\n')));
+  eq('B delayed 5 ms: order equals real Node.js output', e.variant, run(W.SRC.join('\n').replace("console.log('B'), 0)", "console.log('B'), 5)")));
+  eq('frames blocked by a 120 ms task at 60 Hz', e.frames, Math.floor(120 / (1000 / 60)));
+  const c = G('css-layout');
+  eq('specificity by hand: button, .btn, #buy.btn, .btn.primary', c.spec, [[0, 0, 1], [0, 1, 0], [1, 1, 0], [0, 2, 0]]);
+  eq('more specificity by hand', ['#nav .item a:hover', 'ul li.active', ':is(#a, .b) p', ':where(#a) p', 'a::before', 'input[type="text"]:not(.wide)', 'nav ul li a.active:hover', 'li:nth-child(2n+1)'].map(W.specificity), [[1, 2, 1], [0, 1, 2], [1, 0, 1], [0, 0, 1], [0, 0, 2], [0, 2, 1], [0, 2, 4], [0, 1, 1]]);
+  eq('cascade winners: !important → inline → highest specificity', c.win, ['red', 'orange', 'green']);
+  eq('box model: 300 + 40 + 10, 300 − 40 − 10', c.box, [350, 250]);
+  { const r = x => Math.round(x * 100) / 100; eq('flex grow by hand: round 1 (175, 250, 175) clamps C to 150; round 2 shares 250 by 1:2', [c.grow, c.rounds], [[r(100 + 250 / 3), r(100 + 500 / 3), 150], 2]);
+    eq('flex shrink by hand: overflow 100 × 300/500 and × 200/500', c.shrink, [300 - 60, 200 - 40]);
+    eq('grid by hand: (800 − 200 − 40)/3', c.grid, [200, r(560 / 3), r(1120 / 3)]);
+    const R = VCS.sd.rng(5); let ok = true; for (let t = 0; t < 200; t++) { const n = 2 + Math.floor(R() * 4), items = Array.from({ length: n }, () => ({ basis: 20 + Math.floor(R() * 100), grow: 1 + Math.floor(R() * 3), shrink: 1 + Math.floor(R() * 3) })), sum = items.reduce((s, i) => s + i.basis, 0), C = Math.floor(sum * (0.5 + R())); const got = W.flex(C, items).sizes; const want = C >= sum ? items.map(i => i.basis + (C - sum) * i.grow / items.reduce((s, j) => s + j.grow, 0)) : items.map(i => i.basis - (sum - C) * i.shrink * i.basis / items.reduce((s, j) => s + j.shrink * j.basis, 0)); if (got.some((g, k) => Math.abs(g - want[k]) > 0.011)) ok = false; }
+    eq('200 random unconstrained flex rows match the closed-form grow / shrink formulas', ok, true); }
+  const t = G('http-in-depth');
+  eq('HOL by hand: HTTP/2 everything waits for the retransmit at 80 + 120; HTTP/3 per stream (css last packet 40 + 90)', [t.h2, t.h3], [{ css: 200, js: 200, img: 200 }, { css: 130, js: 200, img: 150 }]);
+  eq('setup 2 RTT vs 1 RTT (80 ms) added', t.totals.map(x => [x.css, x.js, x.img]), [[290, 360, 310], [360, 360, 360], [210, 280, 230]]);
+  eq('RFC 9111 age: max(1, 100 + 2) + 298 = 400; left 600 − 400, 3600 − 400; heuristic 10 % of 10 days', [t.age.current, t.left, t.heur], [400, [200, 3200], 86400]);
+  eq('CORS safelists by hand: GET, form POST simple; JSON, Authorization, DELETE, X-Trace-Id preflight', t.pf, [false, false, true, true, true, true]);
+  eq('credentialed CORS needs the exact origin', [W.corsAllowed('https://a.example', true, '*', 'true'), W.corsAllowed('https://a.example', true, 'https://a.example', 'true'), W.corsAllowed('https://a.example', false, '*')], [false, true, true]);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
