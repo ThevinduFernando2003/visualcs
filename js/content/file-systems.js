@@ -1,0 +1,119 @@
+/* VisualCS content — File systems: files, directories and inodes, allocation methods (contiguous, linked/FAT, indexed), the Unix inode block map with direct and indirect pointers and maximum file size, path resolution and block reads, hard vs symbolic links and link counts, free-space bitmaps, extents, and crash consistency with journaling (sections A–M). Simulation: js/viz/file-systems.js */
+(function () {
+  const VCS = window.VCS;
+  const kw = s => `<mark class="kw">${s}</mark>`;
+
+  VCS.defineTopic('file-systems', {
+    tagline: 'A file system turns a disk of numbered blocks into named files and folders. On Unix each file is an <b>inode</b> holding its size, owner, permissions and pointers to data blocks, while a directory is just a file that maps names to inode numbers. With 4 KB blocks and 4-byte pointers, 12 direct pointers plus single, double and triple indirect blocks can address about <b>4 TiB</b>, and reading byte 5 MB of a file takes 3 block reads after the inode. Opening <code>/home/u/notes.txt</code> takes 7 reads. A <b>hard link</b> is a second name for the same inode, so deleting the original leaves it readable, while a <b>symbolic link</b> stores a path and dangles. A <b>journal</b> makes multi-block updates atomic: a crash before the commit record leaves the old state, and a crash after it replays to the new one.',
+    A: {
+      what: '<p>How persistent storage is organised:</p><ul><li><b>Files and metadata</b>: a file is a sequence of bytes. Its metadata (size, owner, permissions, timestamps, link count, block pointers) lives in an <b>inode</b>, and its name lives in a directory entry. Directories map names → inode numbers.</li><li><b>Allocation methods</b>: <i>contiguous</i> (fast, but suffers external fragmentation), <i>linked</i> (each block points to the next, so random access is slow; FAT keeps the chain in a table), <i>indexed</i> (an index block or inode lists the blocks). <i>Extents</i> (start, length) in ext4, XFS, NTFS and APFS describe long runs compactly.</li><li><b>Unix block map</b>: 12 direct pointers, then single, double and triple indirect blocks. With block size B and pointer size p, each indirect block holds B/p pointers, so the maximum is (12 + n + n² + n³)·B for n = B/p.</li><li><b>Path resolution</b>: start at the root inode and, for each component, read the directory’s data and then the next inode. Dentry and inode caches avoid most of these reads in practice.</li><li><b>Links</b>: a <i>hard link</i> adds a directory entry to an existing inode, raising its link count, and the data is freed when the count reaches 0 and no process holds it open. A <i>symbolic link</i> is a small file containing a path, resolved at use, which can cross file systems and can dangle.</li><li><b>Free space</b>: bitmaps (one bit per block), free lists or B-trees of free extents.</li><li><b>Crash consistency</b>: one update touches several blocks (bitmap, inode, data). A crash midway leaves them inconsistent. Fixes: <i>fsck</i> after the crash (slow), <i>journaling</i> (write intended changes to a log, write a commit record, then checkpoint), <i>copy-on-write</i> (ZFS, Btrfs, APFS never overwrite live blocks). ext4’s default <code>data=ordered</code> mode journals metadata and writes data before the commit.</li></ul>',
+      why: 'Every program saves files. File-system design explains why deleting a file may not free space, why symlinks break, why fsync matters, why some systems survive power cuts cleanly, and what limits file sizes.',
+      problem: 'Map names to data on a block device efficiently and durably, with sharing, protection and recovery after crashes.',
+      where: 'ext4, XFS and Btrfs on Linux; NTFS and ReFS on Windows; APFS on macOS and iOS; FAT32 and exFAT on removable media; ZFS on servers; distributed file systems build on the same ideas.',
+      happens: 'open("/home/u/notes.txt") → resolve path via directory entries → inode → block map → read data blocks; write → journal transaction → commit → checkpoint.',
+      model: '<b>A library with a card catalogue.</b> Shelves are blocks. Each book has a catalogue card (inode) listing its shelf positions, and an index card for long books lists more cards (indirect blocks). Section signs (directories) map titles to card numbers. A hard link is a second sign pointing to the same card. A symlink is a note saying “see the title in Section X”. A journal is the librarian’s notebook: write the plan, sign it, then move the books.',
+      outcomes: ['Compare allocation methods.', 'Compute maximum file size from a block map.', 'Count block reads for an offset and a path.', 'Explain hard vs symbolic links.', 'Explain crash consistency and journaling.', 'Know modern alternatives such as extents and CoW.']
+    },
+    B: {
+      title: 'The deleted log that kept filling the disk',
+      story: 'A disk was full, so an engineer deleted a 40 GB log file, but <code>df</code> still showed the space as used. The logging service still had the file open, and the inode is freed only when the link count is 0 <i>and</i> no process holds it open. Restarting the service released it. On another machine a deployment used a symlink <code>current → releases/42</code>. When old releases were pruned too aggressively, the link dangled and the site went down. Since then deployments swap the symlink atomically with <code>rename()</code>, and pruning keeps the live target.',
+      life: [['📚', 'Shelves of numbered slots', 'Blocks.'], ['🗂️', 'A catalogue card per book', 'Inode.'], ['🪧', 'Section signs mapping titles to cards', 'Directory.'], ['🔗', 'Two signs pointing to one card', 'Hard link.'], ['📝', '“Plan, sign, then do” notebook', 'Journal.']],
+      tech: [['ext4', 'Extents + journal', ''], ['XFS', 'B-tree extents', ''], ['Btrfs / ZFS', 'Copy-on-write', ''], ['NTFS', 'MFT records', ''], ['APFS', 'CoW, snapshots', '']],
+      map: [['Shelf slot', 'Block', ''], ['Catalogue card', 'Inode', ''], ['Section sign', 'Directory entry', ''], ['Second sign', 'Hard link', ''], ['Notebook', 'Journal', '']],
+      reality: 'Real file systems cache directories and inodes heavily, so a path lookup usually costs no disk reads at all. The counts here are the cold-cache worst case.'
+    },
+    C: {
+      intro: 'Names lead to inodes, and inodes lead to data blocks.',
+      math: `<div class="formula">n = block size / pointer size · max blocks = 12 + n + n² + n³ · 4 KB blocks, 4 B pointers → n = 1024 → ≈ 4 TiB</div>
+        <div class="formula">reads after the inode for an offset: direct 1 · single indirect 2 · double 3 · triple 4</div>
+        <div class="formula">path lookup (cold) = 1 + 2 × components: root inode, then directory data + next inode for each</div>`,
+      diagram: {
+        w: 1100, h: 250, title: 'Inode block map', desc: 'Direct and indirect pointers to data blocks.',
+        nodes: [['i', 20, 90, 160, 70, 'inode', 'size, mode, links', 'blue'], ['d', 260, 20, 170, 50, '12 direct', '48 KB', 'green'], ['s', 260, 90, 170, 50, 'single indirect', '+1024 blocks (4 MB)', 'amber'], ['dd', 260, 160, 170, 50, 'double indirect', '+1024² (4 GB)', 'amber'], ['t', 260, 230, 170, 16, 'triple', '', 'red'], ['b', 560, 90, 170, 60, 'data blocks', '4 KB each', 'gray'], ['dir', 820, 90, 230, 60, 'directory = name → inode', 'notes.txt → 5', 'purple']],
+        edges: [['i', 'd', ''], ['i', 's', ''], ['i', 'dd', ''], ['d', 'b', ''], ['s', 'b', ''], ['dd', 'b', ''], ['dir', 'b', '']]
+      },
+      legend: [['green', 'Direct'], ['amber', 'Indirect']]
+    },
+    D: {
+      intro: 'Compare allocation methods, compute the block map’s capacity and the reads needed for an offset (slider), resolve a path on a small file system while counting reads, create hard and symbolic links and delete the original, then crash a three-block update at every point, with and without a journal.',
+      whatif: 'Slide the offset just past 4 MB + 48 KB. Which pointer level is used now, and how many reads does it cost?',
+      reality: 'ext4 normally uses extents rather than this block map, and real ext2/ext3 cap files at 2 TiB because of other on-disk fields, even though the pointer scheme alone reaches about 4 TiB.'
+    },
+    E: [
+      ['Allocation methods', 'Contiguous, linked, indexed.', 'Trade-offs.', 'contiguous: 1 seek, fragmentation · linked/FAT: follow chain · indexed: pointer list', 'File', 'Blocks', 'Inode map.'],
+      ['Inode block map', 'Direct and indirect.', 'Capacity.', '(12 + 1024 + 1024² + 1024³) × 4 KB ≈ 4.004 TiB', 'B, p', 'Max size', 'Offsets.'],
+      ['Offset lookup', 'Which pointer level.', 'Cost per read.', 'offset 5 MB → double indirect → 3 reads after the inode', 'Offset', 'Reads', 'Paths.'],
+      ['Path resolution', 'Directory by directory.', 'Naming.', '/home/u/notes.txt → 7 block reads (cold cache)', 'Path', 'Inode', 'Links.'],
+      ['Hard vs symbolic links', 'Same inode vs stored path.', 'Sharing.', 'ln → link count 2 · ln -s → new inode · rm original → hard link reads “draft v1”, symlink ENOENT', 'Links', 'Results', 'Crashes.'],
+      ['Journaling', 'Write-ahead log.', 'Atomic updates.', 'crash after 1–2 of 3 writes: no journal → mixed state; journal → old before commit, new after', 'Crash point', 'State', 'Use.']
+    ],
+    F: [
+      { term: 'Inode', alias: ['inode', 'inodes', 'index node', 'file metadata', 'stat', 'mft record'], def: 'The on-disk record of a file’s metadata and block pointers.', purpose: 'Separate a file’s identity from its names.', how: 'Stores type, size, mode, owner, times, link count and pointers; names live in directories.', example: 'notes.txt is inode 5.', related: 'Block map', deep: '<p>NTFS’s equivalent is a Master File Table record; small files can live inside it.</p>' },
+      { term: 'Allocation methods', alias: ['allocation methods', 'contiguous allocation', 'linked allocation', 'indexed allocation', 'fat', 'file allocation table', 'extents', 'extent'], def: 'Ways of recording which blocks belong to a file.', purpose: 'Balance speed, fragmentation and overhead.', how: 'Contiguous runs, chains of blocks (FAT), or index blocks; extents are (start, length) runs.', example: 'FAT32 follows a chain in the table.', related: 'Inode', deep: '<p>FAT32 limits files to 4 GiB − 1 byte; exFAT removes that limit.</p>' },
+      { term: 'Block map', alias: ['block map', 'direct blocks', 'indirect block', 'single indirect', 'double indirect', 'triple indirect', 'maximum file size'], def: 'The inode’s tree of pointers to data blocks.', purpose: 'Address small and huge files efficiently.', how: '12 direct pointers; each indirect level multiplies by B/p.', example: '4 KB blocks → ≈ 4 TiB.', related: 'Inode', deep: '<p>Small files need only direct pointers, so most lookups cost a single extra read.</p>' },
+      { term: 'Directory and path resolution', alias: ['directory', 'directories', 'path resolution', 'pathname lookup', 'dentry', 'namei', 'absolute path', 'relative path'], def: 'Directories map names to inode numbers; resolution walks a path one component at a time.', purpose: 'Hierarchical naming.', how: 'Read the directory’s data, find the name, load the inode, repeat.', example: '7 reads for /home/u/notes.txt cold.', related: 'Inode', deep: '<p>Linux’s dentry cache makes repeated lookups memory-only.</p>' },
+      { term: 'Hard link', alias: ['hard link', 'hard links', 'link count', 'ln', 'unlink'], def: 'An additional directory entry for an existing inode.', purpose: 'Several names for one file.', how: 'Increments the link count; data freed when it reaches 0 and the file is closed.', example: 'rm original → hard link still reads “draft v1”.', related: 'Symbolic link', deep: '<p>Hard links cannot cross file systems and normally cannot point to directories.</p>' },
+      { term: 'Symbolic link', alias: ['symbolic link', 'symlink', 'soft link', 'ln -s', 'dangling link', 'eloop'], def: 'A file whose content is a path, followed on access.', purpose: 'Flexible aliases across file systems.', how: 'Path resolution substitutes the stored path.', example: 'Original removed → ENOENT (dangling).', related: 'Hard link', deep: '<p>Kernels limit nested symlinks (Linux: 40) and report ELOOP beyond that.</p>' },
+      { term: 'Journaling', alias: ['journaling', 'journal', 'write-ahead log', 'crash consistency', 'fsck', 'copy-on-write file system', 'data=ordered', 'checkpoint'], def: 'Recording intended changes in a log before applying them.', purpose: 'Make multi-block updates atomic across crashes.', how: 'Write journal blocks, write commit, checkpoint to final locations, free journal; replay committed transactions on mount.', example: 'Crash after commit → replay → new state.', related: 'Inode', deep: '<p>Copy-on-write file systems (ZFS, Btrfs, APFS) instead write new blocks and switch a root pointer atomically.</p>' }
+    ],
+    G: function () {
+      const O = VCS.osk, bm = O.blockMap(), d = O.demoFS(), offs = [20 * 1024, 1024 * 1024, 5 * 1024 * 1024, 5 * 1024 ** 3].map(o => [o, bm.where(o)]);
+      const crashN = [1, 2, 3].map(c => [c, O.journalRun(c, 'none').state]), crashJ = [1, 2, 3, 4, 8].map(c => [c, O.journalRun(c).state]);
+      const fmt = b => b >= 1024 ** 3 ? `${b / 1024 ** 3} GB` : b >= 1024 ** 2 ? `${b / 1024 ** 2} MB` : `${b / 1024} KB`;
+      return {
+        intro: 'Block size 4 KB, 4-byte block pointers (n = 1024 per indirect block), 12 direct pointers. A small file system holds /home/u/notes.txt containing “draft v1”.',
+        steps: [
+          ['Capacity', `<div class="calc">(12 + 1024 + 1024² + 1024³) × 4096 = ${bm.maxBytes.toLocaleString('en-US')} bytes ≈ <span class="hl">${(bm.maxBytes / 2 ** 40).toFixed(3)} TiB</span></div>`],
+          ['Offsets', `<div class="calc">${offs.map(([o, w]) => `${fmt(o)} → ${w.level} (${w.reads} reads)`).join(' · ')}</div>`],
+          ['Path lookup', `<div class="calc">root inode, / data, home inode, home data, u inode, u data, notes inode = <span class="hl">${d.lookupReads}</span> reads</div>`],
+          ['Links', `<div class="calc">${d.steps.slice(1).map(s => `${s[0]}: ${s[1]}`).join(' · ')}</div>`],
+          ['Crash without a journal', `<div class="calc">${crashN.map(c => `after ${c[0]} of 3 writes: ${c[1]}`).join(' · ')}</div>`],
+          ['Crash with a journal', `<div class="calc">${crashJ.map(c => `after step ${c[0]}: ${c[1]}`).join(' · ')} (steps 1–3 journal writes, 4 commit, 5–7 checkpoint, 8 free)</div>`]
+        ],
+        result: `<p>The block map reaches ≈ ${(bm.maxBytes / 2 ** 40).toFixed(2)} TiB. A cold lookup of a 3-level path costs ${d.lookupReads} reads. The hard link survives deletion (“${d.hard}”, link count ${d.links}) while the symlink dangles (${d.soft}). Without a journal a crash can leave a mixed state; with one, the result is always all-old or all-new.</p>`,
+        interpret: 'Indirect blocks make huge files possible at a small cost for big offsets, and caches hide path lookups. Prefer hard links for durable aliases on one file system, and symlinks for flexible pointers. Journaling or copy-on-write is what makes crashes safe.',
+        tryit: ['Block size 1 KB, 4-byte pointers, 10 direct pointers, single and double indirect only. Max file size?', '<div class="calc">n = 256 → (10 + 256 + 65 536) × 1 KB = <span class="hl">65 802 KB ≈ 64.3 MB</span></div>'],
+        verify: { max: bm.maxBytes, offs: offs.map(([, w]) => [w.level, w.reads, w.block]), lookup: d.lookupReads, hard: d.hard, soft: d.soft, links: d.links, crashN, crashJ }
+      };
+    },
+    H: {
+      tables: [
+        { title: 'Allocation methods', head: ['Method', 'Sequential read', 'Random access', 'Fragmentation', 'Example'], rows: [['Contiguous', 'Excellent', 'O(1)', 'External', 'CD-ROM ISO 9660'], ['Linked', 'Good', 'O(n) chain walk', 'None', 'FAT (chain in table)'], ['Indexed', 'Good', 'O(levels)', 'None', 'Unix inode map'], ['Extents', 'Excellent', 'Search extent tree', 'Low', 'ext4, XFS, NTFS, APFS']] },
+        { title: 'Hard vs symbolic link', head: ['Aspect', 'Hard link', 'Symbolic link'], rows: [['Points to', 'Inode', 'Path string'], ['Original deleted', 'Still works', 'Dangles'], ['Across file systems', 'No', 'Yes'], ['To directories', 'Not allowed (normally)', 'Allowed'], ['Own inode', 'No', 'Yes']] }
+      ],
+      choose: { options: ['Journaling (ext4, XFS)', 'Copy-on-write (ZFS, Btrfs, APFS)', 'FAT32 / exFAT', 'Hard link vs symlink choice'], questions: [['Is it a general Linux server disk?', [3, 1, 0, 0], [0, 1, 1, 0], 'Journaling.'], ['Do you need snapshots and checksums?', [0, 3, 0, 0], [1, 0, 1, 0], 'CoW.'], ['Must a camera, TV and every OS read it?', [0, 0, 3, 0], [1, 1, 0, 0], 'Portability.'], ['Do you need two names for one file?', [0, 0, 0, 3], [0, 0, 0, 0], 'Links.']] }
+    },
+    I: {
+      adv: [['Names separate from data', 'Links and renames are cheap.'], ['Scales to huge files', 'Indirect blocks or extents.'], ['Crash safety', 'Journals and CoW.'], ['Caching', 'Lookups are mostly in memory.']],
+      dis: [['Metadata overhead', 'Inodes, bitmaps, journals.'], ['Fragmentation', 'Slows HDD reads.'], ['Double writes', 'Full data journaling writes twice.']],
+      lim: [['Fixed inode counts', 'Some file systems can run out.'], ['Size limits', 'FAT32 4 GiB files.'], ['Durability needs fsync', 'Caches delay writes.']],
+      apps: [['Operating systems', ''], ['Databases on files', ''], ['Containers (overlay FS)', ''], ['Backups and snapshots', '']]
+    },
+    J: {
+      defs: [['Inode', `Per-file ${kw('metadata')} and block pointers.`], ['Hard link', `Another ${kw('name')} for the same inode.`], ['Journal', `A log written ${kw('before')} the real update.`]],
+      two: [['Why does deleting a file sometimes not free space?', '<p>Another hard link exists or a process still has it open; the inode is freed only when both are gone.</p>'], ['Why is linked allocation slow for random access?', '<p>Reaching block k means following k pointers.</p>'], ['What does the commit record achieve?', '<p>It marks the transaction complete, so recovery replays it fully or ignores it fully.</p>']],
+      five: [['Compute the maximum file size for 4 KB blocks, 4-byte pointers, 12 direct and single/double/triple indirect pointers.', '<p>n = 4096/4 = 1024. Blocks = 12 + 1024 + 1 048 576 + 1 073 741 824 = 1 074 791 436. × 4096 bytes ≈ 4.40 × 10¹² bytes ≈ 4.004 TiB.</p>'], ['Explain hard vs symbolic links using a deletion example.', '<p>ln makes /tmp/hard another entry for inode 5, raising the link count to 2. ln -s makes a new inode storing the path /home/u/notes.txt. After rm of the original, the link count drops to 1 and /tmp/hard still reads “draft v1”, while /tmp/soft resolves a missing path and returns ENOENT.</p>']],
+      ten: [['Explain how a Unix file system stores files and directories, including allocation, the inode block map, path resolution, links and crash consistency with journaling.', '']],
+      numerical: [['Which pointer level holds offset 1 MB (4 KB blocks, 12 direct)?', '<div class="calc">block 256 ≥ 12 → <span class="hl">single indirect</span></div>'], ['Cold reads to resolve /a/b/c/d.txt?', '<div class="calc">1 + 2 × 4 = <span class="hl">9</span></div>'], ['Bitmap size for a 1 TiB disk with 4 KB blocks?', '<div class="calc">2²⁸ bits = <span class="hl">32 MiB</span></div>']],
+      marks: '<ul class="mb-0"><li>Allocation: 2.</li><li>Block map: 2.</li><li>Path resolution: 2.</li><li>Links: 2.</li><li>Journaling: 2.</li></ul>',
+      keywords: ['inode', 'directory', 'contiguous', 'linked', 'FAT', 'indexed', 'indirect block', 'extent', 'hard link', 'symlink', 'journal', 'fsck', 'copy-on-write']
+    },
+    K: [
+      { t: 'mcq', q: 'Where is a file’s name stored in a Unix file system?', o: ['In a directory entry', 'In the inode', 'In the superblock', 'In the data blocks of the file'], a: 0, why: 'Directories map names to inodes.', no: [null, 'Inodes have no names.', 'File-system-wide info only.', 'Data only.'] },
+      { t: 'tf', q: 'True or false: deleting the original file breaks a hard link to it.', a: false, why: 'The inode stays while links remain.' },
+      { t: 'fill', q: 'A symbolic link whose target no longer exists is called ____.', a: ['dangling', 'broken'], why: 'Dangling link.' },
+      { t: 'num', q: 'Cold block reads to resolve /home/u/notes.txt (root inode + 2 per component)?', a: 7, tol: 0, why: '1 + 2 × 3.' },
+      { t: 'order', q: 'Order a journaled metadata update.', o: ['Write journal blocks', 'Write commit record', 'Checkpoint to final locations', 'Free the journal space'], why: 'Write-ahead.' },
+      { t: 'match', q: 'Match the allocation method to its trait.', o: [['Contiguous', 'External fragmentation'], ['Linked (FAT)', 'Slow random access'], ['Indexed (inode)', 'Pointer blocks'], ['Extents', '(start, length) runs']], why: 'Methods.' },
+      { t: 'mcq', q: '4 KB blocks, 12 direct pointers: which level holds byte offset 5 MB?', o: ['Double indirect', 'Direct', 'Single indirect', 'Triple indirect'], a: 0, why: '5 MB > 48 KB + 4 MB.', no: [null, 'Covers 48 KB.', 'Covers up to ≈ 4.05 MB.', 'Starts past ≈ 4 GB.'] },
+      { t: 'scn', q: 'After deleting a 40 GB log, df shows no space freed. Most likely cause?', o: ['A process still has the file open', 'The journal is full', 'The disk is SSD', 'The inode table is corrupted'], a: 0, why: 'Open file keeps the inode.', no: [null, 'Not the usual cause.', 'Irrelevant.', 'Unlikely.'] },
+      { t: 'tf', q: 'True or false: with a journal, a crash after the commit record is written leads to the new state after recovery.', a: true, why: 'Replay committed transactions.' },
+      { t: 'mcq', q: 'Which file systems avoid overwriting live blocks entirely?', o: ['Copy-on-write ones such as ZFS and Btrfs', 'FAT32', 'ext2', 'ISO 9660'], a: 0, why: 'CoW.', no: [null, 'Overwrites in place.', 'No journal, in place.', 'Read-only format.'] }
+    ],
+    L: { scenario: 'Explain how a Unix file system finds and protects your data.', model: '<p>“Each file is an inode holding its metadata and block pointers, and directories map names to inode numbers. With 4 KB blocks and 4-byte pointers, 12 direct pointers cover 48 KB, the single indirect block the next 4 MB, and double and triple indirect take the total to about 4 TiB. Byte 5 MB needs the double indirect block, so 3 reads after the inode. Opening /home/u/notes.txt from a cold cache costs 7 reads: the root inode, then a directory block and an inode per component. A hard link is another directory entry for the same inode, so after rm the link count is 1 and the data is still readable. A symlink stores a path and dangles. For crashes, an update touching the bitmap, inode and data could be half done. A journal writes the changes and then a commit record, so recovery either replays the transaction completely or ignores it, never leaving a mixed state.”</p>', checklist: ['Inode and directory', 'Block map numbers', 'Offset reads', 'Path lookup', 'Links', 'Journaling'] },
+    M: {
+      myths: [['A file’s name is stored in its inode.', 'Names live in directories.', ''], ['Deleting a file always frees its space.', 'Not while links or open handles remain.', ''], ['Journaling means no data loss.', 'Uncommitted or unsynced data can be lost; consistency is kept.', ''], ['Symlinks and hard links are the same.', 'One stores a path, the other is another name.', ''], ['Every path lookup reads the disk.', 'Caches usually answer from memory.', '']],
+      sheet: { def: 'Names → inodes → blocks; journals make updates atomic.', flow: 'path → directory entries → inode → block map → data; update → journal → commit → checkpoint', points: ['Inode: metadata + pointers.', 'Max = (12 + n + n² + n³)·B.', 'Lookup = 1 + 2 × components (cold).', 'Hard link: same inode, count++.', 'Symlink: stored path, can dangle.', 'Commit record = all or nothing.'], keywords: ['inode', 'indirect', 'hard link', 'symlink', 'journal'] }
+    }
+  });
+})();

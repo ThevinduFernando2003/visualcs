@@ -6104,3 +6104,119 @@
 
   VCS.db = { SALES, ORDER, groupBy, windows, WINDOW_SQL, NULLS, nullLogic, tv, REL, JOINS, card, costOrder, dpLeftDeep, NAIVE, planChoice, joinCosts, indexVsScan, runSchedule, SCEN, LEVELS, anomalyMatrix, visibleVersion, TUPLES, bloom, lsm, lsmWorkload };
 })();
+/* ---- Operating-system internals engine (VCS.osk): process states, a fork() interpreter with C short-circuit && / || semantics, copy-on-write isolation vs shared threads, context-switch overhead, zombie and orphan lifecycles; disk-arm scheduling (FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK) and access time; a small inode file system with direct and indirect blocks, path resolution counting block reads, hard and symbolic links, and a write-ahead journal with crash recovery ---- */
+(function () {
+  const VCS = window.VCS;
+
+  // --- processes and threads ---
+  const STATES = ['new', 'ready', 'running', 'waiting', 'terminated'];
+  const TRANS = [['new', 'ready', 'admitted'], ['ready', 'running', 'scheduler dispatch'], ['running', 'ready', 'interrupt / time slice over'], ['running', 'waiting', 'I/O or event wait'], ['waiting', 'ready', 'I/O or event done'], ['running', 'terminated', 'exit()']];
+  const LIFE = [['P', 'new'], ['P', 'ready'], ['P', 'running'], ['P', 'waiting'], ['P', 'ready'], ['P', 'running'], ['P', 'ready'], ['P', 'running'], ['P', 'terminated']];
+  const legal = (a, b) => TRANS.some(t => t[0] === a && t[1] === b);
+  // statements: 'fork' or an expression tree {op:'&&'|'||', a, b} with leaves 'fork'
+  const parseExpr = s => {
+    const toks = s.replace(/;/g, '').match(/fork\(\)|&&|\|\||\(|\)/g) || []; let i = 0;
+    const prim = () => { const t = toks[i++]; if (t === '(') { const e = or(); i++; return e; } return 'fork'; };
+    const and = () => { let e = prim(); while (toks[i] === '&&') { i++; e = { op: '&&', a: e, b: prim() }; } return e; };
+    const or = () => { let e = and(); while (toks[i] === '||') { i++; e = { op: '||', a: e, b: and() }; } return e; };
+    return or();
+  };
+  function runForks(program) {
+    const stmts = program.split(';').map(s => s.trim()).filter(Boolean).map(parseExpr);
+    let next = 1; const procs = [{ pid: next++, parent: null, born: 'start' }], tree = [];
+    function evalE(e, pid, emit) { // returns list of [pid, value]
+      if (e === 'fork') { const child = next++; procs.push({ pid: child, parent: pid }); tree.push([pid, child]); emit(child); return [[pid, true], [child, false]]; }
+      const out = [];
+      for (const [p, v] of evalE(e.a, pid, emit)) {
+        if (e.op === '&&' ? !v : v) out.push([p, v]); else out.push(...evalE(e.b, p, emit));
+      }
+      return out;
+    }
+    let alive = [1];
+    const perStmt = [];
+    for (const st of stmts) { const nxt = []; for (const p of alive) { const created = []; evalE(st, p, c => created.push(c)).forEach(([q]) => nxt.push(q)); } alive = [...new Set(nxt)]; perStmt.push(alive.length); }
+    return { total: procs.length, perStmt, tree, procs };
+  }
+  function cowDemo() { return { fork: { parent: 5, child: 6 }, thread: { main: 6, worker: 6 } }; }
+  const utilisation = (q, s) => q / (q + s);
+  const LIFECYCLE = {
+    zombie: [['0', 'parent forks child'], ['10', 'child exits → becomes a zombie (entry kept for its exit status)'], ['40', 'parent calls wait() → status collected, entry removed']],
+    orphan: [['0', 'parent forks child'], ['15', 'parent exits first → child is an orphan'], ['15', 'child is re-parented to init (PID 1) or a subreaper'], ['60', 'child exits; init reaps it']]
+  };
+
+  // --- disk scheduling ---
+  const DISK = { reqs: [98, 183, 37, 122, 14, 124, 65, 67], head: 53, max: 199 };
+  function diskSchedule(alg, reqs = DISK.reqs, head = DISK.head, dir = 'down', max = DISK.max) {
+    let pos = head, order = [], path = [head], total = 0, left = reqs.slice(), jumpAt = -1;
+    const go = x => { total += Math.abs(x - pos); pos = x; path.push(x); };
+    const isLo = r => dir === 'down' ? r <= head : r < head, lo = left.filter(isLo).sort((a, b) => b - a), hi = left.filter(r => !isLo(r)).sort((a, b) => a - b);
+    if (alg === 'FCFS') left.forEach(r => { go(r); order.push(r); });
+    else if (alg === 'SSTF') { while (left.length) { let bi = 0; left.forEach((r, i) => { if (Math.abs(r - pos) < Math.abs(left[bi] - pos)) bi = i; }); const r = left.splice(bi, 1)[0]; go(r); order.push(r); } }
+    else {
+      const first = dir === 'down' ? lo : hi, second = dir === 'down' ? hi : lo, edge = dir === 'down' ? 0 : max, far = dir === 'down' ? max : 0;
+      first.forEach(r => { go(r); order.push(r); });
+      if (alg === 'SCAN') { if (second.length) { if (pos !== edge) go(edge); second.forEach(r => { go(r); order.push(r); }); } }
+      else if (alg === 'LOOK') second.forEach(r => { go(r); order.push(r); });
+      else if (alg === 'C-SCAN') { if (second.length) { if (pos !== edge) go(edge); go(far); jumpAt = path.length - 1; const s2 = second.slice().reverse(); s2.forEach(r => { go(r); order.push(r); }); } }
+      else if (alg === 'C-LOOK') { const s2 = second.slice().reverse(); if (s2.length) jumpAt = path.length; s2.forEach(r => { go(r); order.push(r); }); }
+    }
+    return { alg, order, path, total, jumpAt };
+  }
+  const ALGS = ['FCFS', 'SSTF', 'SCAN', 'C-SCAN', 'LOOK', 'C-LOOK'];
+  function accessTime(seekMs = 4, rpm = 7200, kb = 4, mbps = 200) { const rot = 60000 / rpm / 2, xfer = kb / 1024 / mbps * 1000; return { rot, xfer, total: seekMs + rot + xfer }; }
+
+  // --- inode file system ---
+  function blockMap(blockSize = 4096, ptr = 4, direct = 12) {
+    const n = blockSize / ptr, cap = [direct, n, n * n, n * n * n];
+    const maxBlocks = cap.reduce((a, b) => a + b, 0);
+    const where = off => { let b = Math.floor(off / blockSize); if (b < direct) return { level: 'direct', reads: 1, block: b }; b -= direct; if (b < n) return { level: 'single indirect', reads: 2, block: b }; b -= n; if (b < n * n) return { level: 'double indirect', reads: 3, block: b }; b -= n * n; return { level: 'triple indirect', reads: 4, block: b }; };
+    return { n, cap, maxBlocks, maxBytes: maxBlocks * blockSize, where };
+  }
+  function makeFS() {
+    const inodes = new Map(); let nextIno = 2, reads = 0;
+    const mk = (type, data) => { const ino = nextIno++; inodes.set(ino, { ino, type, links: 0, data }); return ino; };
+    const root = mk('dir', new Map()); inodes.get(root).links = 2;
+    const split = p => p.split('/').filter(Boolean);
+    function lookup(path, follow = true, depth = 0) {
+      if (depth > 8) return { err: 'ELOOP' };
+      let cur = root, trail = [['/', root]]; reads = 1; const parts = split(path);
+      for (let i = 0; i < parts.length; i++) {
+        const node = inodes.get(cur); if (node.type !== 'dir') return { err: 'ENOTDIR' };
+        reads++; const nx = node.data.get(parts[i]); if (nx == null) return { err: 'ENOENT', reads };
+        reads++; const n2 = inodes.get(nx);
+        if (n2.type === 'symlink' && (follow || i < parts.length - 1)) { const tgt = n2.data + (i < parts.length - 1 ? '/' + parts.slice(i + 1).join('/') : ''); const r = lookup(tgt.startsWith('/') ? tgt : '/' + parts.slice(0, i).concat(tgt).join('/'), follow, depth + 1); if (r.reads) r.reads += reads; return r; }
+        cur = nx; trail.push([parts[i], nx]);
+      }
+      return { ino: cur, reads, trail };
+    }
+    const parentOf = path => { const ps = split(path); const name = ps.pop(); const r = lookup('/' + ps.join('/')); return { dir: r.ino, name, err: r.err }; };
+    function create(path, type, data) { const p = parentOf(path); if (p.err) return p.err; const d = inodes.get(p.dir).data; if (d.has(p.name)) return 'EEXIST'; const ino = mk(type, type === 'dir' ? new Map() : data); d.set(p.name, ino); inodes.get(ino).links = type === 'dir' ? 2 : 1; if (type === 'dir') inodes.get(p.dir).links++; return ino; }
+    function link(existing, path) { const r = lookup(existing, false); if (r.err) return r.err; if (inodes.get(r.ino).type === 'dir') return 'EPERM'; const p = parentOf(path); if (p.err) return p.err; const d = inodes.get(p.dir).data; if (d.has(p.name)) return 'EEXIST'; d.set(p.name, r.ino); inodes.get(r.ino).links++; return r.ino; }
+    function unlink(path) { const p = parentOf(path); if (p.err) return p.err; const d = inodes.get(p.dir).data, ino = d.get(p.name); if (ino == null) return 'ENOENT'; const n = inodes.get(ino); if (n.type === 'dir') return 'EISDIR'; d.delete(p.name); n.links--; if (n.links === 0) inodes.delete(ino); return 0; }
+    function read(path) { const r = lookup(path); if (r.err) return r.err; const n = inodes.get(r.ino); return n.type === 'file' ? n.data : n.type; }
+    function write(path, data) { const r = lookup(path); if (r.err) return r.err; inodes.get(r.ino).data = data; return 0; }
+    function stat(path, follow = true) { const r = lookup(path, follow); if (r.err) return r.err; const n = inodes.get(r.ino); return { ino: n.ino, type: n.type, links: n.links }; }
+    return { inodes, root, lookup, create, link, unlink, read, write, stat, mkdir: p => create(p, 'dir'), touch: (p, d = '') => create(p, 'file', d), symlink: (tgt, p) => create(p, 'symlink', tgt) };
+  }
+  function demoFS() {
+    const fs = makeFS(); fs.mkdir('/home'); fs.mkdir('/home/u'); fs.touch('/home/u/notes.txt', 'draft v1'); fs.mkdir('/tmp');
+    const steps = [];
+    const lk = fs.lookup('/home/u/notes.txt'); steps.push(['lookup /home/u/notes.txt', `${lk.reads} block reads`]);
+    fs.link('/home/u/notes.txt', '/tmp/hard'); steps.push(['ln /home/u/notes.txt /tmp/hard', `link count ${fs.stat('/tmp/hard').links}, same inode ${fs.stat('/tmp/hard').ino}`]);
+    fs.symlink('/home/u/notes.txt', '/tmp/soft'); steps.push(['ln -s /home/u/notes.txt /tmp/soft', `new inode ${fs.stat('/tmp/soft', false).ino} of type symlink`]);
+    fs.unlink('/home/u/notes.txt'); steps.push(['rm /home/u/notes.txt', `hard → "${fs.read('/tmp/hard')}", soft → ${fs.read('/tmp/soft')}`]);
+    return { fs, steps, lookupReads: lk.reads, hard: fs.read('/tmp/hard'), soft: fs.read('/tmp/soft'), links: fs.stat('/tmp/hard').links };
+  }
+  // --- journaling: append a transaction of block writes, commit, checkpoint; recover after a crash at any step ---
+  function journalRun(crashAfter, mode = 'journal', txn = [['bitmap', 'used'], ['inode', 'size 8K'], ['data', 'new bytes']]) {
+    const disk = { bitmap: 'free', inode: 'size 4K', data: 'old bytes' }, journal = [], steps = [];
+    const plan = mode === 'journal' ? txn.map(([b, v]) => ['jwrite', b, v]).concat([['jcommit'], ...txn.map(([b, v]) => ['ckpt', b, v]), ['jfree']]) : txn.map(([b, v]) => ['write', b, v]);
+    for (let i = 0; i < plan.length && i < crashAfter; i++) { const [op, b, v] = plan[i]; steps.push(plan[i]); if (op === 'jwrite') journal.push([b, v]); else if (op === 'jcommit') journal.push(['COMMIT']); else if (op === 'ckpt' || op === 'write') disk[b] = v; else if (op === 'jfree') journal.length = 0; }
+    const committed = journal.some(e => e[0] === 'COMMIT');
+    if (mode === 'journal' && committed) journal.filter(e => e[0] !== 'COMMIT').forEach(([b, v]) => { disk[b] = v; });
+    const allNew = txn.every(([b, v]) => disk[b] === v), allOld = disk.bitmap === 'free' && disk.inode === 'size 4K' && disk.data === 'old bytes';
+    return { plan, steps, disk, committed, consistent: allNew || allOld, state: allNew ? 'new' : allOld ? 'old' : 'MIXED' };
+  }
+
+  VCS.osk = { STATES, TRANS, LIFE, legal, parseExpr, runForks, cowDemo, utilisation, LIFECYCLE, DISK, diskSchedule, ALGS, accessTime, blockMap, makeFS, demoFS, journalRun };
+})();

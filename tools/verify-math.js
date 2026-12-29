@@ -1848,5 +1848,49 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     eq('Bloom filter: no false negatives over 10 000 keys', fn, 0); close('Bloom empirical FP within 0.4–1.4% (theory 0.82%)', fp / 20000, 0.009, 0.005); }
 }
 
+// --- Operating systems: fork counts from a closed-form true/false recurrence, disk-arm totals from sweep formulas and hand sums, inode capacity and offsets by formula, a reference model for links, and journal atomicity at every crash point ---
+{
+  const G = id => VCS.content[id].G().verify, O = VCS.osk;
+  const pt = G('processes-threads');
+  const cnt = e => { if (e === 'fork') return { t: 1, f: 1 }; const a = cnt(e.a), b = cnt(e.b); return e.op === '&&' ? { t: a.t * b.t, f: a.f + a.t * b.f } : { t: a.t + a.f * b.t, f: a.f * b.f }; };
+  const total = prog => prog.split(';').map(s => s.trim()).filter(Boolean).reduce((n, s) => { const c = cnt(O.parseExpr(s)); return n * (c.t + c.f); }, 1);
+  eq('fork counts by hand: 2³, 5, 2·5·2', pt.counts, [8, 5, 20]);
+  eq('fork() || fork() and fork() && fork() both give 3', pt.extra, [3, 3]);
+  { const R = VCS.sd.rng(8); let ok = true; const gen = d => d > 2 || R() < 0.35 ? 'fork()' : `(${gen(d + 1)} ${R() < 0.5 ? '&&' : '||'} ${gen(d + 1)})`;
+    for (let k = 0; k < 150; k++) { const prog = Array.from({ length: 1 + Math.floor(R() * 3) }, () => gen(0)).join('; ') + ';'; if (O.runForks(prog).total !== total(prog)) ok = false; }
+    eq('150 random fork programs: interpreter equals the short-circuit recurrence', ok, true); }
+  close('switch overhead 1/(1 + 0.1)', pt.util[1], 1 / 1.1, 1e-6);
+  eq('state trace uses only legal transitions', O.LIFE.slice(1).every((s, k) => O.legal(O.LIFE[k][1], s[1])), true);
+  const ds = G('disk-scheduling');
+  eq('disk totals toward 0 by hand: FCFS 640, SSTF 236, SCAN 53 + 183, C-SCAN 53 + 199 + 134, LOOK 39 + 169, C-LOOK 39 + 169 + 118', ds.down, [640, 236, 236, 386, 208, 326]);
+  eq('toward 199 by hand: SCAN 146 + 185, C-SCAN 146 + 199 + 37, LOOK 130 + 169, C-LOOK 130 + 169 + 23', ds.up.slice(2), [331, 382, 299, 322]);
+  { const R = VCS.sd.rng(31); let ok = true, sstf = true;
+    for (let k = 0; k < 300; k++) { const n = 2 + Math.floor(R() * 10), set = new Set(); while (set.size < n) set.add(Math.floor(R() * 200)); const q = [...set]; let h; do { h = Math.floor(R() * 200); } while (set.has(h)); const lo = q.filter(r => r < h), hi = q.filter(r => r > h); if (!lo.length || !hi.length) continue;
+      const mnL = Math.min(...lo), mxH = Math.max(...hi), mnH = Math.min(...hi), mxL = Math.max(...lo), T = a => O.diskSchedule(a, q, h, 'down').total, U = a => O.diskSchedule(a, q, h, 'up').total;
+      if (T('SCAN') !== h + mxH || T('LOOK') !== (h - mnL) + (mxH - mnL) || T('C-SCAN') !== h + 199 + (199 - mnH) || T('C-LOOK') !== (h - mnL) + (mxH - mnL) + (mxH - mnH)) ok = false;
+      if (U('SCAN') !== (199 - h) + (199 - mnL) || U('LOOK') !== (mxH - h) + (mxH - mnL) || U('C-SCAN') !== (199 - h) + 199 + mxL || U('C-LOOK') !== (mxH - h) + (mxH - mnL) + (mxL - mnL)) ok = false;
+      const p = O.diskSchedule('SSTF', q, h).path; for (let j = 1; j < p.length; j++) { const rest = q.filter(r => !p.slice(1, j).includes(r)); if (Math.abs(p[j] - p[j - 1]) !== Math.min(...rest.map(r => Math.abs(r - p[j - 1])))) sstf = false; }
+      if (O.diskSchedule('FCFS', q, h).total !== q.reduce((s, r, i) => s + Math.abs(r - (i ? q[i - 1] : h)), 0)) ok = false; }
+    eq('random queues: SCAN/LOOK/C-SCAN/C-LOOK totals equal the sweep formulas in both directions; FCFS equals the sum', ok, true);
+    eq('SSTF always moves to a nearest remaining request', sstf, true); }
+  close('access time 4 + 30000/7200 + 4/1024/200·1000', ds.at, 4 + 30000 / 7200 + 4 / 1024 / 200 * 1000, 1e-3);
+  const fs = G('file-systems');
+  eq('max file size (12 + 1024 + 1024² + 1024³) × 4096', fs.max, (12 + 1024 + 1024 ** 2 + 1024 ** 3) * 4096);
+  eq('offsets by hand: 20 KB direct #5, 1 MB single #244, 5 MB double #1268−1024, 5 GB triple', fs.offs, [['direct', 1, 5], ['single indirect', 2, 256 - 12], ['double indirect', 3, 1280 - 12 - 1024], ['triple indirect', 4, 5 * 262144 - 12 - 1024 - 1048576]]);
+  { const bm = O.blockMap(1024, 4, 10); eq('1 KB blocks, 10 direct: single and double capacity 10 + 256 + 65 536 blocks', bm.cap.slice(0, 3).reduce((a, b) => a + b, 0), 65802); }
+  eq('path lookup 1 + 2 × 3; hard link survives with count 1; symlink dangles', [fs.lookup, fs.hard, fs.links, fs.soft], [7, 'draft v1', 1, 'ENOENT']);
+  { const R = VCS.sd.rng(77); let ok = true;
+    for (let run = 0; run < 30; run++) { const F = O.makeFS(); ['/a', '/b'].forEach(d => F.mkdir(d)); const ref = new Map(), objs = []; let id = 0; const names = ['/a/x', '/a/y', '/b/x', '/b/z', '/a/w'];
+      for (let k = 0; k < 60; k++) { const op = R(), n = names[Math.floor(R() * names.length)], m = names[Math.floor(R() * names.length)];
+        if (op < 0.3) { const e = F.touch(n, 'v' + k); if (!ref.has(n)) { const o = { id: id++, data: 'v' + k }; ref.set(n, o); } else if (e !== 'EEXIST') ok = false; }
+        else if (op < 0.55) { const e = F.link(n, m); if (ref.has(n) && !ref.has(m)) ref.set(m, ref.get(n)); else if (typeof e === 'number') ok = false; }
+        else if (op < 0.8) { F.unlink(n); ref.delete(n); }
+        else if (ref.has(n)) { F.write(n, 'w' + k); ref.get(n).data = 'w' + k; }
+        for (const nm of names) { const want = ref.has(nm) ? ref.get(nm).data : 'ENOENT'; if (F.read(nm) !== want) ok = false; if (ref.has(nm) && F.stat(nm).links !== [...ref.values()].filter(o => o === ref.get(nm)).length) ok = false; } } }
+    eq('30 random runs of touch/link/unlink/write: contents and link counts match a reference model', ok, true); }
+  eq('no journal: crash after 1–2 of 3 writes is inconsistent', fs.crashN.map(c => c[1]), ['MIXED', 'MIXED', 'new']);
+  eq('journal: every crash point recovers to all-old or all-new (commit is step 4)', [1, 2, 3, 4, 5, 6, 7, 8].map(c => O.journalRun(c).state), ['old', 'old', 'old', 'new', 'new', 'new', 'new', 'new']);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
