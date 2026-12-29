@@ -4803,3 +4803,150 @@
   };
   VCS.skt = K;
 })();
+
+/* ---------- Core data structures: linked lists (pointer surgery, reversal, Floyd's cycle detection, array-vs-list costs), stacks (bracket matching, shunting-yard, postfix evaluation, monotonic stack), circular queues and deques (sliding-window maximum), binary heaps (sift-up/down traces, bottom-up build), union–find (rank, path compression) (VCS.core) ---------- */
+(function () {
+  const C = {};
+  /* ---------- linked list: nodes live in an array “memory”; next = index or -1 ---------- */
+  C.list = vals => { const mem = vals.map((v, i) => ({ v, next: i + 1 < vals.length ? i + 1 : -1 })); return { mem, head: vals.length ? 0 : -1 }; };
+  C.walk = L => { const out = []; let p = L.head, guard = 0; while (p !== -1 && guard++ < 1000) { out.push(L.mem[p].v); p = L.mem[p].next; } return out; };
+  C.clone = L => ({ mem: L.mem.map(n => ({ ...n })), head: L.head });
+  /* insert value after position k (k = -1 → new head); returns pointer writes and hops */
+  C.insertAt = function (L0, k, v) {
+    const L = C.clone(L0), id = L.mem.length; let p = L.head, hops = 0;
+    if (k < 0) { L.mem.push({ v, next: L.head }); L.head = id; return { L, hops, writes: 2 }; }
+    for (let i = 0; i < k; i++) { p = L.mem[p].next; hops++; }
+    L.mem.push({ v, next: L.mem[p].next }); L.mem[p].next = id; return { L, hops, writes: 2 };
+  };
+  C.deleteAt = function (L0, k) {
+    const L = C.clone(L0); let hops = 0;
+    if (k === 0) { L.head = L.mem[L.head].next; return { L, hops, writes: 1 }; }
+    let p = L.head; for (let i = 0; i < k - 1; i++) { p = L.mem[p].next; hops++; }
+    L.mem[p].next = L.mem[L.mem[p].next].next; return { L, hops, writes: 1 };
+  };
+  /* iterative reversal with prev/cur/next — one trace row per node */
+  C.reverse = function (L0) {
+    const L = C.clone(L0), trace = []; let prev = -1, cur = L.head;
+    while (cur !== -1) { const nx = L.mem[cur].next; L.mem[cur].next = prev; trace.push({ cur: L.mem[cur].v, prev: prev < 0 ? null : L.mem[prev].v, next: nx < 0 ? null : L.mem[nx].v }); prev = cur; cur = nx; }
+    L.head = prev; return { L, trace };
+  };
+  /* Floyd: tortoise 1 step, hare 2 steps; on meeting, restart one at the head: they meet at the cycle start */
+  C.floyd = function (L) {
+    let s = L.head, f = L.head, steps = 0; const path = [];
+    while (f !== -1 && L.mem[f].next !== -1) { s = L.mem[s].next; f = L.mem[L.mem[f].next].next; steps++; path.push([L.mem[s].v, L.mem[f].v]); if (s === f) break; }
+    if (f === -1 || L.mem[f].next === -1) return { cycle: false, steps, path };
+    const meet = L.mem[s].v; let a = L.head, mu = 0; while (a !== s) { a = L.mem[a].next; s = L.mem[s].next; mu++; }
+    let lam = 1, b = L.mem[a].next; while (b !== a) { b = L.mem[b].next; lam++; }
+    return { cycle: true, steps, path, meet, start: L.mem[a].v, mu, lam };
+  };
+  C.middle = function (L) { let s = L.head, f = L.head; while (f !== -1 && L.mem[f].next !== -1) { s = L.mem[s].next; f = L.mem[L.mem[f].next].next; } return L.mem[s].v; };
+  /* cost model: elements moved / nodes visited for common operations on n items */
+  C.costs = n => ({ arr: { front: n, back: 0, middle: Math.ceil(n / 2), access: 1 }, list: { front: 0, back: n - 1, middle: Math.floor(n / 2), access: Math.floor(n / 2) }, listTail: { back: 0 } });
+
+  /* ---------- stacks ---------- */
+  C.brackets = function (s) {
+    const st = [], trace = [], P = { ')': '(', ']': '[', '}': '{' };
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if ('([{'.includes(ch)) { st.push(ch); trace.push([i, ch, 'push', st.join('')]); }
+      else if (P[ch]) { if (!st.length || st[st.length - 1] !== P[ch]) { trace.push([i, ch, 'mismatch', st.join('')]); return { ok: false, at: i, trace }; } st.pop(); trace.push([i, ch, 'pop', st.join('')]); }
+    }
+    return { ok: !st.length, at: st.length ? s.length : -1, trace, left: st.join('') };
+  };
+  const PREC = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 3 }, RIGHT = { '^': true };
+  C.tokens = s => s.match(/\d+(\.\d+)?|[+\-*/^()]/g) || [];
+  /* Dijkstra's shunting-yard: infix → postfix (RPN) */
+  C.toPostfix = function (expr) {
+    const out = [], ops = [], trace = [];
+    C.tokens(expr).forEach(t => {
+      if (/\d/.test(t)) out.push(t);
+      else if (t === '(') ops.push(t);
+      else if (t === ')') { while (ops.length && ops[ops.length - 1] !== '(') out.push(ops.pop()); ops.pop(); }
+      else { while (ops.length && ops[ops.length - 1] !== '(' && (PREC[ops[ops.length - 1]] > PREC[t] || (PREC[ops[ops.length - 1]] === PREC[t] && !RIGHT[t]))) out.push(ops.pop()); ops.push(t); }
+      trace.push([t, out.join(' '), ops.join(' ')]);
+    });
+    while (ops.length) out.push(ops.pop());
+    trace.push(['end', out.join(' '), '']);
+    return { out, trace };
+  };
+  C.evalPostfix = function (out) {
+    const st = [], trace = [];
+    out.forEach(t => {
+      if (/\d/.test(t)) st.push(+t);
+      else { const b = st.pop(), a = st.pop(); st.push(t === '+' ? a + b : t === '-' ? a - b : t === '*' ? a * b : t === '/' ? a / b : Math.pow(a, b)); }
+      trace.push([t, st.slice()]);
+    });
+    return { value: st[0], trace };
+  };
+  /* monotonic stack: next greater element to the right; every index pushed and popped at most once */
+  C.nextGreater = function (a) {
+    const res = a.map(() => -1), st = [], trace = []; let pops = 0;
+    a.forEach((x, i) => { while (st.length && a[st[st.length - 1]] < x) { res[st.pop()] = x; pops++; } st.push(i); trace.push([i, x, st.map(j => a[j])]); });
+    return { res, trace, pops, pushes: a.length };
+  };
+
+  /* ---------- queues ---------- */
+  /* circular buffer of capacity cap: ops are ['e', v] (enqueue) or ['d'] (dequeue) */
+  C.ring = function (cap, ops) {
+    const buf = new Array(cap).fill(null); let head = 0, size = 0; const trace = [];
+    ops.forEach(o => {
+      let note;
+      if (o[0] === 'e') { if (size === cap) note = `full: cannot enqueue ${o[1]}`; else { const tail = (head + size) % cap; buf[tail] = o[1]; size++; note = `enqueue ${o[1]} at slot ${tail}`; } }
+      else { if (!size) note = 'empty'; else { note = `dequeue ${buf[head]} from slot ${head}`; buf[head] = null; head = (head + 1) % cap; size--; } }
+      trace.push({ note, buf: buf.slice(), head, tail: (head + size) % cap, size });
+    });
+    return trace;
+  };
+  /* sliding-window maximum with a deque of indices whose values decrease */
+  C.windowMax = function (a, k) {
+    const dq = [], res = [], trace = []; let ops = 0;
+    a.forEach((x, i) => {
+      while (dq.length && dq[0] <= i - k) { dq.shift(); ops++; }
+      while (dq.length && a[dq[dq.length - 1]] <= x) { dq.pop(); ops++; }
+      dq.push(i); ops++;
+      if (i >= k - 1) res.push(a[dq[0]]);
+      trace.push([i, x, dq.map(j => a[j]), i >= k - 1 ? a[dq[0]] : null]);
+    });
+    return { res, trace, ops, naive: (a.length - k + 1) * k };
+  };
+
+  /* ---------- binary min-heap in an array: children of i are 2i+1, 2i+2 ---------- */
+  C.heapPush = function (h0, v) {
+    const h = h0.slice(), swaps = []; h.push(v); let i = h.length - 1, cmp = 0;
+    while (i > 0) { const p = (i - 1) >> 1; cmp++; if (h[p] <= h[i]) break; [h[p], h[i]] = [h[i], h[p]]; swaps.push([p, i]); i = p; }
+    return { h, swaps, cmp };
+  };
+  C.siftDown = function (h, i, n = h.length) {
+    const swaps = []; let cmp = 0;
+    for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < n) { cmp++; if (h[l] < h[m]) m = l; } if (r < n) { cmp++; if (h[r] < h[m]) m = r; } if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; swaps.push([i, m]); i = m; }
+    return { swaps, cmp };
+  };
+  C.heapPop = function (h0) { const h = h0.slice(), top = h[0], last = h.pop(); let r = { swaps: [], cmp: 0 }; if (h.length) { h[0] = last; r = C.siftDown(h, 0); } return { h, top, swaps: r.swaps, cmp: r.cmp }; };
+  /* bottom-up build (Floyd): sift down from the last parent; O(n) total */
+  C.buildHeap = function (a) { const h = a.slice(); let swaps = 0, cmp = 0; const steps = []; for (let i = (h.length >> 1) - 1; i >= 0; i--) { const r = C.siftDown(h, i); swaps += r.swaps.length; cmp += r.cmp; steps.push([i, h.slice()]); } return { h, swaps, cmp, steps }; };
+  C.buildByInsert = function (a) { let h = [], swaps = 0, cmp = 0; a.forEach(v => { const r = C.heapPush(h, v); h = r.h; swaps += r.swaps.length; cmp += r.cmp; }); return { h, swaps, cmp }; };
+  C.isHeap = h => h.every((v, i) => !i || h[(i - 1) >> 1] <= v);
+  /* deterministic pseudo-random integers */
+  C.rand = function (n, max, s = 7) { let x = s; const out = []; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) % 2147483648; out.push(1 + Math.floor(x / 2147483648 * max)); } return out; };
+  /* top-k largest with a size-k min-heap */
+  C.topK = function (a, k) { let h = [], ops = 0; a.forEach(v => { if (h.length < k) { h = C.heapPush(h, v).h; ops++; } else if (v > h[0]) { h[0] = v; C.siftDown(h, 0); ops++; } }); return { top: h.slice().sort((x, y) => y - x), ops }; };
+
+  /* ---------- union–find ---------- */
+  C.dsu = n => ({ p: Array.from({ length: n }, (_, i) => i), r: new Array(n).fill(0), comps: n });
+  C.find = function (D, x, compress = true) { let root = x, hops = 0; while (D.p[root] !== root) { root = D.p[root]; hops++; } if (compress) while (D.p[x] !== root) { const nx = D.p[x]; D.p[x] = root; x = nx; } return { root, hops }; };
+  C.union = function (D, a, b, opt = { rank: true, compress: true }) {
+    const fa = C.find(D, a, opt.compress), fb = C.find(D, b, opt.compress); let ra = fa.root, rb = fb.root; const hops = fa.hops + fb.hops;
+    if (ra === rb) return { merged: false, hops };
+    if (opt.rank) { if (D.r[ra] < D.r[rb]) [ra, rb] = [rb, ra]; D.p[rb] = ra; if (D.r[ra] === D.r[rb]) D.r[ra]++; } else D.p[ra] = rb;
+    D.comps--; return { merged: true, hops, root: opt.rank ? ra : rb };
+  };
+  C.depth = D => D.p.map((_, i) => { let d = 0, x = i; while (D.p[x] !== x) { x = D.p[x]; d++; } return d; });
+  /* naive vs rank+compression on the same operation sequence: total pointer hops */
+  C.compareDSU = function (n = 2000, m = 4000, s = 3) {
+    let x = s; const rnd = k => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 2147483648 * k); };
+    const ops = []; for (let i = 0; i < m; i++) ops.push(rnd(3) ? ['u', rnd(n), rnd(n)] : ['f', rnd(n)]); /* two-thirds unions of random pairs, one-third finds */
+    const run = opt => { const D = C.dsu(n); let hops = 0; ops.forEach(o => { hops += o[0] === 'u' ? C.union(D, o[1], o[2], opt).hops : C.find(D, o[1], opt.compress).hops; }); return { hops, maxDepth: Math.max(...C.depth(D)) }; };
+    return { n, m, naive: run({ rank: false, compress: false }), compress: run({ rank: false, compress: true }), rank: run({ rank: true, compress: false }), both: run({ rank: true, compress: true }), ops: ops.length };
+  };
+  VCS.core = C;
+})();

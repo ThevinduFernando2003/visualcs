@@ -51,7 +51,7 @@ Ideas for the next round. Suggestions are welcome.
 
 Checked against the topic lists of widely used DSA, computer-science and web tutorials (December 2026). Built module by module, in this order.
 
-- [ ] Core data structures: linked lists; stacks, queues and deques; binary heaps and priority queues; union–find
+- [x] Core data structures: linked lists; stacks, queues and deques; binary heaps and priority queues; union–find
 - [ ] Graph algorithms: BFS and DFS; topological sort; strongly connected components, bridges and articulation points
 - [ ] Algorithm techniques: binary search; two pointers, sliding windows and prefix sums; backtracking; greedy algorithms and Huffman coding; bit manipulation; string matching (KMP, Rabin–Karp, Z); number-theory algorithms; Fenwick trees and sparse tables; computational geometry
 - [ ] Security: symmetric encryption and modes; public-key cryptography; hashing, MACs and password storage; TLS and certificates; web application attacks; authentication and OAuth; network security

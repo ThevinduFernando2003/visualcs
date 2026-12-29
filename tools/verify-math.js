@@ -1500,5 +1500,44 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('sketch error falls with registers', vs.curve.every((c, i) => !i || c[1] < vs.curve[i - 1][1]), true);
 }
 
+// --- Core data structures: list operations against array splicing, Floyd's meeting point and cycle facts by brute force, postfix value against direct arithmetic, next-greater and window maxima by brute force, ring-buffer index formula, heap validity and sorted extraction, top-k against a sort, union–find components against graph search ---
+{
+  const G = id => VCS.content[id].G().verify, C = VCS.core;
+  const ll = G('linked-lists');
+  { const a = [3, 8, 5, 1, 9]; const b = a.slice(); b.splice(2, 0, 7); const c = a.slice(); c.splice(2, 1); eq('list insert/delete/reverse = array splice', [ll.ins, ll.del, ll.rev], [b, c, a.slice().reverse()]); eq('list middle = element ⌊n/2⌋', ll.mid, a[a.length >> 1]); }
+  { /* 1..8, node 8 points back to node 3: tail μ = 2, loop λ = 6; brute-force first repeated node and the meeting step */
+    const nxt = v => v === 8 ? 3 : v + 1, seen = new Set(); let v = 1; while (!seen.has(v)) { seen.add(v); v = nxt(v); }
+    let s = 1, f = 1, k = 0; do { s = nxt(s); f = nxt(nxt(f)); k++; } while (s !== f);
+    eq('Floyd meet / steps / start / μ / λ by brute force', ll.floyd, [s, k, v, [...seen].indexOf(v), seen.size - [...seen].indexOf(v)]); }
+  { const L = C.list([1, 2, 3, 4, 5]); eq('Floyd finds no cycle on a plain list', C.floyd(L).cycle, false); eq('middle of 10 nodes is the 6th (second middle)', C.middle(C.list([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])), 6); }
+  const sq = G('stacks-queues');
+  eq('brackets: {[()()]} ok, ([)] fails at index 2', sq.b, [true, false, 2]);
+  eq('shunting-yard postfix', sq.post, '3 4 2 * 1 5 - 2 3 ^ ^ / +');
+  close('postfix value = 3 + 4·2 / (1 − 5)^(2^3)', sq.val, 3 + 4 * 2 / Math.pow(1 - 5, Math.pow(2, 3)), 1e-12);
+  { const e = C.evalPostfix(C.toPostfix('(7 - 2) * 3 + 8 / 4').out).value; eq('(7 − 2) × 3 + 8 / 4 = 17', e, 17); const r = C.evalPostfix(C.toPostfix('2 ^ 3 ^ 2').out).value; eq('^ is right-associative: 2^3^2 = 512', r, 512); const l = C.evalPostfix(C.toPostfix('20 - 5 - 3').out).value; eq('− is left-associative: 20 − 5 − 3 = 12', l, 12); }
+  { const a = [4, 1, 6, 3, 2, 8, 5]; eq('next greater by brute force', sq.ng, a.map((x, i) => { const j = a.findIndex((y, k) => k > i && y > x); return j < 0 ? -1 : a[j]; })); eq('monotonic stack: n pushes, pops = answered items', sq.ops, [a.length, sq.ng.filter(x => x >= 0).length]); }
+  { let head = 0, size = 0; const exp = [['e'], ['e'], ['e'], ['d'], ['e'], ['e'], ['e'], ['d']].map(o => { if (o[0] === 'e') { if (size < 4) size++; } else if (size) { head = (head + 1) % 4; size--; } return [head, (head + size) % 4, size]; }); eq('ring buffer head / tail = (head + size) mod 4 / size', sq.ring, exp); }
+  { const a = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3], k = 3; eq('window maxima by brute force', sq.wm, a.slice(0, a.length - k + 1).map((_, i) => Math.max(...a.slice(i, i + k)))); eq('deque ops ≤ 2n, naive = (n − k + 1)·k', [sq.wops[0] <= 2 * a.length, sq.wops[1]], [true, (a.length - k + 1) * k]); }
+  const bh = G('binary-heaps');
+  { const isHeap = h => h.every((v, i) => !i || h[Math.floor((i - 1) / 2)] <= v), drain = h0 => { let h = h0, out = []; while (h.length) { const r = C.heapPop(h); out.push(r.top); h = r.h; } return out; };
+    eq('built heap is a valid min-heap holding the same items', [isHeap(bh.built), bh.built.slice().sort((a, b) => a - b)], [true, [1, 2, 3, 4, 5, 6, 7, 8, 9]]);
+    eq('insert 0 → valid heap with 0 at the root, 3 swaps (depth of index 9)', [isHeap(bh.ins[0]), bh.ins[0][0], bh.ins[1]], [true, 0, Math.floor(Math.log2(10))]);
+    eq('extract-min returns 1 and leaves a valid heap', [bh.pop[0], isHeap(bh.pop[1]), bh.pop[1].length], [1, true, 8]);
+    eq('draining the heap sorts it', drain(bh.built), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const big = C.rand(1000, 100000), B = C.buildHeap(big).h; eq('1 000 random: build is a heap; drain = sort', [isHeap(B), JSON.stringify(drain(B)) === JSON.stringify(big.slice().sort((a, b) => a - b))], [true, true]);
+    eq('bottom-up build does fewer swaps than inserts (random, reverse-sorted)', [bh.rand[0] < bh.rand[1], bh.rev[0] < bh.rev[1]], [true, true]);
+    eq('bottom-up swaps ≤ n − 1 (sum of heights bound)', bh.rand[0] <= 999 && bh.rev[0] <= 999, true);
+    eq('top-5 = sorted top 5', bh.top, bh.sortedTop); }
+  const uf = G('union-find');
+  { const ops = [[0, 1], [2, 3], [1, 3], [4, 5], [6, 7], [5, 7], [3, 7]], adj = Array.from({ length: 8 }, () => []); ops.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+    const comp = new Array(8).fill(-1); let c = 0; for (let s = 0; s < 8; s++) if (comp[s] < 0) { const st = [s]; comp[s] = c; while (st.length) { const v = st.pop(); adj[v].forEach(w => { if (comp[w] < 0) { comp[w] = c; st.push(w); } }); } c++; }
+    const roots = uf.parent.map((_, i) => { let x = i; while (uf.parent[x] !== x) x = uf.parent[x]; return x; });
+    eq('DSU sets = graph components (one set)', [new Set(roots).size, c], [1, 1]);
+    eq('rank-based depth ≤ log₂ 8', Math.max(...uf.depth) <= 3, true); }
+  eq('find(7): root 0, 2 hops, then parent[7] = 0', uf.find7, [0, 2, 0]);
+  eq('naive chain of 8: node 0 at depth 7', uf.chain, 7);
+  { const [n, c1, r, b, d] = uf.cmp; eq('DSU hops: both ≤ rank ≤ naive, compression ≤ naive, depth with both ≤ log₂ 2000', [b <= r, r < n, c1 < n, d <= Math.floor(Math.log2(2000))], [true, true, true, true]); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
