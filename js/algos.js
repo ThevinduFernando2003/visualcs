@@ -5539,3 +5539,195 @@
 
   VCS.sd = { rng, cacheSim, TRACE, avgLatency, ttlExpiry, h32, ring, lookup, KEYS, placement, modPlace, rebalance, spread, balance, tokenBucket, fixedWindow, slidingLog, slidingCounter, BURST, maxInWindow, overload, MSGS, mq };
 })();
+/* ---- System design engine II (VCS.sdb): HTTP method semantics, retried POSTs with and without idempotency keys, offset vs keyset pagination under inserts and deletes, ETag / If-Match optimistic concurrency, conditional GETs, replication lag with read-your-writes and monotonic-read checks, commit latency for async / semi-sync / sync replication, range vs hash sharding, resharding cost (mod N vs fixed partitions), and a Raft simulator (randomised election timeouts, RequestVote with the up-to-date check, AppendEntries with the consistency check and truncation, the current-term commit rule, crashes and partitions) ---- */
+(function () {
+  const VCS = window.VCS, Q = VCS.sec, D = VCS.sd;
+
+  // --- API design ---
+  const METHODS = [['GET', true, true], ['HEAD', true, true], ['OPTIONS', true, true], ['PUT', false, true], ['DELETE', false, true], ['POST', false, false], ['PATCH', false, false]];
+  function retryPost(lost, useKey, amount = 25) {
+    const store = {}, log = []; let charges = 0;
+    for (let a = 1; a <= lost + 1; a++) {
+      let server;
+      if (useKey && store['k-7f3a']) server = `key k-7f3a seen → replay stored 201 (no new charge)`;
+      else { charges++; server = `charge #${charges} of ${amount} → 201 Created`; if (useKey) store['k-7f3a'] = 201; }
+      log.push([a, server, a <= lost ? 'response lost → timeout → retry' : 'client receives 201']);
+    }
+    return { log, charges, total: charges * amount, attempts: lost + 1 };
+  }
+  function paginate(mode, size = 5) {
+    let items = Array.from({ length: 20 }, (_, i) => 20 - i);
+    const events = { 1: ['insert', [22, 21]], 2: ['delete', [15]] }, pages = [], seen = [], ops = [];
+    let cursor = null;
+    for (let p = 0; p < 3; p++) {
+      const page = mode === 'offset' ? items.slice(p * size, p * size + size) : items.filter(id => cursor === null || id < cursor).slice(0, size);
+      pages.push(page); seen.push(...page); cursor = page[page.length - 1];
+      const e = events[p + 1];
+      if (e) { ops.push(e); items = e[0] === 'insert' ? e[1].concat(items) : items.filter(x => !e[1].includes(x)); }
+    }
+    const dups = seen.filter((x, i) => seen.indexOf(x) !== i), lo = Math.min(...seen), missed = [];
+    for (let id = 20; id >= lo; id--) if (!seen.includes(id) && items.includes(id)) missed.push(id);
+    return { pages, dups, missed, ops };
+  }
+  const etag = body => '"' + Q.hex(Q.sha256(Q.utf8(body))).slice(0, 16) + '"';
+  function etagSim(ifMatch) {
+    let doc = { title: 'Draft', status: 'open' }; const body = () => JSON.stringify(doc), log = [];
+    const e0 = etag(body()); log.push(['A', 'GET /docs/7', '200', e0], ['B', 'GET /docs/7', '200', e0]);
+    doc = { title: 'Final', status: 'open' }; const e1 = etag(body()); log.push(['A', `PUT title=Final${ifMatch ? ' If-Match ' + e0 : ''}`, '200', e1]);
+    let lost = false;
+    if (ifMatch) {
+      log.push(['B', `PUT status=closed If-Match ${e0}`, '412 Precondition Failed', e1]);
+      log.push(['B', 'GET /docs/7 (re-read, merge)', '200', e1]);
+      doc = { title: 'Final', status: 'closed' }; log.push(['B', `PUT title=Final, status=closed If-Match ${e1}`, '200', etag(body())]);
+    } else { doc = { title: 'Draft', status: 'closed' }; lost = true; log.push(['B', 'PUT title=Draft, status=closed (stale copy)', '200', etag(body())]); }
+    return { log, final: doc, lost, e0, e1 };
+  }
+  const condGet = (polls, changes, size, hdr) => ({ without: polls * size, with: (changes + 1) * size + (polls - changes - 1) * hdr });
+
+  // --- replication ---
+  function readSeq(policy, lagF2 = 400, lagF1 = 50) {
+    const lag = { L: 0, F1: lagF1, F2: lagF2 }, plan = [[100, 'F1'], [200, 'F2'], [600, 'F2']], out = [];
+    let prev = 0, ryw = 0, mono = 0;
+    plan.forEach(([t, r]) => {
+      let rep = r;
+      if (policy === 'sticky') rep = 'F1';
+      else if (policy === 'leader') rep = t < 1000 ? 'L' : r;
+      else if (policy === 'lsn') rep = t >= lag[r] ? r : 'L';
+      const v = t >= lag[rep] ? 2 : 1;
+      if (v < 2) ryw++; if (v < prev) mono++; prev = Math.max(prev, v);
+      out.push({ t, rep, v });
+    });
+    return { reads: out, ryw, mono };
+  }
+  function commitLatency(mode, rtts = [2, 70], local = 1) {
+    const s = rtts.slice().sort((a, b) => a - b);
+    return mode === 'async' ? local : mode === 'semi' ? Math.max(local, s[0]) : Math.max(local, s[s.length - 1]);
+  }
+  const atRisk = (wps, lagMs) => wps * lagMs / 1000;
+  const NEW_ORDERS = Array.from({ length: 1000 }, (_, i) => 990001 + i);
+  const BOUNDS = [250000, 500000, 750000];
+  const rangeShard = id => BOUNDS.filter(b => id > b).length;
+  const hashShard = (id, n = 4) => D.h32('order-' + id) % n;
+  function shardLoad(scheme, ids = NEW_ORDERS, n = 4) { const c = Array(n).fill(0); ids.forEach(id => c[scheme === 'range' ? rangeShard(id) : hashShard(id, n)]++); return c; }
+  function rangeQueryShards(scheme, lo = 600000, hi = 600100) { const s = new Set(); for (let id = lo; id <= hi; id++) s.add(scheme === 'range' ? rangeShard(id) : hashShard(id)); return [...s].sort(); }
+  const modMoves = (a, b) => D.KEYS.filter(k => D.h32(k) % a !== D.h32(k) % b).length;
+  function partitionMoves(P = 16, a = 4, b = 5) {
+    const own = Array.from({ length: P }, (_, p) => p % a), moved = [];
+    const load = () => { const l = Array(b).fill(0); own.forEach(o => l[o]++); return l; };
+    for (;;) {
+      const l = load(), mx = l.indexOf(Math.max(...l)), mn = l.indexOf(Math.min(...l));
+      if (l[mx] - l[mn] <= 1) break;
+      const p = own.lastIndexOf(mx); own[p] = mn; moved.push(p);
+    }
+    const keys = D.KEYS.filter(k => moved.includes(D.h32(k) % P)).length;
+    return { own, moved, keys, load: load() };
+  }
+
+  // --- Raft ---
+  // highest index N > commit whose entry is from the current term and stored on a majority (terms[0] is the sentinel)
+  function commitIndexFor(terms, match, term, commit, maj) {
+    for (let n = terms.length - 1; n > commit; n--) {
+      if (terms[n] !== term) break;
+      if (match.filter(m => m >= n).length >= maj) return n;
+    }
+    return commit;
+  }
+  const SCRIPT = [[400, 'client', 'x=1'], [401, 'client', 'y=2'], [402, 'client', 'x=3'], [700, 'crash', 'leader'], [1200, 'restart'], [1300, 'client', 'y=7'], [1600, 'partition', 'leader+1'], [1650, 'client', 'x=9'], [2400, 'client', 'y=4'], [2600, 'heal']];
+  function raft(o = {}) {
+    const N = o.n || 5, R = D.rng(o.seed == null ? 1 : o.seed), eto = o.eto || [150, 300], hb = o.hb || 50, until = o.until == null ? 3000 : o.until, dl = o.delay || 10, drop = o.drop || 0, maj = Math.floor(N / 2) + 1;
+    const rto = () => eto[0] + Math.floor(R() * (eto[1] - eto[0] + 1));
+    const S = Array.from({ length: N }, (_, i) => ({ id: i, term: 0, voted: null, log: [{ term: 0, cmd: null }], commit: 0, applied: [], state: 'follower', up: true, deadline: 0, votes: new Set(), next: [], match: [], hbAt: 0 }));
+    S.forEach(s => { s.deadline = rto(); });
+    let group = null, t = 0; const msgs = [], ev = [], leaders = {}, commits = [], crashed = [], elections = [];
+    const link = (a, b) => !group || group[a] === group[b], name = i => 'S' + (i + 1);
+    const delay = () => Array.isArray(dl) ? dl[0] + Math.floor(R() * (dl[1] - dl[0] + 1)) : dl;
+    const send = (from, to, m) => { if (drop && R() < drop) return; msgs.push(Object.assign({ at: t + delay(), from, to }, m)); };
+    const last = s => s.log.length - 1, lastTerm = s => s.log[last(s)].term;
+    const snap = () => S.map(s => ({ id: s.id, term: s.term, state: s.state, up: s.up, commit: s.commit, log: s.log.slice(1).map(e => ({ term: e.term, cmd: e.cmd })) }));
+    const note = (kind, text) => { if (!o.quiet || kind === 'leader') ev.push({ t, kind, text, snap: snap(), group: group && group.slice() }); };
+    const apply = s => { while (s.applied.length < s.commit) s.applied.push(s.log[s.applied.length + 1].cmd); };
+    const commitTo = (s, c) => { for (let i = s.commit + 1; i <= c; i++) commits.push([t, s.id, i, s.log[i].term, s.log[i].cmd]); s.commit = c; apply(s); };
+    const stepDown = (s, term) => { if (term > s.term) { s.term = term; s.voted = null; } if (s.state !== 'follower') { const was = s.state; s.state = 'follower'; s.deadline = t + rto(); if (was === 'leader') note('stepdown', `${name(s.id)} sees term ${term} and steps down to follower`); } };
+    const sendAE = (L, f) => { const prev = L.next[f] - 1; send(L.id, f, { type: 'AE', term: L.term, prev, prevTerm: L.log[prev].term, entries: L.log.slice(prev + 1).map(e => ({ term: e.term, cmd: e.cmd })), lc: L.commit }); };
+    const broadcast = L => S.forEach((x, f) => { if (f !== L.id) sendAE(L, f); });
+    const advance = L => {
+      const n = commitIndexFor(L.log.map(e => e.term), S.map(x => x.id === L.id ? last(L) : L.match[x.id]), L.term, L.commit, maj);
+      if (n > L.commit) { const c = S.filter(x => x.id === L.id || L.match[x.id] >= n).length; commitTo(L, n); note('commit', `${name(L.id)} commits up to index ${n}: stored on ${c} of ${N} servers (majority ${maj})`); }
+    };
+    const becomeLeader = s => {
+      s.state = 'leader'; (leaders[s.term] = leaders[s.term] || []).push(s.id); elections.push([t, s.id, s.term, last(s), lastTerm(s)]);
+      const nx = last(s) + 1; if (o.noop !== false) s.log.push({ term: s.term, cmd: 'no-op' });
+      for (let f = 0; f < N; f++) { s.next[f] = nx; s.match[f] = 0; } s.match[s.id] = last(s);
+      note('leader', `${name(s.id)} wins term ${s.term} with ${s.votes.size} of ${N} votes${o.noop !== false ? ' and appends a no-op' : ''}`);
+      broadcast(s); s.hbAt = t + hb; if (N === 1) advance(s);
+    };
+    const startElection = s => {
+      s.state = 'candidate'; s.term++; s.voted = s.id; s.votes = new Set([s.id]); s.deadline = t + rto();
+      note('elect', `${name(s.id)}’s election timer fires → candidate for term ${s.term}, asks for votes`);
+      S.forEach((x, f) => { if (f !== s.id) send(s.id, f, { type: 'RV', term: s.term, li: last(s), lt: lastTerm(s) }); });
+      if (s.votes.size >= maj) becomeLeader(s);
+    };
+    const curLeader = () => { const L = S.filter(s => s.up && s.state === 'leader').sort((a, b) => b.term - a.term); return L[0]; };
+    function act(a) {
+      const [, kind, arg] = a;
+      if (kind === 'client') {
+        const L = typeof a[3] === 'number' ? S[a[3]] : curLeader();
+        if (!L || L.state !== 'leader' || !L.up) { note('reject', `client "${arg}": no leader reachable, retry later`); return; }
+        L.log.push({ term: L.term, cmd: arg }); L.match[L.id] = last(L);
+        note('client', `client → leader ${name(L.id)}: append "${arg}" at index ${last(L)} (term ${L.term})`); broadcast(L); if (N === 1) advance(L);
+      } else if (kind === 'crash') {
+        const s = arg === 'leader' ? curLeader() : S[arg]; if (!s || !s.up) return; s.up = false; crashed.push(s.id);
+        note('crash', `${name(s.id)} (${s.state}) crashes — its term, vote and log survive on disk`);
+      } else if (kind === 'restart') {
+        const id = typeof arg === 'number' ? arg : crashed.pop(); if (id == null) return; const s = S[id];
+        s.up = true; s.state = 'follower'; s.commit = 0; s.applied = []; s.deadline = t + rto();
+        note('restart', `${name(id)} restarts as a follower (commit index rebuilt from the leader)`);
+      } else if (kind === 'partition') {
+        const L = curLeader(); let minority = Array.isArray(arg) ? arg : L ? [L.id, (L.id + 1) % N] : [0, 1];
+        group = S.map(s => minority.includes(s.id) ? 1 : 0);
+        note('partition', `network splits: {${minority.map(name).join(', ')}} | {${S.filter(s => !minority.includes(s.id)).map(s => name(s.id)).join(', ')}}`);
+      } else if (kind === 'heal') { group = null; note('heal', 'network heals: every server can reach every other again'); }
+    }
+    function deliver(m) {
+      const r = S[m.to]; if (!r.up || !link(m.from, m.to)) return;
+      if (m.term > r.term) stepDown(r, m.term);
+      if (m.type === 'RV') {
+        const ok = m.term === r.term && (r.voted === null || r.voted === m.from) && (m.lt > lastTerm(r) || (m.lt === lastTerm(r) && m.li >= last(r)));
+        if (ok) { r.voted = m.from; r.deadline = t + rto(); }
+        send(r.id, m.from, { type: 'RVR', term: r.term, ok });
+      } else if (m.type === 'RVR') {
+        if (r.state === 'candidate' && m.term === r.term && m.ok) { r.votes.add(m.from); if (r.votes.size === maj) becomeLeader(r); }
+      } else if (m.type === 'AE') {
+        if (m.term < r.term) { send(r.id, m.from, { type: 'AER', term: r.term, ok: false, hint: null }); return; }
+        if (r.state !== 'follower') stepDown(r, m.term);
+        r.deadline = t + rto();
+        if (m.prev > last(r) || r.log[m.prev].term !== m.prevTerm) { send(r.id, m.from, { type: 'AER', term: r.term, ok: false, hint: Math.min(m.prev - 1, last(r)) }); return; }
+        let cut = 0;
+        m.entries.forEach((e, k) => { const i = m.prev + 1 + k; if (i <= last(r) && r.log[i].term !== e.term) { cut += r.log.length - i; r.log.length = i; } if (i > last(r)) r.log.push({ term: e.term, cmd: e.cmd }); });
+        if (cut) note('truncate', `${name(r.id)} deletes ${cut} conflicting uncommitted entr${cut > 1 ? 'ies' : 'y'} and copies the leader’s log`);
+        const mi = m.prev + m.entries.length;
+        if (m.lc > r.commit) { const c = Math.max(r.commit, Math.min(m.lc, mi)); if (c > r.commit) commitTo(r, c); }
+        send(r.id, m.from, { type: 'AER', term: r.term, ok: true, mi });
+      } else if (m.type === 'AER') {
+        if (r.state !== 'leader' || m.term !== r.term) return;
+        if (m.ok) { r.match[m.from] = Math.max(r.match[m.from], m.mi); r.next[m.from] = r.match[m.from] + 1; advance(r); }
+        else if (m.hint !== null) { r.next[m.from] = Math.max(1, Math.min(r.next[m.from] - 1, m.hint + 1)); sendAE(r, m.from); }
+      }
+    }
+    const script = (o.script || []).slice().sort((a, b) => a[0] - b[0]);
+    for (t = 0; t <= until; t++) {
+      script.filter(a => a[0] === t).forEach(act);
+      const due = []; for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].at === t) due.unshift(msgs.splice(i, 1)[0]);
+      due.forEach(deliver);
+      S.forEach(s => {
+        if (!s.up) return;
+        if (s.state === 'leader') { if (t >= s.hbAt) { broadcast(s); s.hbAt = t + hb; } }
+        else if (t >= s.deadline) startElection(s);
+      });
+    }
+    return { ev, nodes: S, leaders, commits, elections, maj, N, terms: Math.max(...S.map(s => s.term)), name };
+  }
+  const tolerate = n => Math.floor((n - 1) / 2);
+
+  VCS.sdb = { METHODS, retryPost, paginate, etag, etagSim, condGet, readSeq, commitLatency, atRisk, NEW_ORDERS, BOUNDS, rangeShard, hashShard, shardLoad, rangeQueryShards, modMoves, partitionMoves, SCRIPT, raft, commitIndexFor, tolerate };
+})();

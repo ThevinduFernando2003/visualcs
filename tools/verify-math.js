@@ -1728,5 +1728,52 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     eq('max receive 1 sends m5 to DLQ after one attempt; 5 after five', [D.mq('atLeast', true, 1).log.filter(x => x[0] === 'm5' && /throws/.test(x[1])).length, D.mq('atLeast', true, 5).log.filter(x => x[0] === 'm5' && /throws/.test(x[1])).length], [1, 5]); }
 }
 
+// --- System design II: retries and pagination re-simulated, ETags via Node crypto, read routing by hand, shard hashes via Node crypto, minimal partition moves, Raft scenario on every slider seed plus randomised safety invariants (election safety, log matching, leader completeness, state-machine safety, current-term commit rule) ---
+{
+  const G = id => VCS.content[id].G().verify, B = VCS.sdb, C = require('crypto');
+  const a = G('api-design');
+  eq('retries: no key → one charge per attempt, key → one charge; totals ×25', [a.charges, a.totals, [0, 1, 4].map(l => [B.retryPost(l, false).charges, B.retryPost(l, true).charges])], [[3, 1], [75, 25], [[1, 1], [2, 1], [5, 1]]]);
+  { let list = Array.from({ length: 20 }, (_, i) => 20 - i); const ops = [l => [22, 21, ...l], l => l.filter(x => x !== 15)], off = [], cur = []; let last = Infinity, l2 = list.slice();
+    for (let p = 0; p < 3; p++) { off.push(list.slice(5 * p, 5 * p + 5)); const pg = l2.filter(x => x < last).slice(0, 5); cur.push(pg); last = pg[4]; if (ops[p]) { list = ops[p](list); l2 = ops[p](l2); } }
+    const flat = off.flat(), d = flat.filter((x, i) => flat.indexOf(x) !== i), miss = list.filter(x => x <= 20 && x >= Math.min(...flat) && !flat.includes(x));
+    eq('offset pages re-simulated: duplicates 17, 16, missed 12; keyset pages clean', [a.off, a.cur], [[off, d, miss], [cur, [], []]]); eq('offset duplicates and gap', [d, miss], [[17, 16], [12]]); }
+  { const et = o => '"' + C.createHash('sha256').update(JSON.stringify(o)).digest('hex').slice(0, 16) + '"';
+    eq('ETags = first 16 hex of SHA-256 of the JSON body; stale If-Match → 412; finals', [a.etags, a.codes, a.lost, a.final], [[et({ title: 'Draft', status: 'open' }), et({ title: 'Final', status: 'open' })], ['200', '200', '200', '412 Precondition Failed', '200', '200'], [true, false], [{ title: 'Draft', status: 'closed' }, { title: 'Final', status: 'closed' }]]); }
+  eq('conditional GET bytes: 100 × 48000 vs 4 × 48000 + 96 × 200', a.cg, [4800000, 211200]);
+  eq('RFC 9110 method table: safe {GET, HEAD, OPTIONS}, idempotent adds PUT, DELETE', B.METHODS.map(m => m.join(':')), ['GET:true:true', 'HEAD:true:true', 'OPTIONS:true:true', 'PUT:false:true', 'DELETE:false:true', 'POST:false:false', 'PATCH:false:false']);
+  const r = G('replication-sharding');
+  { const lag = { L: 0, F1: 50, F2: 400 }, run = route => { let prev = 0, ryw = 0, mono = 0; [[100, 'F1'], [200, 'F2'], [600, 'F2']].forEach(([t, rep]) => { const x = route(t, rep), v = t >= lag[x] ? 2 : 1; if (v === 1) ryw++; if (v < prev) mono++; prev = Math.max(prev, v); }); return [ryw, mono]; };
+    eq('read routing by hand: any → 1 RYW + 1 monotonic; sticky, leader, LSN → 0', [r.any, r.fixes], [run((t, x) => x), [run(() => 'F1'), run(() => 'L'), run((t, x) => t >= lag[x] ? x : 'L')].map(v => v[0] + v[1])]); }
+  eq('commit latency max(local, RTT): async 1, semi 2, sync 70; risk 2000 × 0.4', [r.lat, B.atRisk(2000, 400)], [[1, 2, 70], 800]);
+  { const h = s => C.createHash('sha256').update(s).digest().readUInt32BE(0), ids = Array.from({ length: 1000 }, (_, i) => 990001 + i), cnt = f => { const c = [0, 0, 0, 0]; ids.forEach(i => c[f(i)]++); return c; };
+    const rng = []; for (let i = 600000; i <= 600100; i++) rng.push(h('order-' + i) % 4);
+    eq('shard loads via Node SHA-256 and range bounds; range query fan-out', [r.range, r.hash, r.rq], [cnt(i => i > 750000 ? 3 : i > 500000 ? 2 : i > 250000 ? 1 : 0), cnt(i => h('order-' + i) % 4), [1, new Set(rng).size]]);
+    const K = Array.from({ length: 1000 }, (_, i) => 'key-' + i);
+    eq('resharding via Node SHA-256: mod 4→5, mod 4→8, keys in moved partitions', r.moves, [K.filter(k => h(k) % 4 !== h(k) % 5).length, K.filter(k => h(k) % 4 !== h(k) % 8).length, K.filter(k => r.parts.includes(h(k) % 16)).length]);
+    eq('partition rebalance is minimal (⌊16/5⌋ = 3 moves) and balanced', [r.parts.length, Math.max(...r.load) - Math.min(...r.load) <= 1, r.load.reduce((x, y) => x + y, 0)], [3, true, 16]); }
+  const f = G('raft-consensus');
+  eq('Raft seed 1: leaders, final log, x=9 never committed, 2 truncations, majority 3', [f.leaders.map(x => x[1]), f.fin, f.same, f.x9, f.trunc, f.maj], [['S2:1', 'S3:2', 'S1:3'], ['no-op', 'x=1', 'y=2', 'x=3', 'no-op', 'y=7', 'no-op', 'y=4'], true, false, 2, 3]);
+  eq('identical timeouts → split votes: 6 terms, no leader in 1 s; random → term 1 leader', f.split, [6, 0, 1]);
+  { const ok = []; for (let s = 1; s <= 9; s++) { const x = B.raft({ seed: s, script: B.SCRIPT }), N = x.nodes, heal = x.ev.find(e => e.kind === 'heal').snap; ok.push([N.every(n => JSON.stringify(n.log) === JSON.stringify(N[0].log)), x.commits.some(c => c[4] === 'x=9'), x.commits.some(c => c[4] === 'y=4'), heal.filter(n => n.log.some(e => e.cmd === 'x=9')).length]); }
+    eq('every slider seed 1–9: logs identical, x=9 uncommitted, y=4 committed, x=9 held by exactly 2 before healing', ok, Array(9).fill([true, false, true, 2])); }
+  { let bad = 0, runs = 0, commitsSeen = 0, leaderCommits = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const R = VCS.sd.rng(seed * 7 + 3), sc = []; let k = 0;
+      for (let t = 100; t < 2600; t += 50 + Math.floor(R() * 150)) { const x = R(); if (x < 0.5) sc.push([t, 'client', 'c' + (k++)]); else if (x < 0.62) sc.push([t, 'crash', Math.floor(R() * 5)]); else if (x < 0.74) sc.push([t, 'restart']); else if (x < 0.86) sc.push([t, 'partition', [0, 1, 2, 3, 4].filter(() => R() < 0.4)]); else sc.push([t, 'heal']); }
+      sc.push([2700, 'heal']); [0, 1, 2, 3, 4].forEach(i => sc.push([2700, 'restart', i]));
+      const x = B.raft({ seed, script: sc, until: 4000, delay: [5, 30], drop: 0.08 }); runs++;
+      for (const t in x.leaders) if (x.leaders[t].length > 1) bad++;
+      const at = {}; x.commits.forEach(([, , i, term, cmd]) => { const v = term + ':' + cmd; if (at[i] !== undefined && at[i] !== v) bad++; at[i] = v; }); commitsSeen += Object.keys(at).length;
+      x.ev.filter(e => e.kind === 'leader').forEach(e => { const id = +e.text.match(/^S(\d)/)[1] - 1, L = e.snap[id]; x.commits.filter(c => c[0] < e.t).forEach(([, , i, term, cmd]) => { const y = L.log[i - 1]; if (!y || y.term !== term || y.cmd !== cmd) bad++; }); });
+      x.ev.filter(e => e.kind === 'commit').forEach(e => { const id = +e.text.match(/^S(\d)/)[1] - 1, L = e.snap[id], n = +e.text.match(/index (\d+)/)[1]; leaderCommits++; if (L.log[n - 1].term !== L.term) bad++; });
+      const N = x.nodes; for (let p = 0; p < 5; p++) for (let q = p + 1; q < 5; q++) { const A = N[p].log, Bq = N[q].log; for (let i = Math.min(A.length, Bq.length) - 1; i >= 1; i--) if (A[i].term === Bq[i].term) { for (let j = 1; j <= i; j++) if (A[j].term !== Bq[j].term || A[j].cmd !== Bq[j].cmd) bad++; break; } }
+      if (!N.every(n => JSON.stringify(n.log) === JSON.stringify(N[0].log))) bad++;
+    }
+    eq('60 randomised Raft runs (8 % loss, 5–30 ms reordering delays, crashes, partitions): 0 safety violations, all converge', [bad, runs, commitsSeen > 500, leaderCommits > 500], [0, 60, true, true]); }
+  { const cf = B.commitIndexFor;
+    eq('commit rule on the older-term trap: leader in term 4 holds [t1, t2] with index 2 on 3 of 5 → stays 1; after a term-4 entry reaches 3 of 5 → 3', [cf([0, 1, 2], [2, 2, 2, 1, 1], 4, 1, 3), cf([0, 1, 2, 4], [3, 3, 3, 1, 1], 4, 1, 3), cf([0, 1, 2, 4], [3, 3, 2, 1, 1], 4, 1, 3), cf([0, 4, 4], [2, 1, 1, 0, 0], 4, 0, 3)], [1, 3, 1, 1]); }
+  { const tol = n => { let f = 0; while (n - (f + 1) >= Math.floor(n / 2) + 1) f++; return f; }; eq('fault tolerance by brute force: n = 1…9', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(B.tolerate), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(tol)); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
