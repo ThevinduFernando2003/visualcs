@@ -1,0 +1,118 @@
+/* VisualCS content — rate limiting and backpressure: token bucket, leaky bucket, fixed window, sliding log and sliding-window counter, HTTP 429 and Retry-After, distributed limiters, bounded queues, Little's law, load shedding, and retries with exponential backoff and jitter (sections A–M). Simulation: js/viz/rate-limiting-backpressure.js */
+(function () {
+  const VCS = window.VCS;
+  const kw = s => `<mark class="kw">${s}</mark>`;
+
+  VCS.defineTopic('rate-limiting-backpressure', {
+    tagline: 'A <b>rate limiter</b> caps how fast a client may call a service, and <b>backpressure</b> tells the sender to slow down when the service is full. With a limit of 10 requests per second, a <b>fixed window</b> lets 20 requests through in 0.2 s when they straddle the window boundary. A <b>sliding log</b> allows exactly 10, and a <b>token bucket</b> (capacity 10, refill 10/s) allows 11: the burst plus what refilled meanwhile. When arrivals outpace service (120 vs 100 per second), a queue grows by 20 every second. A bounded queue of 200 fills in 10 s and then must <b>shed load</b>. By <b>Little’s law</b> (L = λW), a full queue at 100 per second means a 2-second wait.',
+    A: {
+      what: '<p><b>Rate limiting</b> enforces a budget per client, API key, IP address or endpoint. Requests over the budget get <b>HTTP 429 Too Many Requests</b>, ideally with a <code>Retry-After</code> header.</p><ul><li><b>Token bucket</b>: tokens refill at rate r up to capacity b, and each request spends one. It allows bursts of up to b and an average of r. It is the most common choice.</li><li><b>Leaky bucket</b>: requests enter a queue that drains at a constant rate. Output is smooth and bursts are queued or dropped (GCRA is an equivalent formulation).</li><li><b>Fixed window</b>: count requests per clock window. It is cheap, but up to 2× the limit can pass across a boundary.</li><li><b>Sliding log</b>: store each request’s timestamp and count those in the last window. It is exact but uses memory per request.</li><li><b>Sliding-window counter</b>: estimate = previous window × (unexpired fraction) + current window. It is close to exact for two counters.</li></ul><p>Distributed limiters keep counters in a shared store (e.g. atomic Redis operations) or split budgets across nodes.</p><p><b>Backpressure</b> handles overload inside a system. When arrival rate λ exceeds service rate μ, an unbounded queue grows forever and latency with it. Use <b>bounded queues</b>, signal producers to slow down (TCP flow control, reactive-streams demand), <b>shed load</b> early (reject or degrade), and use <b>circuit breakers</b>. Clients must retry with <b>exponential backoff and jitter</b> so retries do not synchronise into a storm.</p>',
+      why: 'Without limits, one buggy or abusive client can exhaust a shared service, and a brief overload can snowball: queues grow, timeouts fire, retries multiply the load, and the whole system collapses. Limits and backpressure keep latency bounded and failures contained.',
+      problem: 'Enforce fair, predictable usage per client, and keep a service responsive when demand exceeds capacity rather than letting queues and retries spiral.',
+      where: 'Public APIs (per-key quotas), login endpoints (brute-force protection), API gateways and service meshes, message consumers, database connection pools, TCP itself (receive windows), and mobile clients retrying after errors.',
+      happens: 'Request → identify client → limiter check (tokens / window count) → allow, or 429 + Retry-After → inside: bounded queue → if full, shed or signal upstream → client retries with exponential backoff + jitter.',
+      model: '<b>A ticket dispenser and a lift.</b> The dispenser holds at most 10 tickets and adds one every 0.1 s. Visitors take one each, so a crowd can grab 10 at once, then must wait for refills (token bucket). The lift carries 100 people a minute. If 120 arrive each minute, the lobby fills, and the doorman must stop letting people in (bounded queue, load shedding) rather than crush everyone.',
+      outcomes: ['Implement token bucket, fixed window, sliding log and sliding-window counter.', 'Show the fixed-window boundary burst.', 'Choose limits, keys and responses (429, Retry-After).', 'Explain queue growth when λ > μ and apply Little’s law.', 'Design bounded queues, load shedding and circuit breakers.', 'Use exponential backoff with jitter for retries.']
+    },
+    B: {
+      title: 'The retry storm',
+      story: 'A payments API slowed down for 30 seconds during a database failover. Its clients timed out after 2 seconds and retried immediately, up to three times, so the API received roughly four times its normal traffic just as it recovered. The work queue was unbounded, latency climbed past every timeout, and every request failed even after the database was back. The fixes were a per-client token bucket at the gateway, a bounded internal queue that rejects with 503 when full, a circuit breaker in clients, and retries with exponential backoff (0.1 s, 0.2 s, 0.4 s …) plus random jitter.',
+      life: [['🎟️', 'A ticket dispenser that refills steadily', 'Token bucket.'], ['🪣', 'A bucket with a small hole', 'Leaky bucket.'], ['🛗', 'A lobby in front of a lift', 'Bounded queue.'], ['🚧', 'Turning people away at the door', 'Load shedding.'], ['⏳', 'Waiting longer each time a line is busy', 'Exponential backoff.']],
+      tech: [['API gateways / NGINX limit_req', 'Edge rate limiting', ''], ['Redis counters + Lua', 'Distributed limiters', ''], ['HTTP 429 + Retry-After', 'Client signalling', ''], ['TCP flow control, reactive streams', 'Backpressure', ''], ['Circuit breakers', 'Fail fast', '']],
+      map: [['Dispenser', 'Token bucket', ''], ['Hole size', 'Drain rate', ''], ['Lobby', 'Queue', ''], ['Doorman', 'Load shedder', ''], ['Growing wait', 'Backoff', '']],
+      reality: 'Retries are the biggest multiplier in outages. Cap retries, add jitter, and use retry budgets (e.g. retries ≤ 10 % of requests).'
+    },
+    C: {
+      intro: 'Budgets at the edge; bounded queues inside.',
+      math: `<div class="formula">token bucket: tokens(t) = min(b, tokens + r · Δt) · allow if tokens ≥ 1 · long-run rate r, burst b</div>
+        <div class="formula">sliding counter: est = prev · (1 − elapsed / window) + curr · fixed window worst case = 2 × limit</div>
+        <div class="formula">Little’s law L = λ · W · queue growth = λ − μ when λ > μ · backoff delay = random(0, base · 2<sup>attempt</sup>)</div>`,
+      diagram: {
+        w: 1100, h: 210, title: 'Limits at the edge, backpressure inside', desc: 'From client to worker.',
+        nodes: [['cl', 20, 75, 160, 56, 'Client', 'backoff + jitter', 'blue'], ['gw', 240, 75, 200, 56, 'Gateway limiter', 'token bucket per key', 'purple'], ['q', 500, 75, 200, 56, 'Bounded queue', 'capacity 200', 'amber'], ['w', 760, 15, 160, 56, 'Workers', 'μ = 100/s', 'green'], ['sh', 760, 135, 160, 56, 'Shed / 503', 'when full', 'red'], ['cb', 960, 75, 120, 56, 'Breaker', 'fail fast', 'red']],
+        edges: [['cl', 'gw', 'request'], ['gw', 'cl', '429 + Retry-After'], ['gw', 'q', 'allowed'], ['q', 'w', 'drain'], ['q', 'sh', 'overflow'], ['w', 'cb', 'errors']]
+      },
+      legend: [['purple', 'Rate limit'], ['amber', 'Backpressure']]
+    },
+    D: {
+      intro: 'Fire 20 requests in two bunches across a one-second window boundary at a limiter set to 10 per second. Compare the fixed window, the sliding log, the sliding counter and the token bucket. Then watch a bounded queue fill when 120 requests per second arrive for 100 per second of service. The slider sets the arrival rate.',
+      whatif: 'Set arrivals to 90/s. Does the queue ever grow? What wait does Little’s law predict?',
+      reality: 'Production limiters often combine a per-second token bucket (burst control) with a per-day quota (fairness).'
+    },
+    E: [
+      ['Fixed window', 'Count per clock second.', 'Cheap but leaky.', '10 at 0.90–0.99 s + 10 at 1.00–1.09 s → 20 pass in 0.2 s', 'Timestamps', 'Allowed', 'Exact.'],
+      ['Sliding log', 'Count the last 1 s exactly.', 'True limit.', 'only 10 of 20 pass', 'Log', 'Allowed', 'Approximate.'],
+      ['Sliding counter', 'Weighted previous + current.', 'Near-exact, two counters.', '11 pass (estimate 9.9 at 1.01 s)', 'Two counts', 'Allowed', 'Bursts.'],
+      ['Token bucket', 'Spend tokens, refill at r.', 'Burst b, average r.', 'b = 10, r = 10/s → 11 pass', 'Tokens', 'Allowed', 'Overload.'],
+      ['Bounded queue', 'λ = 120/s, μ = 100/s, cap 200.', 'See backlog.', '+20/s → full at 10 s; 400 shed by 30 s', 'Rates', 'Queue length', 'Wait.'],
+      ['Little’s law', 'L = λW.', 'Predict waiting.', 'L = 200 at 100/s → W = 2 s', 'L, λ', 'Wait time', 'Use.']
+    ],
+    F: [
+      { term: 'Token bucket', alias: ['token bucket', 'bucket', 'burst', 'refill rate', 'gcra'], def: 'Tokens accrue at rate r up to capacity b; each request spends one.', purpose: 'Average-rate limit with bounded bursts.', how: 'On each request refill by r·Δt (capped), then allow if ≥ 1 token.', example: 'b = 10, r = 10/s allowed 11 in the burst test.', related: 'Leaky bucket', deep: '<p>Equivalent to GCRA (generic cell rate algorithm), which stores a single “theoretical arrival time” per client.</p>' },
+      { term: 'Leaky bucket', alias: ['leaky bucket', 'traffic shaping', 'smoothing'], def: 'A queue drained at a constant rate.', purpose: 'Smooth bursty input into steady output.', how: 'Enqueue arrivals; serve at rate r; drop when full.', example: 'Shaping outbound API calls to a partner limit.', related: 'Token bucket', deep: '<p>As a meter (no queue) it behaves like a token bucket; as a shaper it adds delay instead of rejecting.</p>' },
+      { term: 'Window limiters', alias: ['fixed window', 'sliding window', 'sliding log', 'sliding window counter', 'window counter'], def: 'Limiters that count requests per time window.', purpose: 'Simple quota enforcement.', how: 'Fixed: per clock window. Log: timestamps in last window. Counter: weighted two windows.', example: 'Fixed window let 20 through in 0.2 s; sliding log 10.', related: 'Token bucket', deep: '<p>The sliding-window counter assumes requests were spread evenly in the previous window, so it can be off by a little at the edges.</p>' },
+      { term: 'HTTP 429', alias: ['429', 'too many requests', 'retry-after', 'ratelimit headers', 'quota'], def: 'Status code telling a client it exceeded its rate limit.', purpose: 'Explicit, retryable rejection.', how: 'Return 429 with Retry-After (seconds or date) and optionally remaining-quota headers.', example: 'HTTP/1.1 429 Too Many Requests · Retry-After: 2', related: 'Backoff', deep: '<p>Defined in RFC 6585. Use 503 for server overload not tied to a client’s quota.</p>' },
+      { term: 'Backpressure', alias: ['backpressure', 'back pressure', 'flow control', 'bounded queue', 'load shedding', 'shed load'], def: 'Signals that make producers slow down when consumers are saturated.', purpose: 'Keep queues and latency bounded.', how: 'Bounded buffers, blocking or rejecting when full, demand signalling.', example: 'Queue capped at 200; overflow rejected with 503.', related: 'Little’s law', deep: '<p>Shedding early (at the edge, before work starts) is cheaper than timing out work already in progress.</p>' },
+      { term: 'Little’s law', alias: ['little’s law', "little's law", 'littles law', 'l = λw', 'queueing'], def: 'Average items in a system L equals arrival rate λ times average time in system W.', purpose: 'Relate queue size to latency.', how: 'Holds for any stable system in steady state.', example: '200 queued at 100/s → 2 s wait.', related: 'Backpressure', deep: '<p>If λ > μ there is no steady state: the queue grows by λ − μ per second until something drops work.</p>' },
+      { term: 'Exponential backoff with jitter', alias: ['exponential backoff', 'backoff', 'jitter', 'retry', 'retries', 'retry storm', 'circuit breaker', 'retry budget'], def: 'Retry delays that grow geometrically and are randomised.', purpose: 'Avoid synchronised retry storms.', how: 'delay = random(0, base · 2^attempt), capped; limit attempts.', example: '0–100 ms, 0–200 ms, 0–400 ms …', related: 'HTTP 429', deep: '<p>Combine with circuit breakers (stop calling a failing dependency for a cool-down period) and retry budgets.</p>' }
+    ],
+    G: function () {
+      const D = VCS.sd, fw = D.fixedWindow(D.BURST, 10, 1), sl = D.slidingLog(D.BURST, 10, 1), sc = D.slidingCounter(D.BURST, 10, 1), tb = D.tokenBucket(D.BURST, 10, 10), ov = D.overload(120, 100, 200), full = ov.s.find(s => s.q >= 200).t;
+      const n = r => r.filter(x => x.ok).length;
+      return {
+        intro: 'Limit: 10 requests per 1-second window. Traffic: 10 requests at 0.90, 0.91, …, 0.99 s and 10 at 1.00, …, 1.09 s. Token bucket: capacity 10, refill 10/s, starting full. Overload: 120 arrivals per second, 100 served per second, queue capacity 200.',
+        steps: [
+          ['Fixed window', `<div class="calc">window [0, 1): 10 allowed · window [1, 2): 10 allowed → <span class="hl">${n(fw)}</span> pass, ${D.maxInWindow(fw, 0.2)} within 0.2 s</div>`],
+          ['Sliding log', `<div class="calc">at 1.00 s the log still holds 10 stamps from 0.90–0.99 → rejected until they age out → <span class="hl">${n(sl)}</span> pass</div>`],
+          ['Sliding counter', `<div class="calc">at 1.01 s: 10 · (1 − 0.01) + 0 = ${sc[11].est} &lt; 10 → allowed; then ${sc[12].est} ≥ 10 → rejected · <span class="hl">${n(sc)}</span> pass</div>`],
+          ['Token bucket', `<div class="calc">starts with 10 tokens, refills 0.1 per 0.01 s → 10 at 0.90–0.99 s, 1 more at 1.00 s → <span class="hl">${n(tb)}</span> pass</div>`],
+          ['Bounded queue', `<div class="calc">backlog grows 120 − 100 = 20/s → full (200) after <span class="hl">${full} s</span> · shed by 30 s: ${ov.dropped}</div>`],
+          ['Little’s law', `<div class="calc">W = L / λ<sub>served</sub> = 200 / 100 = <span class="hl">${ov.wait} s</span> wait at the back of a full queue</div>`]
+        ],
+        result: `<p>Allowed: fixed window ${n(fw)}, sliding log ${n(sl)}, sliding counter ${n(sc)}, token bucket ${n(tb)}. The queue fills after ${full} s and sheds ${ov.dropped} requests in 30 s; full-queue wait = ${ov.wait} s.</p>`,
+        interpret: 'Pick the limiter for the burst behaviour you want; inside the system, bound every queue and decide early what to reject.',
+        tryit: ['Arrivals 150/s, service 100/s, queue 300: when is it full, and what is the wait then?', '<div class="calc">300 / 50 = <span class="hl">6 s</span> · W = 300 / 100 = <span class="hl">3 s</span></div>'],
+        verify: { allowed: [n(fw), n(sl), n(sc), n(tb)], fwMax: D.maxInWindow(fw, 0.2), est: [sc[11].est, sc[12].est], full, dropped: ov.dropped, wait: ov.wait }
+      };
+    },
+    H: {
+      tables: [
+        { title: 'Rate-limiting algorithms', head: ['Algorithm', 'Memory per client', 'Bursts', 'Accuracy'], rows: [['Token bucket', '2 numbers', 'Up to b', 'Exact for its model'], ['Leaky bucket (shaper)', 'Queue', 'Smoothed', 'Exact'], ['Fixed window', '1 counter', 'Up to 2× at boundary', 'Coarse'], ['Sliding log', 'One stamp per request', 'None beyond limit', 'Exact'], ['Sliding-window counter', '2 counters', 'Small overshoot', 'Approximate']] },
+        { title: 'Responses to overload', head: ['Mechanism', 'Where', 'Effect'], rows: [['429 + Retry-After', 'Edge, per client', 'Client slows down'], ['Bounded queue + 503', 'Service', 'Caps latency'], ['Circuit breaker', 'Caller', 'Stops calling a failing dependency'], ['Backoff + jitter', 'Client', 'Spreads retries'], ['Degrade (serve cached/partial)', 'Service', 'Keeps core working']] }
+      ],
+      choose: { options: ['Token bucket', 'Sliding log', 'Fixed window', 'Leaky bucket shaper'], questions: [['Should short bursts be allowed while capping the average?', [3, 0, 1, 0], [0, 2, 1, 2], 'Token bucket.'], ['Must the limit be exact in every rolling window?', [0, 3, 0, 1], [2, 0, 2, 1], 'Sliding log.'], ['Is the cheapest possible implementation enough?', [1, 0, 3, 0], [2, 2, 0, 1], 'Fixed window.'], ['Must output leave at a perfectly steady rate?', [0, 0, 0, 3], [2, 1, 1, 0], 'Shaper.']] }
+    },
+    I: {
+      adv: [['Fairness', 'One client cannot starve others.'], ['Stability', 'Bounded queues keep latency bounded.'], ['Abuse resistance', 'Slows brute force and scraping.'], ['Predictable cost', 'Caps usage per plan.']],
+      dis: [['False rejections', 'Legitimate bursts may be refused.'], ['Distributed state', 'Global limits need shared counters.'], ['Tuning', 'Limits must track capacity changes.']],
+      lim: [['Identity', 'Limits per IP fail behind NAT or with botnets.'], ['Clock skew', 'Window limiters across nodes disagree.'], ['Retry behaviour', 'Clients that ignore 429 still add load.']],
+      apps: [['Public APIs', ''], ['Login endpoints', ''], ['Gateways and meshes', ''], ['Queue consumers', '']]
+    },
+    J: {
+      defs: [['Token bucket', `Tokens refill at ${kw('rate r')} up to ${kw('capacity b')}; each request spends one.`], ['Backpressure', `Signals that make producers ${kw('slow down')}.`], ['Little’s law', `${kw('L = λW')} for a stable system.`]],
+      two: [['Why can a fixed window allow 2× the limit?', '<p>A full window’s worth just before the boundary and another just after both count against different windows, so up to 2× pass within one window length.</p>'], ['Why add jitter to backoff?', '<p>Clients that failed together would otherwise retry together; randomness spreads them out.</p>'], ['What happens to an unbounded queue when λ > μ?', '<p>It grows by λ − μ per second without limit, and waiting time grows with it until requests time out.</p>']],
+      five: [['Compare token bucket, fixed window and sliding log on a boundary burst.', '<p>With a 10/s limit and 10 requests just before and after a boundary: fixed window passes 20 in 0.2 s; sliding log passes 10; token bucket passes 11 (burst of 10 plus one refilled token). Choose by burst tolerance and memory.</p>'], ['Design backpressure for a service whose workers handle 100 req/s.', '<p>Bound the queue (e.g. 200 → at most 2 s wait by Little’s law), reject with 503 when full, apply per-client token buckets at the gateway, use circuit breakers and capped exponential backoff with jitter in clients, and shed low-priority work first.</p>']],
+      ten: [['Explain rate-limiting algorithms and backpressure, with a worked boundary-burst example and an overload calculation.', '']],
+      numerical: [['Fixed window, limit 100/min: worst-case requests in any 60 s?', '<div class="calc"><span class="hl">200</span></div>'], ['Queue of 500 served at 250/s: wait for the last item?', '<div class="calc">500 / 250 = <span class="hl">2 s</span></div>'], ['Backoff base 100 ms, attempt 4 (0-based 3): maximum delay?', '<div class="calc">100 · 2³ = <span class="hl">800 ms</span></div>']],
+      marks: '<ul class="mb-0"><li>Algorithms: 4.</li><li>Boundary example: 2.</li><li>Backpressure and Little’s law: 2.</li><li>Retries and breakers: 2.</li></ul>',
+      keywords: ['token bucket', 'leaky bucket', 'fixed window', 'sliding log', 'sliding counter', '429', 'Retry-After', 'backpressure', 'bounded queue', 'Little’s law', 'exponential backoff', 'jitter']
+    },
+    K: [
+      { t: 'mcq', q: 'Which limiter can let through up to twice its limit around a window boundary?', o: ['Fixed window', 'Sliding log', 'Leaky bucket shaper', 'None of them'], a: 0, why: 'Counters reset at the boundary.', no: [null, 'It is exact.', 'Output is constant.', 'Fixed window does.'] },
+      { t: 'tf', q: 'True or false: a token bucket with capacity 10 and rate 10/s can accept 10 requests at the same instant.', a: true, why: 'Bursts up to capacity.' },
+      { t: 'fill', q: 'The HTTP status code for “Too Many Requests” is ____.', a: ['429'], why: 'RFC 6585.' },
+      { t: 'num', q: 'Arrivals 120/s, service 100/s, empty queue of capacity 200. After how many seconds is it full?', a: 10, tol: 0, why: '200 / 20.' },
+      { t: 'order', q: 'Order a token-bucket check for one request.', o: ['Compute time since last check', 'Add r · Δt tokens, capped at b', 'If at least 1 token, spend it and allow', 'Otherwise reject with 429'], why: 'Refill then spend.' },
+      { t: 'match', q: 'Match the mechanism to its role.', o: [['Token bucket', 'Average rate with bursts'], ['Bounded queue', 'Caps waiting time'], ['Circuit breaker', 'Stops calling a failing dependency'], ['Jitter', 'Desynchronises retries']], why: 'Roles.' },
+      { t: 'mcq', q: 'By Little’s law, a system holding 50 requests on average at 25 req/s has an average time in system of…', o: ['2 s', '0.5 s', '1250 s', '25 s'], a: 0, why: 'W = L/λ = 50/25.', no: [null, 'Inverted.', 'Multiplied.', 'Unrelated.'] },
+      { t: 'scn', q: 'After a brief outage, all clients retry instantly and the service cannot recover. What fixes this?', o: ['Exponential backoff with jitter and a retry cap', 'Shorter client timeouts', 'More immediate retries', 'An unbounded queue'], a: 0, why: 'Spread and limit retries.', no: [null, 'More timeouts → more retries.', 'Amplifies the storm.', 'Latency grows without bound.'] },
+      { t: 'tf', q: 'True or false: an unbounded queue is a safe way to absorb a sustained overload.', a: false, why: 'Latency grows without limit.' },
+      { t: 'mcq', q: 'Which algorithm is exact but stores one timestamp per accepted request?', o: ['Sliding log', 'Token bucket', 'Fixed window', 'Sliding-window counter'], a: 0, why: 'Memory grows with the limit.', no: [null, 'Two numbers.', 'One counter.', 'Two counters.'] }
+    ],
+    L: { scenario: 'Explain how you would protect an API from abusive clients and from overload.', model: '<p>“At the gateway I’d give each API key a token bucket, which allows short bursts but caps the average. Over-limit requests get 429 with Retry-After. I avoid fixed windows because of the boundary burst: with a limit of 10 per second, 20 requests passed in 0.2 seconds by straddling the boundary. A sliding log passed exactly 10, and a token bucket of capacity 10 passed 11. Inside the service, every queue is bounded. If 120 requests per second arrive for 100 per second of capacity, the backlog grows by 20 a second and a 200-slot queue fills in 10 seconds. Little’s law says that is a 2-second wait, so beyond that I reject with 503 rather than time out work. Clients use capped exponential backoff with jitter and a circuit breaker, so a short outage doesn’t turn into a retry storm.”</p>', checklist: ['Limiter choice', 'Boundary burst', '429 + Retry-After', 'Bounded queue', 'Little’s law', 'Backoff + breaker'] },
+    M: {
+      myths: [['Rate limiting is only for abuse.', 'It also protects capacity and fairness for good clients.', ''], ['Unbounded queues prevent dropped requests.', 'They turn overload into unbounded latency and timeouts.', ''], ['Immediate retries improve reliability.', 'They multiply load during incidents; back off with jitter.', ''], ['Fixed windows enforce the limit exactly.', 'Boundary bursts reach 2× the limit.', ''], ['429 and 503 mean the same thing.', '429 is a client exceeding its quota; 503 is the service being unavailable or overloaded.', '']],
+      sheet: { def: 'Limit per client at the edge; bound queues and push back inside.', flow: 'identify → limiter → allow / 429 → bounded queue → shed / 503 → client backoff + jitter', points: ['Token bucket: burst b, rate r.', 'Fixed window: up to 2× at boundary.', 'Sliding log exact; counter approximate.', 'λ > μ ⇒ queue grows λ − μ.', 'L = λW.', 'Backoff: random(0, base·2ⁿ).'], keywords: ['token bucket', 'sliding window', '429', 'backpressure', 'jitter'] }
+    }
+  });
+})();

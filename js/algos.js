@@ -5454,3 +5454,88 @@
 
   VCS.secb = { USERS, pwHash, tokenize, where, loginConcat, loginParam, escapeHtml, tagsIn, runsScript, site, cookieSent, csrfToken, ctEq, ip2n, n2ip, inCidr, BLOCKED, DNS, ssrfCheck, b64json, unb64, jwtSign, jwtVerify, JWT_KEY, pkceChallenge, codeExchange, PASSKEY, digestMod, assertion, verifyAssertion, acl, RULES, PACKETS, stateful, scanDetect, SCAN, synFlood, wgOverhead };
 })();
+
+/* ---- System design engine (VCS.sd): cache replacement (FIFO, LRU, LFU, Belady OPT) and expected latency, TTL expiry with and without jitter, a consistent-hash ring with virtual nodes vs modulo placement, round-robin / least-connections / power-of-two-choices balancing, token-bucket / fixed-window / sliding-log / sliding-counter rate limiters, a bounded queue under overload with Little's law, and a message queue with visibility timeouts, redelivery, idempotent consumers and a dead-letter queue ---- */
+(function () {
+  const VCS = window.VCS, Q = VCS.sec;
+  const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  // --- caching ---
+  function cacheSim(trace, cap, policy) {
+    let cache = [], hits = 0; const freq = {}, last = {}, steps = [];
+    trace.forEach((k, i) => {
+      freq[k] = (freq[k] || 0) + 1; let hit = cache.includes(k), ev = null;
+      if (hit) hits++;
+      else {
+        if (cache.length >= cap) {
+          let v;
+          if (policy === 'FIFO' || policy === 'LRU') v = cache[0];
+          else if (policy === 'LFU') v = cache.slice().sort((a, b) => (freq[a] - freq[b]) || (last[a] - last[b]))[0];
+          else { const nextUse = c => { const j = trace.indexOf(c, i + 1); return j < 0 ? Infinity : j; }; v = cache.slice().sort((a, b) => nextUse(b) - nextUse(a))[0]; }
+          cache = cache.filter(c => c !== v); ev = v;
+        }
+        cache.push(k);
+      }
+      if (hit && policy === 'LRU') cache = cache.filter(c => c !== k).concat([k]);
+      last[k] = i; steps.push({ k, hit, ev, cache: cache.slice() });
+    });
+    return { hits, misses: trace.length - hits, ratio: hits / trace.length, steps };
+  }
+  const TRACE = 'A B C A D A B E A B C D A E B A'.split(' ');
+  const avgLatency = (h, tc, tm) => h * tc + (1 - h) * tm;
+  // keys written at t = 0 with TTL; count expiries per second with and without ±jitter
+  function ttlExpiry(n = 1000, ttl = 300, jitter = 0.1, seed = 7) { const r = rng(seed), plain = {}, jit = {}; for (let i = 0; i < n; i++) { plain[ttl] = (plain[ttl] || 0) + 1; const t = Math.floor(ttl * (1 - jitter + 2 * jitter * r())); jit[t] = (jit[t] || 0) + 1; } return { plainPeak: Math.max(...Object.values(plain)), jitPeak: Math.max(...Object.values(jit)), jit }; }
+
+  // --- consistent hashing ---
+  const h32 = s => { const d = Q.sha256(Q.utf8(s)); return ((d[0] << 24) | (d[1] << 16) | (d[2] << 8) | d[3]) >>> 0; };
+  function ring(nodes, vnodes = 1) { const pts = []; nodes.forEach(n => { for (let v = 0; v < vnodes; v++) pts.push({ pos: h32(`${n}#${v}`), node: n }); }); return pts.sort((a, b) => a.pos - b.pos); }
+  function lookup(pts, key) { const h = h32(key); let lo = 0, hi = pts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m].pos < h) lo = m + 1; else hi = m; } return pts[lo % pts.length].node; }
+  const KEYS = Array.from({ length: 1000 }, (_, i) => 'key-' + i);
+  function placement(nodes, vnodes) { const pts = ring(nodes, vnodes), counts = {}; nodes.forEach(n => counts[n] = 0); const where = KEYS.map(k => { const n = lookup(pts, k); counts[n]++; return n; }); return { where, counts }; }
+  const modPlace = nodes => KEYS.map(k => nodes[h32(k) % nodes.length]);
+  function rebalance(vnodes = 100) { const four = ['node-A', 'node-B', 'node-C', 'node-D'], five = four.concat(['node-E']); const a = placement(four, vnodes), b = placement(five, vnodes), m4 = modPlace(four), m5 = modPlace(five); return { ringMoved: a.where.filter((n, i) => n !== b.where[i]).length, modMoved: m4.filter((n, i) => n !== m5[i]).length, toE: b.where.filter(n => n === 'node-E').length, counts4: a.counts, counts5: b.counts }; }
+  const spread = counts => { const v = Object.values(counts), mean = v.reduce((s, x) => s + x, 0) / v.length; return { min: Math.min(...v), max: Math.max(...v), cv: Math.sqrt(v.reduce((s, x) => s + (x - mean) ** 2, 0) / v.length) / mean }; };
+
+  // --- load-balancing algorithms: one request per tick, random durations, 4 servers ---
+  function balance(algo, n = 400, servers = 4, seed = 11) {
+    const r = rng(seed), dur = Array.from({ length: n }, () => r() < 0.1 ? 40 + Math.floor(r() * 40) : 1 + Math.floor(r() * 6)), pick = rng(seed + 1);
+    const active = Array.from({ length: servers }, () => []); let rr = 0, peak = 0; const assigned = Array(servers).fill(0), series = [];
+    for (let t = 0; t < n; t++) {
+      active.forEach((a, s) => active[s] = a.filter(end => end > t));
+      const load = active.map(a => a.length); let s;
+      if (algo === 'rr') s = rr++ % servers;
+      else if (algo === 'lc') s = load.indexOf(Math.min(...load));
+      else { const x = Math.floor(pick() * servers); let y = Math.floor(pick() * (servers - 1)); if (y >= x) y++; s = load[x] <= load[y] ? x : y; }
+      active[s].push(t + dur[t]); assigned[s]++;
+      const now = active.map(a => a.length); peak = Math.max(peak, ...now); if (t % 10 === 9) series.push(now);
+    }
+    return { peak, assigned, series };
+  }
+
+  // --- rate limiters (times in seconds) ---
+  function tokenBucket(times, cap, rate) { let tokens = cap, last = times[0] || 0; return times.map(t => { tokens = Math.min(cap, Math.round((tokens + (t - last) * rate) * 1e9) / 1e9); last = t; const ok = tokens >= 1; if (ok) tokens -= 1; return { t, ok, tokens: +tokens.toFixed(3) }; }); }
+  function fixedWindow(times, limit, win) { const c = {}; return times.map(t => { const w = Math.floor(t / win + 1e-9); c[w] = (c[w] || 0); const ok = c[w] < limit; if (ok) c[w]++; return { t, ok, w }; }); }
+  function slidingLog(times, limit, win) { const log = []; return times.map(t => { while (log.length && log[0] <= t - win) log.shift(); const ok = log.length < limit; if (ok) log.push(t); return { t, ok, n: log.length }; }); }
+  function slidingCounter(times, limit, win) { const c = {}; return times.map(t => { const w = Math.floor(t / win + 1e-9), frac = t / win - w, est = (c[w - 1] || 0) * (1 - frac) + (c[w] || 0), ok = est < limit; if (ok) c[w] = (c[w] || 0) + 1; return { t, ok, est: +est.toFixed(3) }; }); }
+  const BURST = Array.from({ length: 10 }, (_, i) => +(0.90 + i * 0.01).toFixed(2)).concat(Array.from({ length: 10 }, (_, i) => +(1.00 + i * 0.01).toFixed(2)));
+  const maxInWindow = (res, win) => { const ok = res.filter(r => r.ok).map(r => r.t); let best = 0; ok.forEach((t, i) => { const n = ok.filter(u => u >= t && u < t + win).length; best = Math.max(best, n); }); return best; };
+  // bounded queue: arrivals lam/s, service mu/s, capacity cap; per-second fluid model
+  function overload(lam, mu, cap, secs = 30) { let q = 0, dropped = 0; const s = []; for (let t = 1; t <= secs; t++) { q += lam; const served = Math.min(q, mu); q -= served; if (q > cap) { dropped += q - cap; q = cap; } s.push({ t, q, dropped }); } return { s, q, dropped, wait: q / mu }; }
+
+  // --- message queue with visibility timeout, redelivery, idempotency and DLQ ---
+  const MSGS = [{ id: 'm1', amt: 10 }, { id: 'm2', amt: 25 }, { id: 'm3', amt: 40, crashAfterWork: 1 }, { id: 'm4', amt: 5 }, { id: 'm5', amt: 0, poison: true }, { id: 'm6', amt: 20 }];
+  function mq(mode = 'atLeast', idempotent = false, maxReceive = 3) {
+    const queue = MSGS.map(m => ({ ...m, rc: 0 })), log = [], done = new Set(), dlq = []; let balance = 0, applied = 0;
+    while (queue.length) {
+      const m = queue.shift(); m.rc++;
+      if (mode === 'atMost') { log.push([m.id, 'ack first']); if (m.crashAfterWork && m.rc === 1) { log.push([m.id, 'consumer crashed before work → lost']); continue; } }
+      if (m.poison) { log.push([m.id, `attempt ${m.rc}: handler throws`]); if (mode !== 'atMost') { if (m.rc >= maxReceive) { dlq.push(m.id); log.push([m.id, 'moved to DLQ']); } else queue.push(m); } continue; }
+      if (idempotent && done.has(m.id)) { log.push([m.id, 'duplicate skipped (id seen)']); if (mode !== 'atMost') log.push([m.id, 'ack']); continue; }
+      balance += m.amt; applied++; done.add(m.id); log.push([m.id, `applied +${m.amt}`]);
+      if (mode !== 'atMost') { if (m.crashAfterWork && m.rc === 1) { log.push([m.id, 'crash before ack → visibility timeout → redelivered']); queue.push(m); continue; } log.push([m.id, 'ack']); }
+    }
+    return { balance, applied, dlq, log, expected: MSGS.reduce((s, m) => s + m.amt, 0) };
+  }
+
+  VCS.sd = { rng, cacheSim, TRACE, avgLatency, ttlExpiry, h32, ring, lookup, KEYS, placement, modPlace, rebalance, spread, balance, tokenBucket, fixedWindow, slidingLog, slidingCounter, BURST, maxInWindow, overload, MSGS, mq };
+})();

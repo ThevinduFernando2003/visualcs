@@ -1698,5 +1698,35 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('WireGuard overhead 20+8+16+16 and 40+8+16+16; 1500 − 80 = 1420', [n.wg, 1500 - n.wg[1]], [[60, 80], 1420]);
 }
 
+// --- System design I: LRU via Map order, FIFO via queue, optimal hits by exhaustive memoised search, hash ring via Node crypto + linear scan, balancer re-simulation, limiter and queue numbers by hand, message totals by arithmetic ---
+{
+  const G = id => VCS.content[id].G().verify, D = VCS.sd, C = require('crypto');
+  const tr = D.TRACE;
+  { const lru = cap => { const m = new Map(); let h = 0; for (const k of tr) { if (m.has(k)) { h++; m.delete(k); } else if (m.size >= cap) m.delete(m.keys().next().value); m.set(k, 1); } return h; };
+    const fifo = cap => { const q = []; let h = 0; for (const k of tr) { if (q.includes(k)) h++; else { if (q.length >= cap) q.shift(); q.push(k); } } return h; };
+    const lfu = cap => { const c = [], f = {}, last = {}; let h = 0; tr.forEach((k, i) => { f[k] = (f[k] || 0) + 1; if (c.includes(k)) h++; else { if (c.length >= cap) { let v = c[0]; for (const x of c) if (f[x] < f[v] || (f[x] === f[v] && last[x] < last[v])) v = x; c.splice(c.indexOf(v), 1); } c.push(k); } last[k] = i; }); return h; };
+    const best = cap => { const memo = new Map(); const go = (i, set) => { if (i === tr.length) return 0; const key = i + '|' + [...set].sort().join(''); if (memo.has(key)) return memo.get(key); const k = tr[i]; let r; if (set.has(k)) r = 1 + go(i + 1, set); else if (set.size < cap) r = go(i + 1, new Set([...set, k])); else { r = 0; for (const v of set) { const s2 = new Set(set); s2.delete(v); s2.add(k); r = Math.max(r, go(i + 1, s2)); } } memo.set(key, r); return r; }; return go(0, new Set()); };
+    const c = G('caching-strategies');
+    eq('cache hits: FIFO queue, LRU Map, LFU scan, OPT = exhaustive maximum over all eviction choices', c.hits, [['FIFO', fifo(3)], ['LRU', lru(3)], ['LFU', lfu(3)], ['OPT', best(3)]]);
+    eq('Belady equals the exhaustive optimum for capacities 2–5', [2, 3, 4, 5].map(k => D.cacheSim(tr, k, 'OPT').hits), [2, 3, 4, 5].map(best));
+    eq('latency h·1 + (1−h)·50 and TTL peaks', [c.l90, c.l99, c.peak[0]], [5.9, 1.49, 1000]);
+    const tt = D.ttlExpiry(), ks = Object.keys(tt.jit).map(Number); eq('jittered expiries: 1000 keys inside [270, 330), peak = max bucket', [Object.values(tt.jit).reduce((a, b) => a + b, 0), Math.min(...ks) >= 270, Math.max(...ks) < 330, c.peak[1]], [1000, true, true, Math.max(...Object.values(tt.jit))]); }
+  { const h = s => C.createHash('sha256').update(s).digest().readUInt32BE(0), place = (nodes, v) => { const pts = []; nodes.forEach(n => { for (let i = 0; i < v; i++) pts.push([h(n + '#' + i), n]); }); return D.KEYS.map(k => { const x = h(k); let bestP = null, minP = null; for (const p of pts) { if (p[0] >= x && (!bestP || p[0] < bestP[0])) bestP = p; if (!minP || p[0] < minP[0]) minP = p; } return (bestP || minP)[1]; }); };
+    const four = ['node-A', 'node-B', 'node-C', 'node-D'], a = place(four, 100), b = place(four.concat(['node-E']), 100), cnt = w => four.map(n => w.filter(x => x === n).length), one = cnt(place(four, 1));
+    const l = G('load-balancing-consistent-hashing'), m4 = D.KEYS.map(k => four[h(k) % 4]), m5 = D.KEYS.map(k => four.concat(['node-E'])[h(k) % 5]);
+    eq('ring placement via Node SHA-256 and linear successor scan: counts, 1-vnode spread, moved keys, mod-N moves', [Object.values(l.counts4), l.one, l.hundred, l.moved], [cnt(a), [Math.min(...one), Math.max(...one)], [Math.min(...cnt(a)), Math.max(...cnt(a))], [a.filter((n, i) => n !== b[i]).length, m4.filter((n, i) => n !== m5[i]).length, b.filter(n => n === 'node-E').length]]);
+    eq('every moved key goes to the new node', a.every((n, i) => n === b[i] || b[i] === 'node-E'), true);
+    const r = D.rng(11), dur = Array.from({ length: 400 }, () => r() < 0.1 ? 40 + Math.floor(r() * 40) : 1 + Math.floor(r() * 6));
+    const sim = pick => { const ends = [[], [], [], []]; let peak = 0, rr = 0; for (let t = 0; t < 400; t++) { for (const e of ends) for (let j = e.length - 1; j >= 0; j--) if (e[j] <= t) e.splice(j, 1); const s = pick(ends.map(e => e.length), rr++); ends[s].push(t + dur[t]); peak = Math.max(peak, ...ends.map(e => e.length)); } return peak; };
+    eq('balancer peaks re-simulated (RR, least-connections); P2C between; assignments sum to 400', [l.peaks[0], l.peaks[1], l.peaks[1] <= l.peaks[2] && l.peaks[2] <= l.peaks[0], l.assigned.map(x => x.reduce((p, q) => p + q, 0))], [sim((ld, k) => k % 4), sim(ld => ld.indexOf(Math.min(...ld))), true, [400, 400, 400]]); }
+  { const rl = G('rate-limiting-backpressure');
+    eq('boundary burst: fixed window 10 + 10, sliding log 10, sliding counter 10 + 1, token bucket 10 + ⌊0.9 + 0.1⌋', [rl.allowed, rl.fwMax, rl.est], [[20, 10, 11, 11], 20, [+(10 * 0.99).toFixed(3), +(10 * 0.98 + 1).toFixed(3)]]);
+    eq('accept patterns: token bucket takes the refilled token at exactly 1.00 s; sliding counter rejects 1.00 (est 10) and accepts 1.01 (est 9.9)', [D.tokenBucket(D.BURST, 10, 10).map(r => r.ok ? 1 : 0).join(''), D.slidingCounter(D.BURST, 10, 1).map(r => r.ok ? 1 : 0).join('')], ['1'.repeat(11) + '0'.repeat(9), '1'.repeat(10) + '01' + '0'.repeat(8)]);
+    eq('bounded queue: full after 200 / (120 − 100) s, shed 20 · (30 − 10), wait 200 / 100', [rl.full, rl.dropped, rl.wait], [200 / 20, 20 * 20, 2]); }
+  { const q = G('message-queues-delivery'), sum = D.MSGS.reduce((s, m) => s + m.amt, 0), m3 = D.MSGS.find(m => m.id === 'm3').amt;
+    eq('message totals: correct − m3, correct + m3, correct; DLQ holds the poison message', [q.totals, q.expected, q.dlq], [[sum - m3, sum + m3, sum], 100, [['m5'], ['m5'], []]]);
+    eq('max receive 1 sends m5 to DLQ after one attempt; 5 after five', [D.mq('atLeast', true, 1).log.filter(x => x[0] === 'm5' && /throws/.test(x[1])).length, D.mq('atLeast', true, 5).log.filter(x => x[0] === 'm5' && /throws/.test(x[1])).length], [1, 5]); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
