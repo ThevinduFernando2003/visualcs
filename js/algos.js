@@ -6220,3 +6220,85 @@
 
   VCS.osk = { STATES, TRANS, LIFE, legal, parseExpr, runForks, cowDemo, utilisation, LIFECYCLE, DISK, diskSchedule, ALGS, accessTime, blockMap, makeFS, demoFS, journalRun };
 })();
+/* ---- Transport and LAN protocols engine (VCS.tnet): TCP connection simulator (three-way handshake, byte sequence and acknowledgement numbers, receiver window, loss and retransmission, four-way close, TIME_WAIT, both endpoints' state machines), UDP datagrams with loss and reordering, the Internet checksum (RFC 1071) over a UDP pseudo-header, window-limited throughput; DHCP DORA with lease timers, ARP resolution with a cache, and NAT/PAT translation with inbound matching ---- */
+(function () {
+  const VCS = window.VCS;
+
+  // --- Internet checksum (RFC 1071): ones'-complement sum of 16-bit words ---
+  function inetSum(words) { let s = 0; for (const w of words) { s += w; s = (s & 0xffff) + (s >>> 16); } return s; }
+  const checksum = words => (~inetSum(words)) & 0xffff;
+  const ip2w = ip => { const b = ip.split('.').map(Number); return [(b[0] << 8) | b[1], (b[2] << 8) | b[3]]; };
+  const bytes2w = bs => { const w = []; for (let i = 0; i < bs.length; i += 2) w.push((bs[i] << 8) | (i + 1 < bs.length ? bs[i + 1] : 0)); return w; };
+  function udpChecksum(src, dst, sport, dport, payload) {
+    const data = [...payload].map(c => c.charCodeAt(0)), len = 8 + data.length;
+    const words = [...ip2w(src), ...ip2w(dst), 17, len, sport, dport, len, 0, ...bytes2w(data)];
+    const c = checksum(words); return { len, words, sum: inetSum(words), checksum: c === 0 ? 0xffff : c };
+  }
+  const UDP_EX = { src: '192.168.1.10', dst: '198.51.100.7', sport: 51000, dport: 53, payload: 'Hi!' };
+
+  // --- TCP connection ---
+  const TCP_HDR = 20, UDP_HDR = 8;
+  function tcpRun(o = {}) {
+    const isnC = o.isnC ?? 1000, isnS = o.isnS ?? 5000, mss = o.mss ?? 500, data = o.bytes ?? 1500, rwnd = o.rwnd ?? 1000, lose = new Set(o.lose || []);
+    const ev = [], st = { C: 'CLOSED', S: 'LISTEN' }, set = (h, s) => { st[h] = s; };
+    const send = (from, flags, seq, ack, len = 0, note = '', lost = false) => { ev.push({ from, to: from === 'C' ? 'S' : 'C', flags, seq, ack, len, note, lost, sC: st.C, sS: st.S }); };
+    set('C', 'SYN_SENT'); send('C', 'SYN', isnC, null, 0, 'client picks ISN');
+    set('S', 'SYN_RCVD'); send('S', 'SYN+ACK', isnS, isnC + 1, 0, 'SYN consumes one sequence number');
+    set('C', 'ESTABLISHED'); send('C', 'ACK', isnC + 1, isnS + 1, 0, 'handshake done'); set('S', 'ESTABLISHED'); ev[ev.length - 1].sS = 'ESTABLISHED';
+    const base = isnC + 1, end = isnC + 1 + data, segs = [];
+    for (let x = base; x < end; x += mss) segs.push([x, Math.min(mss, end - x)]);
+    const got = new Set(); let rcvNext = base, i = 0, seg = 0, retx = 0;
+    const xmit = (x, l, note = '') => { seg++; const lost = lose.has(seg); send('C', 'ACK+data', x, isnS + 1, l, lost ? 'lost in the network' : note, lost); if (!lost) got.add(x); };
+    const ackNow = () => { const before = rcvNext; while (got.has(rcvNext)) rcvNext += segs.find(z => z[0] === rcvNext)[1]; send('S', 'ACK', isnS + 1, rcvNext, 0, rcvNext > before ? `cumulative ACK, window ${rwnd}` : 'duplicate ACK: still waiting'); };
+    while (rcvNext < end) {
+      let sent = 0; while (i < segs.length && segs[i][0] + segs[i][1] - rcvNext <= rwnd) { xmit(...segs[i++]); sent++; }
+      if (sent) ackNow();
+      if (rcvNext < end && !got.has(rcvNext) && segs.findIndex(q => q[0] === rcvNext) < i) { ev[ev.length - 1].note += ` → no ACK beyond ${rcvNext}, timer expires`; const z = segs.find(q => q[0] === rcvNext); retx++; xmit(z[0], z[1], 'retransmission'); ackNow(); }
+    }
+    const finSeq = end;
+    set('C', 'FIN_WAIT_1'); send('C', 'FIN+ACK', finSeq, isnS + 1, 0, 'client closes');
+    set('S', 'CLOSE_WAIT'); send('S', 'ACK', isnS + 1, finSeq + 1, 0, 'FIN consumes one sequence number'); set('C', 'FIN_WAIT_2'); ev[ev.length - 1].sC = 'FIN_WAIT_2';
+    set('S', 'LAST_ACK'); send('S', 'FIN+ACK', isnS + 1, finSeq + 1, 0, 'server closes');
+    set('C', 'TIME_WAIT'); send('C', 'ACK', finSeq + 1, isnS + 2, 0, 'client waits 2 × MSL'); set('S', 'CLOSED'); ev[ev.length - 1].sS = 'CLOSED';
+    return { ev, segs, retx, finalAck: rcvNext, end, isnC, isnS, states: { C: st.C, S: 'CLOSED' } };
+  }
+  const throughput = (rwndBytes, rttMs) => rwndBytes * 8 / (rttMs / 1000);
+  const bdp = (mbps, rttMs) => mbps * 1e6 / 8 * rttMs / 1000;
+  function udpRun(n = 6, seed = 4, lossP = 0.2) {
+    const R = VCS.sd.rng(seed), sent = Array.from({ length: n }, (_, k) => k + 1), arrivals = [];
+    sent.forEach(k => { if (R() >= lossP) arrivals.push([k, 10 + k * 5 + Math.floor(R() * 12)]); });
+    arrivals.sort((a, b) => a[1] - b[1]);
+    return { sent, got: arrivals.map(a => a[0]), lost: sent.filter(k => !arrivals.some(a => a[0] === k)) };
+  }
+
+  // --- LAN: DHCP, ARP, NAT ---
+  const LAN = { hostMac: 'aa:aa:aa:00:00:10', gwMac: 'aa:aa:aa:00:00:01', gwIp: '192.168.1.1', pool: ['192.168.1.100', '192.168.1.101', '192.168.1.102'], publicIp: '203.0.113.5', lease: 86400, dns: '192.168.1.1', mask: '255.255.255.0' };
+  function dhcpRun(lease = LAN.lease) {
+    const ip = LAN.pool[0], m = [
+      ['DISCOVER', 'client → broadcast', '0.0.0.0:68 → 255.255.255.255:67', 'any DHCP server out there?'],
+      ['OFFER', 'server → client', `${LAN.gwIp}:67 → ${ip}:68 (or broadcast)`, `offer ${ip}/24, gateway ${LAN.gwIp}, lease ${lease} s`],
+      ['REQUEST', 'client → broadcast', '0.0.0.0:68 → 255.255.255.255:67', `I accept ${ip} from ${LAN.gwIp}`],
+      ['ACK', 'server → client', `${LAN.gwIp}:67 → ${ip}:68`, 'lease confirmed']];
+    return { ip, msgs: m, t1: lease * 0.5, t2: lease * 0.875, lease };
+  }
+  function arpRun(cache = new Map()) {
+    const steps = [];
+    const resolve = ip => { if (cache.has(ip)) { steps.push(['cache hit', ip, cache.get(ip)]); return cache.get(ip); } steps.push(['ARP request (broadcast ff:ff:ff:ff:ff:ff)', ip, `who has ${ip}? tell ${LAN.pool[0]}`]); const mac = ip === LAN.gwIp ? LAN.gwMac : null; if (mac) { steps.push(['ARP reply (unicast)', ip, `${ip} is at ${mac}`]); cache.set(ip, mac); } return mac; };
+    resolve(LAN.gwIp); resolve(LAN.gwIp);
+    return { steps, cache };
+  }
+  function nat(o = {}) {
+    const pub = o.publicIp || LAN.publicIp, first = o.firstPort || 40000, table = new Map(), rev = new Map(), log = []; let nextPort = first;
+    const out = (src, sport, dst, dport, proto = 'TCP') => { const k = `${proto} ${src}:${sport}`; let p = table.get(k); if (!p) { p = nextPort++; table.set(k, p); rev.set(`${proto} ${p}`, [src, sport]); log.push(['new mapping', `${src}:${sport} → ${pub}:${p}`, `${dst}:${dport}`]); } else log.push(['reuse mapping', `${src}:${sport} → ${pub}:${p}`, `${dst}:${dport}`]); return { src: pub, sport: p, dst, dport }; };
+    const inn = (src, sport, dport, proto = 'TCP') => { const m = rev.get(`${proto} ${dport}`); if (!m) { log.push(['inbound dropped (no mapping)', `${src}:${sport} → ${pub}:${dport}`, '']); return null; } log.push(['inbound translated', `${src}:${sport} → ${pub}:${dport}`, `→ ${m[0]}:${m[1]}`]); return { dst: m[0], dport: m[1] }; };
+    return { out, inn, table, rev, log, pub };
+  }
+  const FLOWS = [['192.168.1.100', 51000, '198.51.100.7', 443], ['192.168.1.101', 51000, '198.51.100.7', 443], ['192.168.1.100', 51001, '203.0.113.80', 80], ['192.168.1.100', 51000, '198.51.100.7', 443]];
+  function natDemo() {
+    const N = nat(); const outs = FLOWS.map(f => N.out(...f));
+    const back = N.inn('198.51.100.7', 443, outs[1].sport), stray = N.inn('192.0.2.66', 5555, 41234);
+    return { N, outs, back, stray };
+  }
+
+  VCS.tnet = { inetSum, checksum, ip2w, bytes2w, udpChecksum, UDP_EX, TCP_HDR, UDP_HDR, tcpRun, throughput, bdp, udpRun, LAN, dhcpRun, arpRun, nat, FLOWS, natDemo };
+})();

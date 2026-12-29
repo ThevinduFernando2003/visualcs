@@ -1892,5 +1892,39 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('journal: every crash point recovers to all-old or all-new (commit is step 4)', [1, 2, 3, 4, 5, 6, 7, 8].map(c => O.journalRun(c).state), ['old', 'old', 'old', 'new', 'new', 'new', 'new', 'new']);
 }
 
+// --- Networks: Internet checksum against an independent mod-65535 formula and the RFC 1071 example, TCP sequence/ACK invariants over random loss patterns, window throughput by hand, DHCP timers by hand, NAT table invariants over random flows ---
+{
+  const G = id => VCS.content[id].G().verify, N = VCS.tnet;
+  const t = G('tcp-udp');
+  eq('RFC 1071 example: checksum 0x220d', t.rfc, 0x220d);
+  { const R = VCS.sd.rng(12); let ok = true, verify = true; const alt = ws => { const s = ws.reduce((a, b) => a + b, 0); const f = s === 0 ? 0 : (s % 0xffff === 0 ? 0xffff : s % 0xffff); return 0xffff - f; };
+    for (let k = 0; k < 300; k++) { const ws = Array.from({ length: 1 + Math.floor(R() * 40) }, () => Math.floor(R() * 65536)); const c = N.checksum(ws); if (c !== alt(ws)) ok = false; if (N.inetSum(ws.concat([c])) !== 0xffff && ws.some(w => w)) verify = false; }
+    eq('300 random word arrays: checksum equals 0xffff − (sum mod 0xffff), and data + checksum sums to 0xffff', [ok, verify], [true, true]); }
+  { const w = [0xc0a8, 0x010a, 0xc633, 0x6407, 0x0011, 11, 51000, 53, 11, 0, 0x4869, 0x2100], s = w.reduce((a, b) => a + b, 0); eq('UDP “Hi!” checksum by hand: pseudo-header + header + data', t.udp, [11, 0xffff - (s % 0xffff)]); }
+  eq('handshake by hand: SYN x, SYN+ACK y / x+1, ACK y+1', t.hs, [['SYN', 1000, null], ['SYN+ACK', 5000, 1001], ['ACK', 1001, 5001]]);
+  eq('ACKs: 1001 + 1000, + 500, then FIN + 1', t.acks, [2001, 2501, 2502]);
+  eq('segment 2 lost: ACK stalls at 1501, jumps to 2001 after the resend, then 2501', t.lossAcks, [1501, 2001, 2501, 2502]);
+  eq('close: FIN 2501 → ACK 2502, FIN 5001 → ACK 5002', t.close, [['FIN+ACK', 2501, 5001], ['ACK', 5001, 2502], ['FIN+ACK', 5001, 2502], ['ACK', 2502, 5002]]);
+  { const R = VCS.sd.rng(5); let ok = true;
+    for (let k = 0; k < 200; k++) { const bytes = 100 + Math.floor(R() * 5000), mss = 100 + Math.floor(R() * 900), rwnd = mss * (1 + Math.floor(R() * 4)), isnC = Math.floor(R() * 1e6), lose = Array.from({ length: Math.floor(R() * 5) }, () => 1 + Math.floor(R() * 12)); const r = N.tcpRun({ bytes, mss, rwnd, isnC, isnS: 77, lose });
+      const acks = r.ev.filter(e => e.from === 'S' && e.flags === 'ACK').map(e => e.ack); if (r.finalAck !== isnC + 1 + bytes || acks.some((a, i) => i && a < acks[i - 1])) ok = false;
+      const data = r.ev.filter(e => e.flags === 'ACK+data'); if (data.some(e => e.len > mss || e.seq < isnC + 1 || e.seq + e.len > isnC + 1 + bytes)) ok = false;
+      const lostCount = data.filter(e => e.lost).length; if (r.retx > lostCount || (lostCount > 0 && r.retx === 0)) ok = false; }
+    eq('200 random transfers with loss: final ACK = ISN + 1 + bytes, ACKs never decrease, segments ≤ MSS, retransmissions ≤ losses', ok, true); }
+  close('window limit 65 535 × 8 / 0.1 s', t.tput, 5242800, 1e-6);
+  eq('BDP 100 Mbit/s × 50 ms', N.bdp(100, 50), 625000);
+  const d = G('dhcp-arp-nat');
+  eq('DHCP: first pool address; T1 = 0.5, T2 = 0.875 of 86 400 s', [d.ip, d.timers], ['192.168.1.100', [43200, 75600]]);
+  eq('ARP: request, reply, then cache hit', d.arp, ['ARP request', 'ARP reply', 'cache hit']);
+  eq('NAT table: 3 mappings for 4 flows (one reused), reply to :40001 → .101:51000, stray dropped', [d.table, d.back, d.stray], [[['TCP 192.168.1.100:51000', 40000], ['TCP 192.168.1.101:51000', 40001], ['TCP 192.168.1.100:51001', 40002]], { dst: '192.168.1.101', dport: 51000 }, null]);
+  { const R = VCS.sd.rng(9); let ok = true;
+    for (let run = 0; run < 40; run++) { const X = N.nat({ firstPort: 1024 + Math.floor(R() * 50000) }), seen = new Map();
+      for (let k = 0; k < 80; k++) { const src = `10.0.0.${1 + Math.floor(R() * 6)}`, sp = 50000 + Math.floor(R() * 5), o = X.out(src, sp, '198.51.100.7', 443), key = `${src}:${sp}`; if (seen.has(key) && seen.get(key) !== o.sport) ok = false; seen.set(key, o.sport); if (o.src !== X.pub) ok = false; }
+      const ports = [...seen.values()]; if (new Set(ports).size !== ports.length) ok = false;
+      for (const [key, p] of seen) { const back = X.inn('198.51.100.7', 443, p); if (!back || `${back.dst}:${back.dport}` !== key) ok = false; }
+      if (X.inn('192.0.2.1', 1, 9) !== null) ok = false; }
+    eq('40 random NAT runs: one stable public port per inside socket, ports unique, every reply maps back, unmapped dropped', ok, true); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
