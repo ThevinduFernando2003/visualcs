@@ -6559,3 +6559,111 @@
     OUTAGE, joint, enumerate, eliminate, prior, rejection, likelihood, gibbs, dsep, numericIndep, margin, randomBN, paramCount,
     normal, gaussData, DATA, loglik, initTheta, eStep, mStep, em, bic, kmeans1, TINY, TINY_INIT };
 })();
+
+/* ---- Programming foundations engine (VCS.prog): classes with vtables and dynamic dispatch, C3 method-resolution order, a Liskov substitution counter-example; call-stack frames, a first-fit / best-fit free-list allocator with splitting and coalescing, and garbage collection by reference counting, mark-and-sweep and Cheney copying; a regular-expression parser with Thompson NFA simulation and a backtracking matcher that counts steps ---- */
+(function () {
+  const VCS = window.VCS;
+  const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+  // --- OOP: single-inheritance classes with vtables ---
+  const SHAPES = { Shape: { parent: null, methods: { area: null, describe: 'Shape.describe', perimeter: null } }, Circle: { parent: 'Shape', methods: { area: 'Circle.area', perimeter: 'Circle.perimeter' } }, Rect: { parent: 'Shape', methods: { area: 'Rect.area', perimeter: 'Rect.perimeter', describe: 'Rect.describe' } }, Square: { parent: 'Rect', methods: { describe: 'Square.describe' } } };
+  function vtables(cls) { const out = {}; const build = c => { if (out[c]) return out[c]; const p = cls[c].parent, base = p ? Object.assign({}, build(p)) : {}; Object.entries(cls[c].methods).forEach(([m, impl]) => { if (impl !== null || !(m in base)) base[m] = impl; }); return (out[c] = base); }; Object.keys(cls).forEach(build); return out; }
+  const dispatch = (vt, cls, m) => vt[cls][m]; // null = abstract (cannot instantiate / call)
+  const isAbstract = (vt, c) => Object.values(vt[c]).some(v => v === null);
+  function area(kind, a, b) { return kind === 'Circle' ? Math.PI * a * a : a * (b == null ? a : b); }
+  function lsp() { // a client that sets width then height on a "rectangle" expects area = w × h
+    const rect = { w: 0, h: 0, setW(v) { this.w = v; }, setH(v) { this.h = v; }, area() { return this.w * this.h; } };
+    const sq = { s: 0, setW(v) { this.s = v; }, setH(v) { this.s = v; }, area() { return this.s * this.s; } };
+    const client = r => { r.setW(5); r.setH(4); return r.area(); };
+    return { expected: 20, rect: client(rect), square: client(sq) };
+  }
+  // C3 linearisation (Python's MRO); bases: {Class: [parents in order]}
+  function c3(bases, C) { const memo = {};
+    const L = c => { if (memo[c]) return memo[c]; const ps = bases[c] || [], seqs = ps.map(p => L(p).slice()).concat([ps.slice()]), out = [c];
+      for (;;) { const ne = seqs.filter(s => s.length); if (!ne.length) break; let head = null; for (const s of ne) { const h = s[0]; if (!ne.some(t => t.indexOf(h) > 0)) { head = h; break; } } if (head === null) throw new Error('inconsistent MRO at ' + c); out.push(head); ne.forEach(s => { if (s[0] === head) s.shift(); }); }
+      return (memo[c] = out); };
+    return L(C);
+  }
+  const DIAMOND = { object: [], Animal: ['object'], Swimmer: ['Animal'], Flyer: ['Animal'], Duck: ['Swimmer', 'Flyer'] };
+  const CONFLICT = { object: [], P: ['object'], Q: ['object'], X: ['P', 'Q'], Y: ['Q', 'P'], Z: ['X', 'Y'] };
+  const DEEP = { object: [], A: ['object'], B: ['object'], C: ['object'], D: ['A', 'B'], E: ['B', 'C'], F: ['D', 'E'] };
+  function dfsMro(bases, C) { const out = []; (function go(c) { out.push(c); (bases[c] || []).forEach(go); })(C); return out; } // old-style depth-first, with repeats
+
+  // --- Memory: call stack ---
+  function factFrames(n) { const ev = [], stack = []; (function f(k) { stack.push({ fn: 'fact', k }); ev.push({ op: 'call', depth: stack.length, k, stack: stack.map(s => s.k) }); const r = k <= 1 ? 1 : k * f(k - 1); stack.pop(); ev.push({ op: 'return', depth: stack.length + 1, k, r, stack: stack.map(s => s.k) }); return r; })(n); return ev; }
+  // --- Free-list allocator over a heap of `size` units ---
+  function allocator(size = 64, fit = 'first') { let blocks = [{ start: 0, size, free: true, id: null }]; const log = [];
+    const snap = () => blocks.map(b => Object.assign({}, b));
+    return {
+      malloc(id, n) { const cands = blocks.map((b, i) => [b, i]).filter(([b]) => b.free && b.size >= n); if (!cands.length) { log.push({ op: 'malloc', id, n, ok: false, blocks: snap() }); return null; }
+        const [b, i] = fit === 'best' ? cands.reduce((x, y) => y[0].size < x[0].size ? y : x) : cands[0];
+        if (b.size > n) blocks.splice(i + 1, 0, { start: b.start + n, size: b.size - n, free: true, id: null }); b.size = n; b.free = false; b.id = id; log.push({ op: 'malloc', id, n, ok: true, at: b.start, blocks: snap() }); return b.start; },
+      free(id) { const i = blocks.findIndex(b => !b.free && b.id === id); if (i < 0) { log.push({ op: 'free', id, ok: false, err: 'double free or invalid pointer', blocks: snap() }); return false; }
+        blocks[i].free = true; blocks[i].id = null; for (let k = blocks.length - 1; k > 0; k--) if (blocks[k].free && blocks[k - 1].free) { blocks[k - 1].size += blocks[k].size; blocks.splice(k, 1); } log.push({ op: 'free', id, ok: true, blocks: snap() }); return true; },
+      blocks: () => snap(), log };
+  }
+  const fragStats = bl => { const fr = bl.filter(b => b.free), tot = fr.reduce((s, b) => s + b.size, 0), big = Math.max(0, ...fr.map(b => b.size)); return { free: tot, largest: big, holes: fr.length, ext: tot ? 1 - big / tot : 0 }; };
+  const ALLOC_SEQ = [['m', 'a', 10], ['m', 'b', 20], ['m', 'c', 8], ['m', 'd', 12], ['f', 'b'], ['m', 'e', 6], ['f', 'd'], ['m', 'f', 18], ['m', 'g', 16]];
+  function runAlloc(fit, seq = ALLOC_SEQ, size = 64) { const A = allocator(size, fit); seq.forEach(s => s[0] === 'm' ? A.malloc(s[1], s[2]) : A.free(s[1])); return { log: A.log, blocks: A.blocks(), stats: fragStats(A.blocks()) }; }
+  // --- Garbage collection on an object graph ---
+  const HEAP = { roots: ['A', 'D'], refs: { A: ['B'], B: ['C'], C: [], D: ['C', 'E'], E: [], F: ['G'], G: ['F'], H: ['C'], I: [] } };
+  function reachable(h) { const seen = new Set(), st = h.roots.slice(); while (st.length) { const v = st.pop(); if (seen.has(v)) continue; seen.add(v); (h.refs[v] || []).forEach(u => st.push(u)); } return seen; }
+  function refcount(h) { const rc = {}; Object.keys(h.refs).forEach(o => rc[o] = 0); h.roots.forEach(r => rc[r]++); Object.values(h.refs).forEach(rs => rs.forEach(u => rc[u]++)); const init = Object.assign({}, rc), freed = [], q = Object.keys(rc).filter(o => rc[o] === 0);
+    while (q.length) { const o = q.shift(); freed.push(o); (h.refs[o] || []).forEach(u => { rc[u]--; if (rc[u] === 0) q.push(u); }); }
+    const live = reachable(h), leaked = Object.keys(h.refs).filter(o => !live.has(o) && !freed.includes(o)); return { init, freed, leaked }; }
+  function markSweep(h) { const order = [], seen = new Set(), st = h.roots.slice().reverse(); while (st.length) { const v = st.pop(); if (seen.has(v)) continue; seen.add(v); order.push(v); (h.refs[v] || []).slice().reverse().forEach(u => st.push(u)); }
+    const swept = Object.keys(h.refs).filter(o => !seen.has(o)); return { marked: order, swept }; }
+  function cheney(h, layout) { // layout: from-space order of objects; returns to-space order (BFS from roots) and forwarding map
+    const fwd = {}, to = []; const copy = o => { if (!(o in fwd)) { fwd[o] = to.length; to.push(o); } return fwd[o]; };
+    h.roots.forEach(copy); let scan = 0; const steps = [];
+    while (scan < to.length) { const o = to[scan]; (h.refs[o] || []).forEach(copy); steps.push({ scan: o, to: to.slice() }); scan++; }
+    return { to, fwd, steps, from: layout || Object.keys(h.refs), reclaimed: (layout || Object.keys(h.refs)).filter(o => !(o in fwd)) }; }
+  function randomHeap(R, n = 10) { const ids = Array.from({ length: n }, (_, i) => 'o' + i), refs = {}; ids.forEach(o => refs[o] = ids.filter(() => R() < 0.15)); return { roots: ids.filter(() => R() < 0.2), refs }; }
+
+  // --- Regular expressions: parse → AST; Thompson NFA; backtracking ---
+  function parse(src) { let i = 0;
+    const peek = () => src[i], eat = c => { if (src[i] !== c) throw new Error(`expected ${c} at ${i}`); i++; };
+    function alt() { const opts = [seq()]; while (peek() === '|') { i++; opts.push(seq()); } return opts.length === 1 ? opts[0] : { t: 'alt', opts }; }
+    function seq() { const items = []; while (i < src.length && peek() !== '|' && peek() !== ')') items.push(rep()); return items.length === 1 ? items[0] : { t: 'cat', items }; }
+    function rep() { let a = atom(); while ('*+?'.includes(peek() || '_') && i < src.length) { const op = src[i++]; let lazy = false; if (peek() === '?') { lazy = true; i++; } a = { t: op === '*' ? 'star' : op === '+' ? 'plus' : 'opt', a, lazy }; } return a; }
+    function cls() { let neg = false; if (peek() === '^') { neg = true; i++; } const set = []; while (peek() !== ']') { if (i >= src.length) throw new Error('unclosed ['); let c = src[i++]; if (c === '\\') c = esc(src[i++]); if (peek() === '-' && src[i + 1] !== ']') { i++; let d = src[i++]; if (d === '\\') d = esc(src[i++]); set.push([c, d]); } else set.push(typeof c === 'string' ? [c, c] : c); } eat(']'); return { t: 'cls', set, neg }; }
+    function esc(c) { return c === 'd' ? { t: 'cls', set: [['0', '9']], neg: false } : c === 'w' ? { t: 'cls', set: [['a', 'z'], ['A', 'Z'], ['0', '9'], ['_', '_']], neg: false } : c === 's' ? { t: 'cls', set: [[' ', ' '], ['\t', '\t'], ['\n', '\n'], ['\r', '\r']], neg: false } : c; }
+    function atom() { const c = src[i++]; if (c === '(') { if (src[i] === '?' && src[i + 1] === ':') i += 2; const a = alt(); eat(')'); return { t: 'group', a }; } if (c === '[') return cls(); if (c === '.') return { t: 'any' }; if (c === '\\') { const e = esc(src[i++]); return typeof e === 'string' ? { t: 'chr', c: e } : e; } if (c === undefined || '*+?)'.includes(c)) throw new Error(`unexpected ${c} at ${i - 1}`); return { t: 'chr', c }; }
+    const ast = alt(); if (i !== src.length) throw new Error('trailing input at ' + i); return ast; }
+  const inSet = (n, ch) => { if (typeof n.set === 'undefined') return false; const hit = n.set.some(s => Array.isArray(s) ? ch >= s[0] && ch <= s[1] : inSet(s, ch)); return n.neg ? !hit : hit; };
+  const matchOne = (n, ch) => ch !== undefined && (n.t === 'any' ? ch !== '\n' : n.t === 'chr' ? n.c === ch : inSet(n, ch));
+  function thompson(ast) { const S = []; const ns = () => (S.push({ eps: [], on: null, to: null }), S.length - 1);
+    function b(n) { if (n.t === 'chr' || n.t === 'any' || n.t === 'cls') { const s = ns(), e = ns(); S[s].on = n; S[s].to = e; return [s, e]; }
+      if (n.t === 'group') return b(n.a);
+      if (n.t === 'cat') { let [s, e] = b(n.items[0]); for (const it of n.items.slice(1)) { const [s2, e2] = b(it); S[e].eps.push(s2); e = e2; } return [s, e]; }
+      if (n.t === 'alt') { const s = ns(), e = ns(); n.opts.forEach(o => { const [a, z] = b(o); S[s].eps.push(a); S[z].eps.push(e); }); return [s, e]; }
+      const [a, z] = b(n.a), s = ns(), e = ns(); S[s].eps.push(a); if (n.t !== 'plus') S[s].eps.push(e); S[z].eps.push(e); if (n.t !== 'opt') S[z].eps.push(a); return [s, e]; }
+    if (!ast) { const s = ns(); return { S, start: s, end: s }; }
+    const [start, end] = b(ast); return { S, start, end }; }
+  function nfaRun(nfa, str) { const close = set => { const st = [...set], out = new Set(set); while (st.length) { const x = st.pop(); nfa.S[x].eps.forEach(y => { if (!out.has(y)) { out.add(y); st.push(y); } }); } return out; };
+    let cur = close([nfa.start]), steps = cur.size; const trace = [[...cur]];
+    for (const ch of str) { const nx = new Set(); cur.forEach(x => { const s = nfa.S[x]; if (s.on && matchOne(s.on, ch)) nx.add(s.to); }); cur = close(nx); steps += cur.size; trace.push([...cur]); if (!cur.size) break; }
+    return { match: cur.has(nfa.end) && trace.length === str.length + 1, steps, trace }; }
+  function backtrack(ast, str, limit = 5e6) { let steps = 0, aborted = false;
+    // m(node, i, k): try to match node at position i, then continue with k(j)
+    function m(n, i, k) { if (++steps > limit) { aborted = true; return false; }
+      switch (n.t) {
+        case 'chr': case 'any': case 'cls': return matchOne(n, str[i]) ? k(i + 1) : false;
+        case 'group': return m(n.a, i, k);
+        case 'cat': { const go = (x, j) => x === n.items.length ? k(j) : m(n.items[x], j, jj => go(x + 1, jj)); return go(0, i); }
+        case 'alt': return n.opts.some(o => m(o, i, k));
+        case 'opt': return n.lazy ? (k(i) || m(n.a, i, k)) : (m(n.a, i, k) || k(i));
+        case 'star': { const loop = j => { const more = () => m(n.a, j, jj => jj !== j && loop(jj)); return n.lazy ? (k(j) || more()) : (more() || k(j)); }; return loop(i); }
+        case 'plus': { const loop = j => { const more = () => m(n.a, j, jj => jj !== j && loop(jj)); return n.lazy ? (k(j) || more()) : (more() || k(j)); }; return m(n.a, i, jj => loop(jj)); }
+      } return false; }
+    const ok = ast ? m(ast, 0, j => j === str.length) : str.length === 0; return { match: ok && !aborted, steps, aborted };
+  }
+  function redos(ns = [8, 10, 12, 14, 16, 18]) { const ast = parse('(a+)+b'), nfa = thompson(ast); return ns.map(n => { const s = 'a'.repeat(n); return { n, back: backtrack(ast, s).steps, nfa: nfaRun(nfa, s).steps }; }); }
+  function randomRegex(R, depth = 3) { const atoms = ['a', 'b', '.', '[ab]', '[^a]']; const go = d => { const r = R(); if (d === 0 || r < 0.3) return atoms[Math.floor(R() * atoms.length)]; if (r < 0.5) return go(d - 1) + go(d - 1); if (r < 0.65) return '(' + go(d - 1) + '|' + go(d - 1) + ')'; const q = ['*', '+', '?'][Math.floor(R() * 3)]; return '(' + go(d - 1) + ')' + q; }; return go(depth); }
+  const randomStr = (R, n) => Array.from({ length: n }, () => 'abc'[Math.floor(R() * 3)]).join('');
+  const astSize = n => n.t === 'cat' ? n.items.reduce((s, x) => s + astSize(x), 1) : n.t === 'alt' ? n.opts.reduce((s, x) => s + astSize(x), 1) : n.a ? 1 + astSize(n.a) : 1;
+
+  VCS.prog = { rng, SHAPES, vtables, dispatch, isAbstract, area, lsp, c3, DIAMOND, CONFLICT, DEEP, dfsMro,
+    factFrames, allocator, fragStats, ALLOC_SEQ, runAlloc, HEAP, reachable, refcount, markSweep, cheney, randomHeap,
+    parse, thompson, nfaRun, backtrack, redos, randomRegex, randomStr, matchOne, astSize };
+})();

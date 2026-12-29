@@ -1,6 +1,6 @@
 # Roadmap
 
-VisualCS now has **402 topics** across 12 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
+VisualCS now has **405 topics** across 12 subjects, each with all 13 sections (A–M). Every topic meets the same bar: a real-mechanism simulation, a computed worked example checked by `tools/verify-math.js`, exam answers and a quiz of at least 10 questions.
 
 Want to help? Pick an item, open an issue with the **New topic** template, and see [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -2022,5 +2022,61 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { const x = P.DATA.x, km = P.kmeans1(x, 2), c = km.c; const g0 = x.filter(v => Math.abs(v - c[0]) <= Math.abs(v - c[1])), g1 = x.filter(v => Math.abs(v - c[0]) > Math.abs(v - c[1])); close('k-means fixed point: centre = mean of its points', c[0], g0.reduce((a, b) => a + b, 0) / g0.length, 1e-9); void g1; }
 }
 
+// --- Programming foundations: vtables against a parent-walk lookup, C3 against Python's documented diamond MRO and its monotonicity, the Liskov counter-example; allocator invariants (blocks tile the heap, no adjacent free blocks) on random workloads, fragmentation arithmetic, reference counting and mark-sweep against reachability, Cheney as breadth-first order; regex NFA simulation and backtracking against JavaScript RegExp on random patterns, linear versus exponential growth on (a+)+b ---
+{
+  const G = id => VCS.content[id].G().verify, P = VCS.prog;
+  const o = G('object-oriented-programming');
+  { const look = (c, m) => { for (let k = c; k; k = P.SHAPES[k].parent) { const v = P.SHAPES[k].methods[m]; if (v) return v; if (v === null && !P.SHAPES[k].parent) return null; } return null; };
+    let ok = true; Object.keys(P.SHAPES).forEach(c => ['area', 'describe', 'perimeter'].forEach(m => { if (o.vt[c][m] !== look(c, m)) ok = false; })); eq('each vtable slot = first implementation found walking up the parent chain', ok, true); }
+  eq('Square inherits Rect.area and overrides describe; Shape is the only abstract class', [o.vt.Square.area, o.vt.Square.describe, o.abs], ['Rect.area', 'Square.describe', [true, false, false, false]]);
+  close('Circle(1), Rect(2, 3), Square(2) areas: π, 6, 4', o.areas[0] + o.areas[1] + o.areas[2], Math.PI + 10, 1e-12);
+  eq('C3 diamond Duck(Swimmer, Flyer) = Duck Swimmer Flyer Animal object (Python’s documented order for this shape)', o.dm, ['Duck', 'Swimmer', 'Flyer', 'Animal', 'object']);
+  eq('C3 of F(D(A, B), E(B, C)) = F D A E B C object', o.dp, ['F', 'D', 'A', 'E', 'B', 'C', 'object']);
+  { const R = P.rng(12); let ok = true, tried = 0;
+    for (let t = 0; t < 300; t++) { const names = ['O', 'A', 'B', 'C', 'D', 'E', 'F'], bases = { O: [] }; for (let k = 1; k < names.length; k++) { const ps = names.slice(1, k).filter(() => R() < 0.4); bases[names[k]] = ps.length ? ps : ['O']; }
+      let L; try { L = P.c3(bases, 'F'); } catch (e) { continue; } tried++;
+      const pos = Object.fromEntries(L.map((c, k) => [c, k]));
+      if (new Set(L).size !== L.length) ok = false; // each class once
+      Object.keys(bases).forEach(c => { if (!(c in pos)) return; (bases[c]).forEach((p, k) => { if (!(pos[c] < pos[p])) ok = false; if (k && !(pos[bases[c][k - 1]] < pos[p])) ok = false; }); }); // subclasses first, local base order kept
+      const sub = P.c3(bases, L[1]); let j = 0; L.forEach(c => { if (c === sub[j]) j++; }); if (j !== sub.length) ok = false; } // monotonic: a parent's MRO is a subsequence
+    eq('C3 on random hierarchies: each class once, subclasses before bases, local order kept, monotonic', [ok, tried > 100], [true, true]); }
+  eq('inconsistent X(P, Q), Y(Q, P), Z(X, Y) is rejected; depth-first visits Animal twice', [o.conflict, o.dfs.filter(c => c === 'Animal').length], [true, 2]);
+  eq('Liskov: client expects 20; Rect 20, Square 16', o.lsp, [20, 20, 16]);
+
+  const m = G('memory-management-gc');
+  eq('fact(3): 3 calls, returns 6', [m.calls, m.ret], [3, 6]);
+  eq('first fit places a b c d e f at 0 10 30 38 10 38 and g fails', m.ff, [0, 10, 30, 38, null, 10, null, 38, null]);
+  eq('best fit places e at 50 and f at 10, g fails', m.bf, [0, 10, 30, 38, null, 50, null, 10, null]);
+  eq('end state: first fit 22 free, largest 14, 2 holes; best fit 22 free, largest 12, 3 holes', [m.ffs.free, m.ffs.largest, m.ffs.holes, m.bfs.free, m.bfs.largest, m.bfs.holes], [22, 14, 2, 22, 12, 3]);
+  close('external fragmentation 1 − 14/22', m.ffs.ext, 1 - 14 / 22, 1e-12);
+  { const R = P.rng(4); let ok = true;
+    for (const fit of ['first', 'best']) for (let t = 0; t < 200; t++) { const A = P.allocator(128, fit), live = []; let used = 0;
+      for (let s = 0; s < 40; s++) { if (live.length && R() < 0.45) { const id = live.splice(Math.floor(R() * live.length), 1)[0]; A.free(id); } else { const id = 'x' + s, n = 1 + Math.floor(R() * 24); if (A.malloc(id, n) !== null) live.push(id); }
+        const bl = A.blocks(); let at = 0; bl.forEach((b, k) => { if (b.start !== at || b.size <= 0) ok = false; at += b.size; if (k && b.free && bl[k - 1].free) ok = false; }); if (at !== 128) ok = false;
+        if (bl.filter(b => !b.free).length !== live.length) ok = false; } }
+    eq('random workloads: blocks tile the 128-unit heap exactly, no two free blocks adjacent, one block per live allocation', ok, true); }
+  { const A = P.allocator(16); A.malloc('p', 4); A.free('p'); eq('double free is detected', A.free('p'), false); }
+  eq('refcount: H, I freed; F, G leaked', [m.rc.freed, m.rc.leaked], [['H', 'I'], ['F', 'G']]);
+  eq('mark-sweep marks the reachable set A B C D E and sweeps F G H I', [m.ms.marked.slice().sort(), m.ms.swept], [[...P.reachable(P.HEAP)].sort(), ['F', 'G', 'H', 'I']]);
+  eq('Cheney to-space order A D B C E; reclaimed F G H I', [m.ch, m.rec], [['A', 'D', 'B', 'C', 'E'], ['F', 'G', 'H', 'I']]);
+  { const R = P.rng(9); let ok = true;
+    for (let t = 0; t < 300; t++) { const h = P.randomHeap(R, 10), live = P.reachable(h), ms = P.markSweep(h), ch = P.cheney(h), rc = P.refcount(h);
+      if (ms.marked.length !== live.size || ms.marked.some(x => !live.has(x)) || ch.to.length !== live.size) ok = false;
+      if (rc.freed.some(x => live.has(x))) ok = false; // refcounting never frees live objects
+      const all = Object.keys(h.refs); if (rc.freed.length + rc.leaked.length !== all.length - live.size) ok = false; } // every dead object is freed or leaked in a cycle structure
+    eq('random heaps: mark-sweep and Cheney keep exactly the reachable set; refcount never frees a live object', ok, true); }
+
+  const r = G('regular-expressions');
+  eq('c(a|o)+t: 8 tree nodes, 12 NFA states', [r.size, r.states], [8, 12]);
+  eq('coat, cat, cooot match and ct does not, agreeing with RegExp', r.runs, [['coat', true, true], ['cat', true, true], ['ct', false, false], ['cooot', true, true]]);
+  eq('active-state counts on coat: 1 5 7 7 1', r.traces[0], [1, 5, 7, 7, 1]);
+  { const R = P.rng(3); let bad = 0; for (let k = 0; k < 2000; k++) { const p = P.randomRegex(R, 3), s = P.randomStr(R, Math.floor(R() * 7)), a = P.parse(p), js = new RegExp('^(?:' + p + ')$').test(s); if (P.nfaRun(P.thompson(a), s).match !== js || P.backtrack(a, s).match !== js) bad++; }
+    eq('2000 random patterns × strings: NFA simulation and backtracking agree with JavaScript RegExp', bad, 0); }
+  { const ok = ['[a-c]+x', '\\d\\d?-\\w+', '(ab|a)*b', 'x?y+?z', '[^0-9]+'].every(p => { const a = P.parse(p), nf = P.thompson(a); return ['abcx', '7-ok', '12-a_b', 'ababb', 'yz', 'xyyz', 'abc', 'a1', ''].every(s => nf && P.nfaRun(nf, s).match === new RegExp('^(?:' + p + ')$').test(s) && P.backtrack(a, s).match === new RegExp('^(?:' + p + ')$').test(s)); }); eq('classes, shorthands, lazy and optional quantifiers agree with RegExp', ok, true); }
+  eq('(a+)+b backtracking steps 1,280 → 1,310,720 for n = 8 → 18; NFA 51 → 111', [r.rd[0].back, r.rd[5].back, r.rd[0].nfa, r.rd[5].nfa], [1280, 1310720, 51, 111]);
+  eq('backtracking ×4 per two characters; NFA +12', r.rd.slice(1).map((x, k) => [x.back / r.rd[k].back, x.nfa - r.rd[k].nfa]), Array(5).fill([4, 12]));
+  { let threw = 0; ['(ab', 'a)', '*a', '[ab'].forEach(p => { try { P.parse(p); } catch (e) { threw++; } }); eq('malformed patterns are rejected by the parser', threw, 4); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
