@@ -5245,3 +5245,58 @@
   const POLY = [[1, 1], [8, 1], [8, 6], [5, 4], [3, 7], [1, 5]];
   VCS.tqb = { bin, pop, lowbit, isPow2, single, submasks, gray, fromGray, subsets, PERM, naive, prefixFn, kmp, rk, zArr, zSearch, TEXT, PAT, code, gcd, egcd, inv, powmod, sieve, factor, millerRabin, powBig, crt, DATA, fenBuild, fenCover, fenSum, fenAdd, inversions, sparse, rmq, cross, orient, intersect, area2, inPoly, hull, PTS, POLY };
 })();
+/* ---- Security & cryptography (VCS.sec): SHA-256, SHA-1, HMAC, PBKDF2, HOTP/TOTP, base64url, a toy 16-bit Feistel block cipher with ECB/CBC/CTR modes and encrypt-then-MAC, textbook RSA and Diffie–Hellman on small numbers, birthday collisions on truncated hashes, and a toy certificate chain ---- */
+(function () {
+  const VCS = window.VCS;
+  const utf8 = s => Array.from(unescape(encodeURIComponent(s)), c => c.charCodeAt(0));
+  const hex = b => b.map(x => x.toString(16).padStart(2, '0')).join('');
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const K256 = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  function pad64(b) { const m = b.slice(), L = b.length * 8; m.push(0x80); while (m.length % 64 !== 56) m.push(0); for (let i = 7; i >= 0; i--) m.push(i >= 4 ? 0 : (L >>> (i * 8)) & 255); return m; }
+  function sha256(bytes) { const m = pad64(bytes), H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]; for (let o = 0; o < m.length; o += 64) { const w = []; for (let i = 0; i < 16; i++) w[i] = (m[o + 4 * i] << 24) | (m[o + 4 * i + 1] << 16) | (m[o + 4 * i + 2] << 8) | m[o + 4 * i + 3]; for (let i = 16; i < 64; i++) { const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; } let [a, b, c, d, e, f, g, h] = H; for (let i = 0; i < 64; i++) { const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + K256[i] + w[i]) | 0, S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) | 0; h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0; } H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0; H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0; } return H.flatMap(x => [x >>> 24 & 255, x >>> 16 & 255, x >>> 8 & 255, x & 255]); }
+  const rotl = (x, n) => (x << n) | (x >>> (32 - n));
+  function sha1(bytes) { const m = pad64(bytes); let H = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0]; for (let o = 0; o < m.length; o += 64) { const w = []; for (let i = 0; i < 16; i++) w[i] = (m[o + 4 * i] << 24) | (m[o + 4 * i + 1] << 16) | (m[o + 4 * i + 2] << 8) | m[o + 4 * i + 3]; for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1); let [a, b, c, d, e] = H; for (let i = 0; i < 80; i++) { const [f, k] = i < 20 ? [(b & c) | (~b & d), 0x5a827999] : i < 40 ? [b ^ c ^ d, 0x6ed9eba1] : i < 60 ? [(b & c) | (b & d) | (c & d), 0x8f1bbcdc] : [b ^ c ^ d, 0xca62c1d6]; const t = (rotl(a, 5) + f + e + k + w[i]) | 0; e = d; d = c; c = rotl(b, 30); b = a; a = t; } H = [H[0] + a, H[1] + b, H[2] + c, H[3] + d, H[4] + e].map(x => x | 0); } return H.flatMap(x => [x >>> 24 & 255, x >>> 16 & 255, x >>> 8 & 255, x & 255]); }
+  function hmac(hash, key, msg) { let k = key.length > 64 ? hash(key) : key.slice(); while (k.length < 64) k.push(0); const ik = k.map(x => x ^ 0x36), ok = k.map(x => x ^ 0x5c); return hash(ok.concat(hash(ik.concat(msg)))); }
+  function pbkdf2(pass, salt, iters, len) { const out = []; for (let blk = 1; out.length < len; blk++) { let u = hmac(sha256, pass, salt.concat([blk >>> 24 & 255, blk >>> 16 & 255, blk >>> 8 & 255, blk & 255])), t = u.slice(); for (let i = 1; i < iters; i++) { u = hmac(sha256, pass, u); t = t.map((x, j) => x ^ u[j]); } out.push(...t); } return out.slice(0, len); }
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  function b64url(b) { let s = ''; for (let i = 0; i < b.length; i += 3) { const n = (b[i] << 16) | ((b[i + 1] || 0) << 8) | (b[i + 2] || 0), k = Math.min(3, b.length - i); s += B64[n >> 18 & 63] + B64[n >> 12 & 63] + (k > 1 ? B64[n >> 6 & 63] : '') + (k > 2 ? B64[n & 63] : ''); } return s; }
+  function hotp(key, counter, digits = 6) { const c = []; let v = BigInt(counter); for (let i = 0; i < 8; i++) { c.unshift(Number(v & 255n)); v >>= 8n; } const h = hmac(sha1, key, c), off = h[19] & 15, bin = ((h[off] & 0x7f) << 24) | (h[off + 1] << 16) | (h[off + 2] << 8) | h[off + 3]; return { code: String(bin % 10 ** digits).padStart(digits, '0'), off, bin, h }; }
+  const totp = (key, t, digits = 6, step = 30) => ({ T: Math.floor(t / step), ...hotp(key, Math.floor(t / step), digits) });
+  const bitsDiff = (a, b) => a.reduce((s, x, i) => { let v = x ^ b[i], c = 0; while (v) { c += v & 1; v >>= 1; } return s + c; }, 0);
+  /* toy 16-bit Feistel cipher: NOT secure, only to show how modes behave */
+  const S = Array.from({ length: 256 }, (_, x) => ((x * 167 + 13) & 255) ^ ((x >> 3) * 29 & 255));
+  const subkeys = key => [0, 1, 2, 3].map(i => (key * (i + 3) + i * 91 + (key >> 4)) & 255);
+  const F = (r, k) => S[(r ^ k) & 255];
+  function enc16(b, key) { let L = b >> 8, R = b & 255; for (const k of subkeys(key)) [L, R] = [R, L ^ F(R, k)]; return (L << 8) | R; }
+  function dec16(c, key) { let L = c >> 8, R = c & 255; for (const k of subkeys(key).reverse()) [L, R] = [R ^ F(L, k), L]; return (L << 8) | R; }
+  const toBlocks = px => { const b = []; for (let i = 0; i < px.length; i += 2) b.push((px[i] << 8) | px[i + 1]); return b; }, fromBlocks = b => b.flatMap(x => [x >> 8, x & 255]);
+  const ecb = (px, key) => fromBlocks(toBlocks(px).map(b => enc16(b, key)));
+  function cbc(px, key, iv) { let prev = iv; return fromBlocks(toBlocks(px).map(b => (prev = enc16(b ^ prev, key)))); }
+  function cbcDec(ct, key, iv) { let prev = iv; return fromBlocks(toBlocks(ct).map(c => { const p = dec16(c, key) ^ prev; prev = c; return p; })); }
+  const ctr = (px, key, nonce) => fromBlocks(toBlocks(px).map((b, i) => b ^ enc16(((nonce & 255) << 8) | (i & 255), key)));
+  function pkcs7(bytes, bs) { const n = bs - (bytes.length % bs); return bytes.concat(Array(n).fill(n)); }
+  /* a 24 × 16 picture: a padlock on a plain background (pixel values 40 or 220) */
+  const PIC = (() => { const W = 24, Hh = 16, px = []; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const shackle = y >= 1 && y <= 6 && ((x >= 7 && x <= 8) || (x >= 15 && x <= 16) || (y <= 2 && x >= 7 && x <= 16)); const body = y >= 7 && y <= 14 && x >= 5 && x <= 18 && !(y >= 9 && y <= 11 && x >= 11 && x <= 12); px.push(shackle || body ? 40 : 220); } return { W, H: Hh, px }; })();
+  const PIC2 = (() => { const px = PIC.px.map((v, i) => { const x = i % 24, y = Math.floor(i / 24); return (x + y) % 6 < 3 ? 40 : 220; }); return { W: 24, H: 16, px }; })();
+  /* public key on small numbers */
+  const mod = (a, m) => ((a % m) + m) % m;
+  const pw = (b, e, m) => { let r = 1n, x = BigInt(b) % BigInt(m), E = BigInt(e), M = BigInt(m); while (E > 0n) { if (E & 1n) r = r * x % M; x = x * x % M; E >>= 1n; } return Number(r); };
+  function egcd(a, b) { let [r0, r1, s0, s1] = [a, b, 1, 0]; while (r1) { const q = Math.floor(r0 / r1); [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; } return { g: r0, x: s0 }; }
+  const inv = (a, m) => { const e = egcd(mod(a, m), m); return e.g === 1 ? mod(e.x, m) : null; };
+  function rsa(p, q, e) { const n = p * q, phi = (p - 1) * (q - 1), d = inv(e, phi); return { p, q, n, phi, e, d }; }
+  const RSA = rsa(47, 59, 17);
+  const rsaEnc = (m, k = RSA) => pw(m, k.e, k.n), rsaDec = (c, k = RSA) => pw(c, k.d, k.n);
+  const sign = (h, k = RSA) => pw(h, k.d, k.n), verify = (h, s, k = RSA) => pw(s, k.e, k.n) === h % k.n;
+  function primRoot(p) { const f = []; let n = p - 1; for (let d = 2; d * d <= n; d++) if (n % d === 0) { f.push(d); while (n % d === 0) n /= d; } if (n > 1) f.push(n); for (let g = 2; g < p; g++) if (f.every(q => pw(g, (p - 1) / q, p) !== 1)) return g; return null; }
+  function dh(p, a, b) { const g = primRoot(p), A = pw(g, a, p), B = pw(g, b, p); return { p, g, a, b, A, B, kA: pw(B, a, p), kB: pw(A, b, p) }; }
+  /* birthday collision on a truncated hash */
+  function birthday(bits, prefix = 'msg-') { const seen = new Map(); for (let i = 0; ; i++) { const h = sha256(utf8(prefix + i)), v = ((h[0] << 16) | (h[1] << 8) | h[2]) >>> (24 - bits); if (seen.has(v)) return { i, j: seen.get(v), v, tries: i + 1 }; seen.set(v, i); } }
+  const pColl = (k, N) => { let p = 1; for (let i = 0; i < k; i++) p *= 1 - i / N; return 1 - p; };
+  /* toy certificate chain signed with toy RSA keys */
+  const KEYS = { root: rsa(61, 71, 11), inter: rsa(53, 67, 5), leaf: rsa(43, 79, 5) };
+  const certHash = c => { const h = sha256(utf8(`${c.subject}|${c.issuer}|${c.from}|${c.to}|${c.ca}|${c.pub}`)); return ((h[0] << 8) | h[1]); };
+  function mkCert(subject, issuer, from, to, ca, pubKey, signKey) { const c = { subject, issuer, from, to, ca, pub: pubKey.n + ':' + pubKey.e }; c.sig = sign(certHash(c) % signKey.n, signKey); return c; }
+  const CHAIN = [mkCert('shop.example', 'Example Issuing CA', '2026-10-01', '2027-04-19', false, KEYS.leaf, KEYS.inter), mkCert('Example Issuing CA', 'Example Root CA', '2024-01-01', '2029-12-31', true, KEYS.inter, KEYS.root), mkCert('Example Root CA', 'Example Root CA', '2020-01-01', '2035-12-31', true, KEYS.root, KEYS.root)];
+  function validate(chain, host, date, trusted = ['Example Root CA']) { const steps = []; const keyOf = c => { const [n, e] = c.pub.split(':').map(Number); return { n, e }; }; for (let i = 0; i < chain.length; i++) { const c = chain[i], issuer = chain[Math.min(i + 1, chain.length - 1)], k = keyOf(issuer); const sigOk = pw(c.sig, k.e, k.n) === certHash(c) % k.n, dateOk = date >= c.from && date <= c.to, nameOk = i > 0 || c.subject === host || (c.subject.startsWith('*.') && host.endsWith(c.subject.slice(1)) && host.split('.').length === c.subject.split('.').length), caOk = i === 0 || c.ca, issuerOk = c.issuer === issuer.subject; steps.push({ c, sigOk, dateOk, nameOk, caOk, issuerOk }); if (!(sigOk && dateOk && nameOk && caOk && issuerOk)) return { ok: false, steps, why: !nameOk ? 'name mismatch' : !dateOk ? 'outside validity period' : !sigOk ? 'bad signature' : !issuerOk ? 'issuer mismatch' : 'not a CA' }; } const root = chain[chain.length - 1]; if (!trusted.includes(root.subject)) return { ok: false, steps, why: 'untrusted root' }; return { ok: true, steps }; }
+  VCS.sec = { utf8, hex, sha256, sha1, hmac, pbkdf2, b64url, hotp, totp, bitsDiff, enc16, dec16, ecb, cbc, cbcDec, ctr, pkcs7, PIC, PIC2, pw, inv, rsa, RSA, rsaEnc, rsaDec, sign, verify, primRoot, dh, birthday, pColl, KEYS, certHash, CHAIN, validate };
+})();

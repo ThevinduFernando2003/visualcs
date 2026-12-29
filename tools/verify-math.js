@@ -1644,5 +1644,32 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   close('hull area by shoelace = 56.5', cg.hullArea, 56.5, 1e-9);
 }
 
+// --- Security I: hashes, HMAC, PBKDF2 and TOTP against Node's crypto module and RFC 6238/7636 vectors; toy cipher modes against brute-force inversion; RSA and DH against BigInt arithmetic; certificate dates by calendar arithmetic ---
+{
+  const G = id => VCS.content[id].G().verify, Q = VCS.sec, C = require('crypto'), u = Q.utf8;
+  const sh = s => C.createHash('sha256').update(s).digest('hex'), hm = (k, m) => C.createHmac('sha256', k).update(m).digest('hex');
+  eq('SHA-256 / SHA-1 match Node crypto on short and multi-block inputs', [Q.hex(Q.sha256(u('abc'))), Q.hex(Q.sha256(u('y'.repeat(130)))), Q.hex(Q.sha1(u('abc')))], [sh('abc'), sh('y'.repeat(130)), C.createHash('sha1').update('abc').digest('hex')]);
+  eq('HMAC-SHA-256 and PBKDF2 match Node crypto', [Q.hex(Q.hmac(Q.sha256, u('k'.repeat(70)), u('msg'))), Q.hex(Q.pbkdf2(u('pw'), u('salt'), 50, 40))], [hm('k'.repeat(70), 'msg'), C.pbkdf2Sync('pw', 'salt', 50, 40, 'sha256').toString('hex')]);
+  eq('TOTP (SHA-1, 8 digits) reproduces RFC 6238 test vectors', [59, 1111111109, 1234567890, 2000000000].map(t => Q.totp(u('12345678901234567890'), t, 8).code), ['94287082', '07081804', '89005924', '69279037']);
+  eq('PKCE S256 reproduces the RFC 7636 example', Q.b64url(Q.sha256(u('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'))), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  const se = G('symmetric-encryption');
+  { let ok = true; for (let b = 0; b < 65536; b++) if (Q.dec16(Q.enc16(b, 0x5a), 0x5a) !== b) { ok = false; break; } eq('toy Feistel is a permutation (decrypt ∘ encrypt = id on all 2¹⁶ blocks)', ok, true); }
+  eq('ECB keeps 2 plaintext values → few ciphertext values; CBC and CTR round-trip; nonce reuse leaks p ⊕ p′; tamper detected', [se.ecb <= 8, se.cbcBack, se.ctrBack, se.leak, se.tamper], [true, true, true, true, true]);
+  eq('encrypt-then-MAC tag = Node HMAC over nonce ‖ ciphertext', se.tag, C.createHmac('sha256', 'mac-key').update(Buffer.from([0x2b].concat(Q.ctr(Q.PIC.px, 0x5a, 0x2b)))).digest('hex'));
+  eq('PKCS#7 of HELLO to 8 bytes', se.pad, [72, 69, 76, 76, 79, 3, 3, 3]);
+  const pk = G('public-key-cryptography'), n = 2773n, bp = (b, e, m) => { let r = 1n; b = BigInt(b) % m; for (let i = 0n; i < BigInt(e); i++) r = r * b % m; return Number(r); };
+  eq('RSA: e·d ≡ 1 mod φ; encryption/decryption/malleability by naive repeated multiplication', [17 * pk.d % 2668, bp(920, 17, n), bp(pk.c, pk.d, n), bp(pk.c * bp(2, 17, n), pk.d, n)], [1, pk.c, 920, 1840]);
+  eq('signature verifies for 1234 only', [bp(pk.sig, 17, n), pk.ok, pk.bad], [1234, true, false]);
+  { const [g, A, B, kA, kB] = pk.dh, p = 467n; let ord = 1, x = g; while (x !== 1) { x = x * g % 467; ord++; } eq('DH: g generates all 466 units; shared keys agree by naive powering', [ord, bp(g, 153, p), bp(g, 197, p), bp(B, 153, p), bp(A, 197, p)], [466, A, B, kA, kA]); eq('DH keys equal', kA, kB); }
+  const hp = G('hashing-macs-passwords');
+  eq('avalanche count by Node digests', hp.aval, (() => { const a = C.createHash('sha256').update('transfer 100').digest(), b = C.createHash('sha256').update('transfer 900').digest(); let c = 0; for (let i = 0; i < 32; i++) { let v = a[i] ^ b[i]; while (v) { c += v & 1; v >>= 1; } } return c; })());
+  { const [j, i] = hp.bday, pre = s => C.createHash('sha256').update(s).digest().readUInt16BE(0); const seen = new Set(); let first = -1; for (let k = 0; k < i; k++) seen.add(pre('msg-' + k)); first = seen.has(pre('msg-' + i)); eq('birthday pair collides on 16 bits and is the first repeat', [pre('msg-' + j) === pre('msg-' + i), first, new Set(Array.from({ length: i }, (_, k) => pre('msg-' + k))).size], [true, true, i]); }
+  eq('HMAC tags and PBKDF2 salted hashes by Node crypto', [hp.t1, hp.t2, hp.pA, hp.pB], [hm('server-key', 'user=42&role=viewer'), hm('server-key', 'user=42&role=admin'), C.pbkdf2Sync('correct horse', 'salt-A1', 1000, 16, 'sha256').toString('hex'), C.pbkdf2Sync('correct horse', 'salt-B7', 1000, 16, 'sha256').toString('hex')]);
+  { let p = 1; for (let i = 0; i < 23; i++) p *= (365 - i) / 365; close('P(shared birthday, 23) by product', hp.p23, 1 - p, 1e-4); eq('26⁸ keyspace', hp.ks, 208827064576); }
+  const tl = G('tls-certificates');
+  eq('chain valid on 2026-12-29; failure reasons for host, date, tamper, trust', [tl.ok, tl.why], [true, ['name mismatch', 'outside validity period', 'bad signature', 'untrusted root']]);
+  eq('leaf lifetime 2026-10-01 → 2027-04-19 = 200 days (31+30+31+31+28+31+18)', tl.days, 31 + 30 + 31 + 31 + 28 + 31 + 18);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
