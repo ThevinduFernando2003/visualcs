@@ -1572,5 +1572,37 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     const N2 = T.graph(9, N.edges.concat([[2, 7]])), c2 = T.cuts(N2); eq('with link 2–7: no bridges, no articulation points', [c2.bridges.length, c2.art.length], [0, 0]); }
 }
 
+// --- Algorithm techniques: binary search against indexOf and counts, capacity by trying every value, pair/window/subarray answers by brute force, n-queens by permutations, subsets by bitmask, interval and knapsack optima by exhaustion, Huffman cost, Kraft equality, prefix-freeness and the entropy bound ---
+{
+  const G = id => VCS.content[id].G().verify, Q = VCS.tq;
+  const bs = G('binary-search'), A = Q.SORTED, D = Q.DUPES, W = Q.PARCELS;
+  eq('binary search index = indexOf; insertion point = count of smaller', [bs.find[0], bs.miss[0]], [A.indexOf(72), A.filter(x => x < 40).length]);
+  eq('probes within ⌊log₂ n⌋ + 1', Math.max(bs.find[1], bs.miss[1]) <= Math.floor(Math.log2(A.length)) + 1, true);
+  eq('bounds = counts of < 3, ≤ 3, < 6', bs.bounds, [D.filter(x => x < 3).length, D.filter(x => x <= 3).length, D.filter(x => x < 6).length]);
+  { let c = Math.max(...W); while (Q.tripsNeeded(W, c) > 3) c++; eq('min capacity = first c with ≤ 3 trips (linear scan)', bs.cap, c); eq('tests ≤ ⌈log₂(range)⌉ + 1', bs.tests <= Math.ceil(Math.log2(W.reduce((s, x) => s + x, 0) - Math.max(...W) + 1)) + 1, true); }
+  const tp = G('two-pointers-prefix-sums'), R = Q.ARR, C = [3, 4, -7, 1, 3, 3, 1, -4];
+  eq('pair indices sum to 61', A[tp.pair[0]] + A[tp.pair[1]], 61);
+  { const s = 'abcabcbbxyzab'; let best = 0; for (let i = 0; i < s.length; i++) for (let j = i; j < s.length; j++) if (new Set(s.slice(i, j + 1)).size === j - i + 1) best = Math.max(best, j - i + 1); eq('longest unique window by brute force', tp.unique.length, best); }
+  { let best = Infinity; for (let i = 0; i < R.length; i++) for (let j = i; j < R.length; j++) if (R.slice(i, j + 1).reduce((a, b) => a + b, 0) >= 15) best = Math.min(best, j - i + 1); eq('shortest window ≥ 15 by brute force', tp.win[1], best); }
+  eq('range sum a[2..6] directly', tp.range, R.slice(2, 7).reduce((a, b) => a + b, 0));
+  { let n = 0; for (let i = 0; i < C.length; i++) for (let j = i; j < C.length; j++) if (C.slice(i, j + 1).reduce((a, b) => a + b, 0) === 7) n++; eq('subarrays with sum 7 by brute force', tp.count, n); }
+  eq('2-D rectangle directly', tp.rect, 6 + 3 + 2 + 0);
+  const bt = G('backtracking');
+  { const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])), ok = p => p.every((c, i) => p.every((d, j) => i === j || Math.abs(c - d) !== Math.abs(i - j)));
+    eq('n-queens counts by permutations (n = 4, 6) and known 92 for n = 8', [bt.q4[0], bt.q6[0], bt.q8[0]], [perms([0, 1, 2, 3]).filter(ok).length, perms([0, 1, 2, 3, 4, 5]).filter(ok).length, 92]);
+    eq('first 4-queens board is valid', ok(bt.q4[1]), true);
+    eq('unpruned placements = Σ nᵏ', [bt.q4[3], bt.q6[2]], [4 + 16 + 64 + 256, [1, 2, 3, 4, 5, 6].reduce((s, k) => s + Math.pow(6, k), 0)]); }
+  { const a = [10, 9, 8, 7, 6, 5, 3], sols = []; for (let m = 1; m < 128; m++) { const s = a.filter((_, i) => m >> i & 1); if (s.reduce((x, y) => x + y, 0) === 15) sols.push(s.join()); } eq('subsets summing to 15 by bitmask', bt.subsets.map(s => s.join()).sort(), sols.sort()); eq('full include/exclude tree = 2⁸ − 1', bt.nodes[1], 255); }
+  const gh = G('greedy-huffman');
+  eq('greedy intervals = exhaustive optimum; earliest start worse', [gh.intervals[0].length, gh.intervals[1], gh.intervals[2] < gh.intervals[1]], [gh.intervals[1], 4, true]);
+  { const best = [0]; for (let v = 1; v <= 6; v++) best[v] = Math.min(...[1, 3, 4].filter(c => c <= v).map(c => best[v - c] + 1)); eq('coins: greedy 3, optimum 2 (independent DP)', [gh.coins[0].length, gh.coins[1].length], [3, best[6]]); }
+  { const it = Q.ITEMS; let best = 0; for (let m = 0; m < 8; m++) { let w = 0, v = 0; it.forEach((x, i) => { if (m >> i & 1) { w += x[1]; v += x[2]; } }); if (w <= 50) best = Math.max(best, v); } eq('knapsack: fractional 240, 0/1 optimum by subsets, greedy 0/1 160', gh.knap, [60 + 100 + 120 * 20 / 30, best, 160]); }
+  { const code = gh.code, F = Object.fromEntries(Q.FREQ), syms = Object.keys(code), cost = syms.reduce((s, c) => s + F[c] * code[c].length, 0), n = Q.FREQ.reduce((s, x) => s + x[1], 0), H = -Q.FREQ.reduce((s, [, f]) => s + f / n * Math.log2(f / n), 0);
+    eq('Huffman cost = Σ f·len = sum of merge weights (14+25+30+55+100)', [gh.bits[0], cost], [224, 14 + 25 + 30 + 55 + 100]);
+    eq('prefix-free and Kraft sum = 1', [syms.every(a => syms.every(b => a === b || !code[b].startsWith(code[a]))), syms.reduce((s, c) => s + Math.pow(2, -code[c].length), 0)], [true, 1]);
+    eq('entropy bound H ≤ L < H + 1', H <= cost / n && cost / n < H + 1, true); close('entropy value', gh.H, H, 1e-4);
+    eq('“face” decodes back', gh.back, 'face'); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

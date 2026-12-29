@@ -5095,3 +5095,98 @@
   };
   VCS.gt = G;
 })();
+
+/* ---------- Algorithm techniques: binary search (exact, lower/upper bound, search on the answer), two pointers, sliding windows and prefix sums, backtracking (n-queens with and without pruning, subset sum), greedy choices (interval scheduling, coin change counterexample, fractional knapsack) and Huffman coding (VCS.tq) ---------- */
+(function () {
+  const Q = {};
+  /* ---------- binary search ---------- */
+  Q.bsearch = function (a, x) {
+    let lo = 0, hi = a.length - 1; const trace = [];
+    while (lo <= hi) { const mid = lo + ((hi - lo) >> 1); trace.push([lo, hi, mid, a[mid]]); if (a[mid] === x) return { at: mid, trace }; if (a[mid] < x) lo = mid + 1; else hi = mid - 1; }
+    return { at: -1, trace, insert: lo };
+  };
+  /* first index with a[i] >= x (lower bound) and first with a[i] > x (upper bound); half-open [lo, hi) */
+  Q.lowerBound = function (a, x, strict = false) { let lo = 0, hi = a.length, steps = 0; while (lo < hi) { const mid = (lo + hi) >> 1; steps++; if (strict ? a[mid] <= x : a[mid] < x) lo = mid + 1; else hi = mid; } return { i: lo, steps }; };
+  Q.upperBound = (a, x) => Q.lowerBound(a, x, true);
+  /* search on the answer: smallest capacity that delivers parcels (in order) within `days` trips */
+  Q.tripsNeeded = (w, cap) => { let trips = 1, load = 0; for (const x of w) { if (load + x > cap) { trips++; load = 0; } load += x; } return trips; };
+  Q.minCapacity = function (w, days) {
+    let lo = Math.max(...w), hi = w.reduce((s, x) => s + x, 0); const trace = [];
+    while (lo < hi) { const mid = (lo + hi) >> 1, t = Q.tripsNeeded(w, mid); trace.push([lo, hi, mid, t, t <= days]); if (t <= days) hi = mid; else lo = mid + 1; }
+    return { cap: lo, trace };
+  };
+  Q.SORTED = [2, 5, 8, 12, 16, 23, 38, 45, 56, 72, 91];
+  Q.DUPES = [1, 3, 3, 3, 5, 7, 7, 9];
+  Q.PARCELS = [7, 2, 5, 10, 8, 3, 6, 4];
+
+  /* ---------- two pointers, sliding windows, prefix sums ---------- */
+  Q.pairSum = function (a, target) { let i = 0, j = a.length - 1; const trace = []; while (i < j) { const s = a[i] + a[j]; trace.push([i, j, s]); if (s === target) return { pair: [i, j], trace }; if (s < target) i++; else j--; } return { pair: null, trace }; };
+  /* longest substring without repeated characters */
+  Q.longestUnique = function (s) { const last = new Map(); let lo = 0, best = [0, 0]; const trace = []; [...s].forEach((c, hi) => { if (last.has(c) && last.get(c) >= lo) lo = last.get(c) + 1; last.set(c, hi); if (hi - lo + 1 > best[1] - best[0]) best = [lo, hi + 1]; trace.push([lo, hi, s.slice(lo, hi + 1)]); }); return { best: s.slice(best[0], best[1]), at: best[0], trace }; };
+  /* shortest subarray with sum >= S (positive numbers) */
+  Q.minWindow = function (a, S) { let lo = 0, sum = 0, best = null, moves = 0; const trace = []; a.forEach((x, hi) => { sum += x; moves++; while (sum >= S) { if (!best || hi - lo + 1 < best[1] - best[0] + 1) best = [lo, hi]; sum -= a[lo++]; moves++; } trace.push([lo, hi, sum]); }); return { best, len: best ? best[1] - best[0] + 1 : 0, moves, trace }; };
+  Q.prefix = a => a.reduce((p, x) => (p.push(p[p.length - 1] + x), p), [0]);
+  Q.rangeSum = (P, l, r) => P[r + 1] - P[l];
+  /* number of subarrays summing to k with a hash map of prefix-sum counts (works with negatives) */
+  Q.countSumK = function (a, k) { const seen = new Map([[0, 1]]); let p = 0, count = 0; const trace = []; a.forEach((x, i) => { p += x; const add = seen.get(p - k) || 0; count += add; seen.set(p, (seen.get(p) || 0) + 1); trace.push([i, p, add, count]); }); return { count, trace }; };
+  Q.prefix2D = M => { const R = M.length, C = M[0].length, P = Array.from({ length: R + 1 }, () => new Array(C + 1).fill(0)); for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) P[i + 1][j + 1] = M[i][j] + P[i][j + 1] + P[i + 1][j] - P[i][j]; return P; };
+  Q.rect = (P, r1, c1, r2, c2) => P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1];
+  Q.ARR = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3];
+
+  /* ---------- backtracking ---------- */
+  /* n-queens: count solutions and nodes (partial placements) visited; prune = check conflicts as we go */
+  Q.queens = function (n, prune = true, keepFirst = true) {
+    const col = [], sols = []; let nodes = 0; const trace = [];
+    const safe = (r, c) => col.every((cc, rr) => cc !== c && Math.abs(cc - c) !== r - rr);
+    const go = r => {
+      if (r === n) { if (prune || col.every((c, i) => col.every((d, j) => i === j || (c !== d && Math.abs(c - d) !== Math.abs(i - j))))) sols.push(col.slice()); return; }
+      for (let c = 0; c < n; c++) {
+        if (prune && !safe(r, c)) { if (keepFirst && !sols.length && trace.length < 400) trace.push(['x', r, c, col.slice()]); continue; }
+        nodes++; col.push(c); if (keepFirst && !sols.length && trace.length < 400) trace.push(['place', r, c, col.slice()]);
+        go(r + 1); col.pop(); if (keepFirst && !sols.length && trace.length < 400) trace.push(['back', r, c, col.slice()]);
+      }
+    };
+    go(0); return { count: sols.length, first: sols[0] || null, nodes, trace };
+  };
+  /* subset sum by include/exclude with pruning on the remaining total */
+  Q.subsetSum = function (a, T) {
+    const sorted = a.slice().sort((x, y) => y - x), rest = sorted.map((_, i) => sorted.slice(i).reduce((s, x) => s + x, 0)); let nodes = 0; const sols = [];
+    const go = (i, sum, pick) => { nodes++; if (sum === T) { sols.push(pick.slice()); return; } if (i === sorted.length || sum > T || sum + rest[i] < T) return; pick.push(sorted[i]); go(i + 1, sum + sorted[i], pick); pick.pop(); go(i + 1, sum, pick); };
+    go(0, 0, []); return { sols, nodes, full: Math.pow(2, a.length + 1) - 1 };
+  };
+
+  /* ---------- greedy ---------- */
+  /* interval scheduling: earliest finish first is optimal */
+  Q.activities = [[1, 4], [3, 5], [0, 6], [5, 7], [3, 9], [5, 9], [6, 10], [8, 11], [8, 12], [2, 14], [12, 16]];
+  Q.intervalGreedy = function (iv, key = 'finish') {
+    const idx = iv.map((_, i) => i).sort((a, b) => key === 'finish' ? iv[a][1] - iv[b][1] || a - b : key === 'start' ? iv[a][0] - iv[b][0] || a - b : (iv[a][1] - iv[a][0]) - (iv[b][1] - iv[b][0]) || a - b);
+    const pick = []; let end = -Infinity; idx.forEach(i => { if (iv[i][0] >= end) { pick.push(i); end = iv[i][1]; } });
+    if (key === 'short') { pick.length = 0; const chosen = []; idx.forEach(i => { if (chosen.every(j => iv[i][1] <= iv[j][0] || iv[j][1] <= iv[i][0])) chosen.push(i); }); return chosen.sort((a, b) => iv[a][0] - iv[b][0]); }
+    return pick;
+  };
+  /* exhaustive maximum number of compatible intervals (for checking) */
+  Q.intervalBest = function (iv) { let best = 0; const n = iv.length; for (let m = 0; m < (1 << n); m++) { const s = []; for (let i = 0; i < n; i++) if (m >> i & 1) s.push(iv[i]); s.sort((a, b) => a[0] - b[0]); if (s.every((x, k) => !k || s[k - 1][1] <= x[0])) best = Math.max(best, s.length); } return best; };
+  /* coin change: greedy (largest first) versus optimal DP */
+  Q.coinGreedy = (coins, amt) => { const c = coins.slice().sort((a, b) => b - a), out = []; for (const x of c) while (amt >= x) { out.push(x); amt -= x; } return amt ? null : out; };
+  Q.coinDP = (coins, amt) => { const best = new Array(amt + 1).fill(Infinity), from = new Array(amt + 1).fill(-1); best[0] = 0; for (let v = 1; v <= amt; v++) for (const x of coins) if (x <= v && best[v - x] + 1 < best[v]) { best[v] = best[v - x] + 1; from[v] = x; } const out = []; for (let v = amt; v > 0 && from[v] > 0; v -= from[v]) out.push(from[v]); return best[amt] === Infinity ? null : out; };
+  /* fractional knapsack: by value density; 0/1 knapsack DP for comparison */
+  Q.ITEMS = [['tent', 10, 60], ['stove', 20, 100], ['camera', 30, 120]];
+  Q.fractional = function (items, W) { const ord = items.map((_, i) => i).sort((a, b) => items[b][2] / items[b][1] - items[a][2] / items[a][1]); let cap = W, val = 0; const take = []; ord.forEach(i => { if (cap <= 0) return; const w = Math.min(items[i][1], cap); take.push([i, w / items[i][1]]); val += items[i][2] * w / items[i][1]; cap -= w; }); return { val, take }; };
+  Q.knap01 = function (items, W) { const dp = new Array(W + 1).fill(0); items.forEach(([, w, v]) => { for (let c = W; c >= w; c--) dp[c] = Math.max(dp[c], dp[c - w] + v); }); return dp[W]; };
+  Q.greedy01 = function (items, W) { const ord = items.map((_, i) => i).sort((a, b) => items[b][2] / items[b][1] - items[a][2] / items[a][1]); let cap = W, val = 0; ord.forEach(i => { if (items[i][1] <= cap) { cap -= items[i][1]; val += items[i][2]; } }); return val; };
+
+  /* ---------- Huffman coding ---------- */
+  Q.FREQ = [['a', 45], ['b', 13], ['c', 12], ['d', 16], ['e', 9], ['f', 5]];
+  Q.huffman = function (freq) {
+    let id = 0; let pq = freq.map(([s, f]) => ({ s, f, id: id++ })); const merges = [];
+    const pop = () => { pq.sort((a, b) => a.f - b.f || a.id - b.id); return pq.shift(); };
+    while (pq.length > 1) { const a = pop(), b = pop(), n = { s: a.s + b.s, f: a.f + b.f, l: a, r: b, id: id++ }; merges.push([a.s, a.f, b.s, b.f, n.f]); pq.push(n); }
+    const root = pq[0], code = {}; const walk = (n, p) => { if (!n.l) { code[n.s] = p || '0'; return; } walk(n.l, p + '0'); walk(n.r, p + '1'); }; walk(root, '');
+    const total = freq.reduce((s, [c, f]) => s + f * code[c].length, 0), n = freq.reduce((s, x) => s + x[1], 0), fixed = Math.ceil(Math.log2(freq.length)) * n;
+    const H = -freq.reduce((s, [, f]) => s + f / n * Math.log2(f / n), 0);
+    return { root, code, merges, total, fixed, n, avg: total / n, H };
+  };
+  Q.encode = (code, s) => [...s].map(c => code[c]).join('');
+  Q.decode = function (root, bits) { let out = '', n = root; for (const b of bits) { n = b === '0' ? n.l : n.r; if (!n.l) { out += n.s; n = root; } } return out; };
+  VCS.tq = Q;
+})();
