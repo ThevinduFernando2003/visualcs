@@ -1804,5 +1804,49 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   eq('credentialed CORS needs the exact origin', [W.corsAllowed('https://a.example', true, '*', 'true'), W.corsAllowed('https://a.example', true, 'https://a.example', 'true'), W.corsAllowed('https://a.example', false, '*')], [false, true, true]);
 }
 
+// --- Databases: window functions, GROUP BY / HAVING and NULL aggregates against real SQLite (node:sqlite in a child process), join-order DP against brute force over every left-deep order, join I/O and estimates by hand, isolation anomalies and MVCC visibility by hand, LSM trees against a plain Map over random workloads ---
+{
+  const G = id => VCS.content[id].G().verify, D = VCS.db, cp = require('child_process');
+  const sqlite = sql => { const src = `const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(':memory:');process.stdout.write(JSON.stringify(${JSON.stringify(sql)}.map(q=>{const st=db.prepare(q);return /^\\s*select|^\\s*with/i.test(q)?st.all():(st.run(),null);})))`; for (const flags of [[], ['--experimental-sqlite']]) { try { return JSON.parse(cp.execFileSync(process.execPath, flags.concat(['-e', src]), { stdio: ['ignore', 'pipe', 'ignore'] }).toString()); } catch (e) { /* try next */ } } return null; };
+  const s = G('sql-window-functions');
+  const setup = ['create table sales(id int, region text, rep text, month int, amount int)'].concat(D.SALES.map(r => `insert into sales values (${r.id}, '${r.region}', '${r.rep}', ${r.month}, ${r.amount})`), ['create table t(v int)', 'insert into t values (10)', 'insert into t values (NULL)', 'insert into t values (30)']);
+  const out = sqlite(setup.concat([D.WINDOW_SQL.join('\n'), 'select rep, sum(amount) total from sales where month <= 3 group by rep order by total desc, rep', 'select rep, sum(amount) total from sales group by rep having sum(amount) >= 300', "select count(*) a, count(v) b, sum(v) c, avg(v) d, (select count(*) from t where v <> 10) e, (select count(*) from t where 5 not in (select v from t)) f from t"]));
+  if (out) {
+    const q = out.slice(-4);
+    eq('window functions equal SQLite: ROW_NUMBER, RANK, DENSE_RANK, RANGE and ROWS running sums, LAG, 3-row moving AVG', s.rows, q[0].map(r => [r.id, r.row_number, r.rank, r.dense_rank, r.running, r.running_rows, r.lag, r.moving]));
+    eq('GROUP BY totals and HAVING equal SQLite', [s.totals, s.kept], [q[1].map(r => [r.rep, r.total]), q[2].map(r => [r.rep, r.total])]);
+    eq('NULL aggregates and NOT IN with NULL equal SQLite', s.nulls, [q[3][0].a, q[3][0].b, q[3][0].c, q[3][0].d, q[3][0].e, q[3][0].f]);
+  } else eq('node:sqlite available for the SQL cross-check', null, 'sqlite');
+  eq('ranks by hand for North 150,150,120,90,60: RANK 1,1,3,4,5 · DENSE 1,1,2,3,4', [3, 4, 1, 2, 5].map(id => s.rows.find(r => r[0] === id)).map(r => [r[2], r[3]]), [[1, 1], [1, 1], [3, 2], [4, 3], [5, 4]]);
+  const qo = G('query-optimisation');
+  eq('cardinalities by hand: 200·1e6/1e4, ×4 lines, ×0.1 books', qo.table.find(r => r[0] === 'CLOP')[1], 200 * 1e6 / 1e4 + 200 * 100 * 4 + 200 * 100 * 4 * 0.1);
+  { const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).map(p => [x].concat(p))); let ok = true;
+    for (const cs of [0.001, 0.02, 0.05, 0.2, 0.5, 1]) for (const pd of [true, false]) { const brute = Math.min(...perms(['C', 'O', 'L', 'P']).map(o => D.costOrder(o, pd, cs).cost)), dp = D.dpLeftDeep(pd, cs); if (Math.abs(brute - dp.cost) > 1e-6 || D.costOrder(dp.order, pd, cs).cost !== dp.cost) ok = false; }
+    eq('DP join order equals brute force over all 24 left-deep orders (6 selectivities × pushdown on/off)', ok, true); }
+  eq('written order by hand: 4e6 ×3 without pushdown; 4e6 + 8e4 + 8e3 with', qo.naive, [12e6, 4e6 + 8e4 + 8e3]);
+  eq('join I/O by hand: M+MN, M+⌈M/100⌉N, N+⌈N/100⌉M, 3(M+N), 5(M+N)', qo.jc, [1000 + 1000 * 500, 1000 + 10 * 500, 500 + 5 * 1000, 4500, 7500]);
+  close('index crossover (10000 − 3)/1e6', qo.cross, 9997 / 1e6, 1e-9);
+  eq('misestimate by hand: 100 + 4·rows vs 3·10100', [D.planChoice(200).pick, D.planChoice(200000).inl, D.planChoice(200000).hash], ['index nested loop', 100 + 800000, 30300]);
+  const mv = G('mvcc-isolation');
+  eq('anomaly matrix: RU all four, RC non-repeatable + lost + skew, SI write skew only, SER none', mv.matrix, [[true, true, true, true], [false, true, true, true], [false, false, false, true], [false, false, false, false]]);
+  eq('lost update by hand: 100+20 overwrites; SI keeps first committer 100+10', mv.lost, [120, 110]);
+  eq('write skew: SI leaves 0 on call, SSI aborts T2 leaving 1', mv.skew, [0, 1]);
+  eq('visibility by hand: deleter 105 active → old version; committed → new', mv.vis, [100, 80]);
+  eq('visibility: creator aborted / in progress → nothing visible', [D.visibleVersion([{ val: 1, xmin: 7, xmax: null }], { xmax: 9, active: [], committed: [] }), D.visibleVersion([{ val: 1, xmin: 7, xmax: null }], { xmax: 9, active: [7], committed: [7] }), D.visibleVersion([{ val: 1, xmin: 7, xmax: null }], { xmax: 7, active: [], committed: [7] })], [null, null, null]);
+  const ls = G('lsm-trees');
+  eq('LSM lookups match a map (both strategies)', ls.ok, [30, 30]);
+  close('Bloom FP formula (1 − e^−0.7)^7', ls.fp, Math.pow(1 - Math.exp(-0.7), 7), 1e-5);
+  { let ok = true, fewer = true, waOk = true;
+    for (let seed = 1; seed <= 40; seed++) { const R = VCS.sd.rng(seed * 7), n = 50 + Math.floor(R() * 250), ks = 5 + Math.floor(R() * 60), ops = []; for (let i = 0; i < n; i++) { const k = 'k' + Math.floor(R() * ks); ops.push(R() < 0.2 ? ['del', k] : ['put', k, i]); }
+      const m = new Map(); ops.forEach(([o, k, v]) => m.set(k, o === 'del' ? undefined : v));
+      for (const st of ['leveled', 'tiered']) { const t = D.lsm(ops, { strategy: st, memCap: 2 + Math.floor(R() * 6) }); if (t.written !== t.events.reduce((x, e) => x + e[1], 0) || t.written > t.userBytes * 12) waOk = false; let pf = 0, pn = 0;
+        for (let i = 0; i < ks + 5; i++) { const k = 'k' + i, a = t.get(k), b = t.get(k, false), want = m.get(k), got = a.v === null ? undefined : a.v, got2 = b.v === null ? undefined : b.v; if (got !== want || got2 !== want) ok = false; pf += a.probes; pn += b.probes; }
+        if (pf > pn) fewer = false; } }
+    eq('LSM equals a Map on 80 random workloads (puts, deletes, 2–7 entry memtables, Bloom on and off)', ok, true);
+    eq('Bloom filters never increase runs searched; bytes written = sum of flush and compaction outputs', [fewer, waOk], [true, true]); }
+  { const keys = Array.from({ length: 10000 }, (_, i) => 'key' + i), bf = D.bloom(keys, 10); let fn = 0, fp = 0; keys.forEach(k => { if (!bf.has(k)) fn++; }); for (let i = 0; i < 20000; i++) if (bf.has('miss' + i)) fp++;
+    eq('Bloom filter: no false negatives over 10 000 keys', fn, 0); close('Bloom empirical FP within 0.4–1.4% (theory 0.82%)', fp / 20000, 0.009, 0.005); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);

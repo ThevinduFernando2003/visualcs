@@ -5934,3 +5934,173 @@
 
   VCS.web = { VOID, CLOSES_P, tokenize, parseHTML, serialize, countNodes, BROKEN, PATH, LISTENERS, dispatch, loadTimeline, PROG, SRC, eventLoop, framesBlocked, specificity, cmpSpec, CASCADE, cascade, boxWidth, collapse, flex, FLEX_GROW, FLEX_SHRINK, gridTracks, cacheAge, freshness, RESP, cacheVerdict, preflight, CORS_REQS, corsAllowed, hol };
 })();
+/* ---- Database internals engine (VCS.db): SQL logical evaluation order, GROUP BY / HAVING, window functions (ROW_NUMBER, RANK, DENSE_RANK, running SUM with RANGE peers, LAG, moving AVG over ROWS), three-valued NULL logic, cardinality estimation and System R-style dynamic programming over left-deep join orders, join-algorithm I/O costs, index vs scan crossover, an MVCC transaction scheduler (read uncommitted, read committed, snapshot isolation with first-committer-wins, serializable with rw-antidependency cycle detection), tuple visibility with xmin/xmax, and an LSM tree with memtable flushes, leveled and size-tiered compaction, tombstones and Bloom filters ---- */
+(function () {
+  const VCS = window.VCS, D = VCS.sd;
+
+  // --- SQL and window functions ---
+  const SALES = [
+    { id: 1, region: 'North', rep: 'E1', month: 1, amount: 120 }, { id: 2, region: 'North', rep: 'E2', month: 1, amount: 90 },
+    { id: 3, region: 'North', rep: 'E1', month: 2, amount: 150 }, { id: 4, region: 'North', rep: 'E3', month: 2, amount: 150 },
+    { id: 5, region: 'North', rep: 'E2', month: 3, amount: 60 }, { id: 6, region: 'South', rep: 'E4', month: 1, amount: 200 },
+    { id: 7, region: 'South', rep: 'E5', month: 2, amount: 80 }, { id: 8, region: 'South', rep: 'E4', month: 2, amount: 110 },
+    { id: 9, region: 'South', rep: 'E6', month: 3, amount: 110 }, { id: 10, region: 'South', rep: 'E5', month: 3, amount: 40 }
+  ];
+  const ORDER = ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT (incl. window functions)', 'DISTINCT', 'ORDER BY', 'LIMIT / OFFSET'];
+  function groupBy(rows = SALES, minTotal = 300) {
+    const g = {}; rows.filter(r => r.month <= 3).forEach(r => { (g[r.rep] = g[r.rep] || { rep: r.rep, n: 0, total: 0 }); g[r.rep].n++; g[r.rep].total += r.amount; });
+    const all = Object.values(g).sort((a, b) => b.total - a.total || (a.rep < b.rep ? -1 : 1));
+    return { all, kept: all.filter(x => x.total >= minTotal) };
+  }
+  function windows(rows = SALES) {
+    const out = rows.map(r => Object.assign({}, r)), parts = {};
+    out.forEach(r => { (parts[r.region] = parts[r.region] || []).push(r); });
+    Object.values(parts).forEach(p => {
+      const byAmt = p.slice().sort((a, b) => b.amount - a.amount || a.id - b.id);
+      byAmt.forEach((r, i) => { r.row_number = i + 1; r.rank = 1 + byAmt.filter(x => x.amount > r.amount).length; r.dense_rank = 1 + new Set(byAmt.filter(x => x.amount > r.amount).map(x => x.amount)).size; });
+      const byMonth = p.slice().sort((a, b) => a.month - b.month || a.id - b.id);
+      byMonth.forEach((r, i) => {
+        r.running = byMonth.filter(x => x.month <= r.month).reduce((s, x) => s + x.amount, 0);
+        r.running_rows = byMonth.slice(0, i + 1).reduce((s, x) => s + x.amount, 0);
+        r.lag = i ? byMonth[i - 1].amount : null;
+        const w = byMonth.slice(Math.max(0, i - 2), i + 1); r.moving = Math.round(w.reduce((s, x) => s + x.amount, 0) / w.length * 100) / 100;
+      });
+    });
+    return out.sort((a, b) => a.region < b.region ? -1 : a.region > b.region ? 1 : a.month - b.month || a.id - b.id);
+  }
+  const WINDOW_SQL = ['SELECT id, region, rep, month, amount,', '  ROW_NUMBER() OVER (PARTITION BY region ORDER BY amount DESC, id) AS row_number,', '  RANK()       OVER (PARTITION BY region ORDER BY amount DESC) AS rank,', '  DENSE_RANK() OVER (PARTITION BY region ORDER BY amount DESC) AS dense_rank,', '  SUM(amount)  OVER (PARTITION BY region ORDER BY month) AS running,', '  SUM(amount)  OVER (PARTITION BY region ORDER BY month, id ROWS UNBOUNDED PRECEDING) AS running_rows,', '  LAG(amount)  OVER (PARTITION BY region ORDER BY month, id) AS lag,', '  ROUND(AVG(amount) OVER (PARTITION BY region ORDER BY month, id ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving', 'FROM sales ORDER BY region, month, id;'];
+  const NULLS = [10, null, 30];
+  function nullLogic(v = NULLS) {
+    const nn = v.filter(x => x !== null);
+    return { countStar: v.length, count: nn.length, sum: nn.reduce((a, b) => a + b, 0), avg: nn.reduce((a, b) => a + b, 0) / nn.length, neq10: v.filter(x => x !== null && x !== 10), isNull: v.filter(x => x === null).length, notIn: v.includes(null) ? [] : null };
+  }
+  const tv = { and: (a, b) => a === false || b === false ? false : a === null || b === null ? null : true, or: (a, b) => a === true || b === true ? true : a === null || b === null ? null : false, not: a => a === null ? null : !a };
+
+  // --- query optimisation ---
+  const REL = { C: { name: 'customers', rows: 10000, filter: 0.02, pred: "country = 'LK'" }, O: { name: 'orders', rows: 1000000, filter: 1 }, L: { name: 'line_items', rows: 4000000, filter: 1 }, P: { name: 'products', rows: 50000, filter: 0.1, pred: "category = 'books'" } };
+  const JOINS = [['C', 'O', 1 / 10000], ['O', 'L', 1 / 1000000], ['L', 'P', 1 / 50000]];
+  const card = (set, pushdown = true, cs = REL.C.filter) => { let c = [...set].reduce((s, r) => s * REL[r].rows * (pushdown ? (r === 'C' ? cs : REL[r].filter) : 1), 1); JOINS.forEach(([a, b, s]) => { if (set.has(a) && set.has(b)) c *= s; }); return Math.round(c); };
+  const connected = (set, r) => JOINS.some(([a, b]) => (a === r && set.has(b)) || (b === r && set.has(a)));
+  function costOrder(order, pushdown = true, cs = REL.C.filter) {
+    const set = new Set([order[0]]), steps = []; let cost = 0;
+    for (const r of order.slice(1)) { if (!connected(set, r)) return { cost: Infinity, steps, cross: true }; set.add(r); const c = card(set, pushdown, cs); cost += c; steps.push([[...set].join(''), c]); }
+    return { cost, steps, cross: false };
+  }
+  function dpLeftDeep(pushdown = true, cs = REL.C.filter) {
+    const rels = Object.keys(REL), best = new Map(), key = s => [...s].sort().join('');
+    rels.forEach(r => best.set(r, { order: [r], cost: 0 }));
+    for (let size = 2; size <= rels.length; size++) {
+      for (const [k, v] of [...best.entries()].filter(([k]) => k.length === size - 1)) {
+        const set = new Set(k.split(''));
+        rels.filter(r => !set.has(r) && connected(set, r)).forEach(r => { const ns = new Set([...set, r]), nk = key(ns), c = v.cost + card(ns, pushdown, cs); if (!best.has(nk) || best.get(nk).cost > c) best.set(nk, { order: v.order.concat(r), cost: c }); });
+      }
+    }
+    const all = best.get(key(new Set(rels))); return Object.assign({ table: [...best.entries()].filter(([k]) => k.length > 1).map(([k, v]) => [k, v.order.join('⋈'), v.cost, card(new Set(k.split('')), pushdown, cs)]) }, all);
+  }
+  const NAIVE = ['O', 'L', 'C', 'P'];
+  // index nested loop (3 index levels + 1 data page per outer row) vs Grace hash join of 100 outer pages and 10 000 inner pages
+  function planChoice(outerRows, outerPages = 100, innerPages = 10000, probe = 4) { const inl = outerPages + outerRows * probe, hash = 3 * (outerPages + innerPages); return { inl, hash, pick: inl <= hash ? 'index nested loop' : 'hash join' }; }
+  function joinCosts(M = 1000, N = 500, B = 102) {
+    const bnl = (m, n) => m + Math.ceil(m / (B - 2)) * n;
+    return { pnl: M + M * N, bnlRS: bnl(M, N), bnlSR: bnl(N, M), hash: 3 * (M + N), smj: 5 * (M + N) };
+  }
+  function indexVsScan(rows = 1000000, perPage = 100, height = 3) { const pages = rows / perPage, sels = [0.0001, 0.001, 0.005, 0.01, 0.02, 0.05]; return { pages, rows: sels.map(s => [s, height + Math.round(rows * s), pages]), crossover: (pages - height) / rows }; }
+
+  // --- MVCC and isolation ---
+  function runSchedule(level, ops, init) {
+    const committed = Object.assign({}, init), versions = Object.fromEntries(Object.entries(init).map(([k, v]) => [k, [{ v, by: 0, at: 0 }]]));
+    const T = {}, log = []; let clock = 0;
+    const visible = (t, k) => {
+      if (T[t].writes[k] !== undefined) return T[t].writes[k];
+      if (level === 'RU') { const dirty = Object.values(T).filter(x => x.state === 'active' && x.id !== t && x.writes[k] !== undefined).pop(); if (dirty) return dirty.writes[k]; }
+      const asOf = level === 'RC' || level === 'RU' ? clock : T[t].snap;
+      const vs = versions[k].filter(x => x.at <= asOf); return vs[vs.length - 1].v;
+    };
+    for (const op of ops) {
+      clock++; const [kind, t] = op;
+      if (kind === 'begin') { T[t] = { id: t, snap: clock, writes: {}, reads: new Set(), state: 'active', start: clock }; log.push([t, 'BEGIN', level === 'RC' || level === 'RU' ? '' : `snapshot @${clock}`]); continue; }
+      const x = T[t]; if (!x || x.state !== 'active') continue;
+      if (kind === 'r') { const v = op[2].map(k => { x.reads.add(k); return visible(t, k); }); x.last = v; log.push([t, `read ${op[2].join(', ')}`, v.map(a => a === null ? 'NULL' : a).join(', ')]); }
+      else if (kind === 'w') { const v = op[3](x.last, x); x.writes[op[2]] = v; log.push([t, `write ${op[2]} = ${v}`, 'uncommitted']); }
+      else if (kind === 'abort') { x.state = 'aborted'; log.push([t, 'ROLLBACK', '']); }
+      else if (kind === 'commit') {
+        let fail = null;
+        if (level === 'SI' || level === 'SER') {
+          for (const k of Object.keys(x.writes)) if (versions[k].some(v => v.at > x.snap && v.by !== t)) fail = `write–write conflict on ${k} (first committer wins)`;
+          if (!fail && level === 'SER') {
+            const others = Object.values(T).filter(o => o.id !== t && o.state === 'committed' && o.end > x.snap);
+            for (const o of others) { const rwOut = [...x.reads].some(k => o.writes[k] !== undefined), rwIn = [...o.reads].some(k => x.writes[k] !== undefined); if (rwOut && rwIn) fail = `rw-antidependency cycle with ${o.id} (write skew)`; }
+          }
+        }
+        if (fail) { x.state = 'aborted'; log.push([t, 'COMMIT → ABORT', fail]); continue; }
+        Object.entries(x.writes).forEach(([k, v]) => { versions[k].push({ v, by: t, at: clock }); committed[k] = v; });
+        x.state = 'committed'; x.end = clock; log.push([t, 'COMMIT', Object.keys(x.writes).length ? 'new versions visible' : '']);
+      }
+    }
+    return { log, final: committed, states: Object.fromEntries(Object.values(T).map(x => [x.id, x.state])), versions };
+  }
+  const SCEN = {
+    dirty: { title: 'Dirty read', init: { x: 100 }, ops: [['begin', 'T1'], ['begin', 'T2'], ['w', 'T1', 'x', () => 50], ['r', 'T2', ['x']], ['abort', 'T1'], ['commit', 'T2']] },
+    nonrep: { title: 'Non-repeatable read', init: { x: 100 }, ops: [['begin', 'T1'], ['r', 'T1', ['x']], ['begin', 'T2'], ['w', 'T2', 'x', () => 80], ['commit', 'T2'], ['r', 'T1', ['x']], ['commit', 'T1']] },
+    lost: { title: 'Lost update', init: { x: 100 }, ops: [['begin', 'T1'], ['begin', 'T2'], ['r', 'T1', ['x']], ['r', 'T2', ['x']], ['w', 'T1', 'x', l => l[0] + 10], ['w', 'T2', 'x', l => l[0] + 20], ['commit', 'T1'], ['commit', 'T2']] },
+    skew: { title: 'Write skew', init: { d1: 1, d2: 1 }, ops: [['begin', 'T1'], ['begin', 'T2'], ['r', 'T1', ['d1', 'd2']], ['r', 'T2', ['d1', 'd2']], ['w', 'T1', 'd1', l => l[0] + l[1] >= 2 ? 0 : 1], ['w', 'T2', 'd2', l => l[0] + l[1] >= 2 ? 0 : 1], ['commit', 'T1'], ['commit', 'T2']] }
+  };
+  const LEVELS = ['RU', 'RC', 'SI', 'SER'];
+  function anomalyMatrix() {
+    const res = {};
+    LEVELS.forEach(L => {
+      const d = runSchedule(L, SCEN.dirty.ops, SCEN.dirty.init), n = runSchedule(L, SCEN.nonrep.ops, SCEN.nonrep.init), lu = runSchedule(L, SCEN.lost.ops, SCEN.lost.init), ws = runSchedule(L, SCEN.skew.ops, SCEN.skew.init);
+      const reads = r => r.log.filter(e => /^read/.test(e[1])).map(e => e[2]);
+      res[L] = { dirty: reads(d)[0] === '50', nonrep: new Set(reads(n)).size > 1, lost: lu.final.x === 120 && lu.states.T2 === 'committed', skew: ws.final.d1 + ws.final.d2 === 0, finals: { lost: lu.final.x, skew: ws.final.d1 + ws.final.d2 } };
+    });
+    return res;
+  }
+  function visibleVersion(versions, snap) {
+    // snap: { xmax: first unassigned txid, active: [txids in progress], committed: Set }
+    const ok = x => x != null && x < snap.xmax && !snap.active.includes(x) && snap.committed.includes(x);
+    return versions.find(v => ok(v.xmin) && !(v.xmax != null && ok(v.xmax))) || null;
+  }
+  const TUPLES = [{ val: 100, xmin: 90, xmax: 105 }, { val: 80, xmin: 105, xmax: null }];
+
+  // --- LSM tree ---
+  function bloom(keys, bitsPerKey = 10) {
+    const m = Math.max(8, keys.length * bitsPerKey), k = Math.max(1, Math.round(bitsPerKey * Math.LN2)), bits = new Uint8Array(m);
+    const pos = s => { const a = D.h32('a:' + s), b = D.h32('b:' + s) | 1; return Array.from({ length: k }, (_, i) => ((a + i * b) >>> 0) % m); };
+    keys.forEach(s => pos(s).forEach(p => { bits[p] = 1; }));
+    return { m, k, has: s => pos(s).every(p => bits[p]) };
+  }
+  function lsm(ops, o = {}) {
+    const mem = new Map(), memCap = o.memCap || 4, l0Max = o.l0Max || 2, caps = o.caps || [16, 64, 1e9], strategy = o.strategy || 'leveled', tierN = o.tierN || 4;
+    const L0 = [], levels = caps.map(() => []), tiers = [], events = []; let userBytes = 0, written = 0;
+    const mkRun = entries => { const run = entries.slice().sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0); return { entries: run, bloom: bloom(run.map(e => e[0])) }; };
+    const merge = (runsNewestFirst, dropTomb) => { const m = new Map(); runsNewestFirst.forEach(r => r.entries.forEach(([k, v]) => { if (!m.has(k)) m.set(k, v); })); const out = [...m.entries()].filter(([, v]) => !(dropTomb && v === null)); return mkRun(out); };
+    const lastNonEmpty = () => { for (let i = levels.length - 1; i >= 0; i--) if (levels[i].length) return i; return -1; };
+    function flush() {
+      if (!mem.size) return; const run = mkRun([...mem.entries()]); mem.clear(); written += run.entries.length; events.push(['flush', run.entries.length]);
+      if (strategy === 'leveled') {
+        L0.unshift(run);
+        if (L0.length > l0Max) { const tgt = levels[0][0]; const out = merge(L0.concat(tgt ? [tgt] : []), lastNonEmpty() <= 0); L0.length = 0; levels[0] = [out]; written += out.entries.length; events.push(['L0→L1', out.entries.length]); cascade(0); }
+      } else {
+        tiers.unshift(run);
+        for (;;) { const groups = {}; tiers.forEach((r, i) => { const t = Math.floor(Math.log(Math.max(1, r.entries.length) / memCap) / Math.log(tierN) + 1e-9); (groups[t] = groups[t] || []).push(i); }); const full = Object.entries(groups).find(([, g]) => g.length >= tierN); if (!full) break; const idx = full[1], runs = idx.map(i => tiers[i]), out = merge(runs, idx.length === tiers.length); for (let j = idx.length - 1; j >= 0; j--) tiers.splice(idx[j], 1); tiers.splice(idx[0], 0, out); written += out.entries.length; events.push([`tier ${full[0]} merge`, out.entries.length]); }
+      }
+    }
+    function cascade(i) { if (i + 1 >= levels.length) return; const cur = levels[i][0]; if (!cur || cur.entries.length <= caps[i]) return; const nxt = levels[i + 1][0]; const out = merge([cur].concat(nxt ? [nxt] : []), lastNonEmpty() <= i + 1); levels[i] = []; levels[i + 1] = [out]; written += out.entries.length; events.push([`L${i + 1}→L${i + 2}`, out.entries.length]); cascade(i + 1); }
+    function get(k, useBloom = true) {
+      let probes = 0, bloomSkips = 0;
+      if (mem.has(k)) return { v: mem.get(k), probes, bloomSkips, where: 'memtable' };
+      const runs = strategy === 'leveled' ? L0.map((r, i) => [r, `L0 run ${i + 1}`]).concat(levels.map((l, i) => l[0] ? [l[0], `L${i + 1}`] : null).filter(Boolean)) : tiers.map((r, i) => [r, `tier run ${i + 1}`]);
+      for (const [r, name] of runs) { if (useBloom && !r.bloom.has(k)) { bloomSkips++; continue; } probes++; const e = r.entries.find(x => x[0] === k); if (e) return { v: e[1], probes, bloomSkips, where: name }; }
+      return { v: undefined, probes, bloomSkips, where: 'not found' };
+    }
+    ops.forEach(([op, k, v]) => { userBytes++; mem.set(k, op === 'del' ? null : v); if (mem.size >= memCap) flush(); });
+    return { get, mem, L0, levels, tiers, events, userBytes, written, wa: written / userBytes, flushNow: flush };
+  }
+  function lsmWorkload(n = 96, seed = 21) {
+    const R = D.rng(seed), ops = [];
+    for (let i = 0; i < n; i++) { const k = 'k' + String(Math.floor(R() * 24)).padStart(2, '0'); if (R() < 0.12) ops.push(['del', k]); else ops.push(['put', k, i]); }
+    return ops;
+  }
+
+  VCS.db = { SALES, ORDER, groupBy, windows, WINDOW_SQL, NULLS, nullLogic, tv, REL, JOINS, card, costOrder, dpLeftDeep, NAIVE, planChoice, joinCosts, indexVsScan, runSchedule, SCEN, LEVELS, anomalyMatrix, visibleVersion, TUPLES, bloom, lsm, lsmWorkload };
+})();

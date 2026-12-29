@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-387-6366f1)
+![Topics](https://img.shields.io/badge/topics-391-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **387 topics, 12 subjects, 77 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management, natural and behavioural sciences, security and cryptography |
+| 🧠 **391 topics, 12 subjects, 78 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management, natural and behavioural sciences, security and cryptography |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **4044 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **4084 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
@@ -115,6 +115,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 |  | Python Internals | [Python Names, Objects & Memory](topics/python/python-memory.html) · [Python Iterators & Generators](topics/python/python-generators.html) |
 | 🗄️ Databases | Database Design | [ER Modelling & Relational Mapping](topics/sql/er-modeling.html) · [Functional Dependencies & Normalisation](topics/sql/normalization.html) |
 |  | Querying, Indexing & Transactions | [SQL Joins](topics/sql/sql-joins.html) · [Database Indexing (B+ Trees)](topics/sql/database-indexing.html) · [Transactions, Serializability & 2PL](topics/sql/transactions.html) |
+|  | SQL Analytics & Database Internals | [SQL Fundamentals & Window Functions](topics/sql/sql-window-functions.html) · [Query Processing & Optimisation](topics/sql/query-optimisation.html) · [Isolation Levels & MVCC](topics/sql/mvcc-isolation.html) · [LSM Trees & Compaction](topics/sql/lsm-trees.html) |
 |  | NoSQL & Distributed Data | [NoSQL Databases](topics/sql/nosql-databases.html) |
 | 🛠️ Software Engineering & Web | Requirements & Design | [Requirements Engineering](topics/software-engineering/requirements-engineering.html) · [System Modelling with UML](topics/software-engineering/uml-modeling.html) · [Software Architecture & Patterns](topics/software-engineering/software-architecture.html) |
 |  | Design Principles & Patterns | [SOLID Principles: Cohesion, Change & Dependencies](topics/software-engineering/solid-principles.html) · [Design Patterns: Creational & Structural](topics/software-engineering/creational-structural-patterns.html) · [Design Patterns: Behavioural](topics/software-engineering/behavioural-patterns.html) |
