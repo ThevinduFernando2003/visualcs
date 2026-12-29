@@ -5190,3 +5190,58 @@
   Q.decode = function (root, bits) { let out = '', n = root; for (const b of bits) { n = b === '0' ? n.l : n.r; if (!n.l) { out += n.s; n = root; } } return out; };
   VCS.tq = Q;
 })();
+/* ---- Algorithm techniques II (VCS.tqb): bit manipulation, string matching (naive, KMP, Rabin–Karp, Z), number theory (Euclid, extended Euclid, inverses, fast power, sieve, factorising, Miller–Rabin, CRT), Fenwick trees and sparse tables, and computational geometry (orientation, segment intersection, shoelace, point in polygon, monotone-chain hull) ---- */
+(function () {
+  const VCS = window.VCS;
+  /* bits */
+  const bin = (x, w = 8) => ((x >>> 0) & ((1 << w) - 1 >>> 0 || 0xffffffff)).toString(2).padStart(w, '0').slice(-w);
+  const pop = x => { const st = []; let v = x >>> 0; while (v) { const n = v & (v - 1); st.push([v, n]); v = n >>> 0; } return { count: st.length, steps: st }; };
+  const lowbit = x => x & -x;
+  const isPow2 = x => x > 0 && (x & (x - 1)) === 0;
+  const single = a => { let acc = 0; const tr = []; a.forEach(v => { acc ^= v; tr.push(acc); }); return { val: acc, trace: tr }; };
+  const submasks = m => { const out = []; for (let s = m; ; s = (s - 1) & m) { out.push(s); if (s === 0) break; } return out; };
+  const gray = n => Array.from({ length: 1 << n }, (_, i) => i ^ (i >> 1));
+  const fromGray = g => { let b = 0; for (; g; g >>= 1) b ^= g; return b; };
+  const subsets = (items, mask) => items.filter((_, i) => mask >> i & 1);
+  const PERM = [['read', 4], ['write', 2], ['execute', 1]];
+  /* strings */
+  function naive(t, p) { const hits = []; let cmp = 0; for (let i = 0; i + p.length <= t.length; i++) { let j = 0; while (j < p.length) { cmp++; if (t[i + j] !== p[j]) break; j++; } if (j === p.length) hits.push(i); } return { hits, cmp }; }
+  function prefixFn(p) { const pi = [0]; for (let i = 1, k = 0; i < p.length; i++) { while (k > 0 && p[i] !== p[k]) k = pi[k - 1]; if (p[i] === p[k]) k++; pi.push(k); } return pi; }
+  function kmp(t, p) { const pi = prefixFn(p), hits = [], trace = []; let k = 0, cmp = 0; for (let i = 0; i < t.length; i++) { while (k > 0 && t[i] !== p[k]) { cmp++; trace.push({ i, k, ok: false, fall: pi[k - 1] }); k = pi[k - 1]; } cmp++; const ok = t[i] === p[k]; trace.push({ i, k, ok }); if (ok) k++; if (k === p.length) { hits.push(i - p.length + 1); trace[trace.length - 1].hit = i - p.length + 1; k = pi[k - 1]; } } return { hits, cmp, pi, trace }; }
+  const code = c => c.charCodeAt(0) - 96;
+  function rk(t, p, B = 10, M = 11) { const m = p.length; let hp = 0, ht = 0, pw = 1; for (let i = 0; i < m; i++) { hp = (hp * B + code(p[i])) % M; ht = (ht * B + code(t[i])) % M; if (i) pw = pw * B % M; } const win = [], hits = [], spurious = []; for (let i = 0; i + m <= t.length; i++) { const same = ht === hp, real = same && t.substr(i, m) === p; win.push({ i, h: ht, same, real }); if (real) hits.push(i); else if (same) spurious.push(i); if (i + m < t.length) ht = ((ht - code(t[i]) * pw % M + M) * B + code(t[i + m])) % M; } return { hp, win, hits, spurious, pw }; }
+  function zArr(s) { const n = s.length, z = new Array(n).fill(0); for (let i = 1, l = 0, r = 0; i < n; i++) { if (i < r) z[i] = Math.min(r - i, z[i - l]); while (i + z[i] < n && s[z[i]] === s[i + z[i]]) z[i]++; if (i + z[i] > r) { l = i; r = i + z[i]; } } z[0] = n; return z; }
+  function zSearch(t, p) { const s = p + '$' + t, z = zArr(s), hits = []; for (let i = p.length + 1; i < s.length; i++) if (z[i] >= p.length) hits.push(i - p.length - 1); return { s, z, hits }; }
+  const TEXT = 'abacabadabacabab', PAT = 'abacab';
+  /* number theory */
+  function gcd(a, b) { const st = []; while (b) { st.push([a, b, Math.floor(a / b), a % b]); [a, b] = [b, a % b]; } return { g: a, steps: st }; }
+  function egcd(a, b) { let [r0, r1, s0, s1, t0, t1] = [a, b, 1, 0, 0, 1]; const rows = [[r0, s0, t0, null], [r1, s1, t1, null]]; while (r1) { const q = Math.floor(r0 / r1); [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; [t0, t1] = [t1, t0 - q * t1]; rows.push([r1, s1, t1, q]); } return { g: r0, x: s0, y: t0, rows }; }
+  const inv = (a, m) => { const e = egcd(((a % m) + m) % m, m); return e.g === 1 ? ((e.x % m) + m) % m : null; };
+  function powmod(b, e, m) { const steps = []; let r = 1 % m, x = b % m; const bits = e.toString(2); for (let k = 0; e > 0; k++, e = Math.floor(e / 2)) { const bit = e % 2; if (bit) r = r * x % m; steps.push({ k, bit, sq: x, r }); x = x * x % m; } return { r, steps, bits }; }
+  function sieve(n) { const comp = new Array(n + 1).fill(false), cross = [], order = []; comp[0] = comp[1] = true; for (let p = 2; p * p <= n; p++) if (!comp[p]) { const c = []; for (let k = p * p; k <= n; k += p) { if (!comp[k]) { comp[k] = true; c.push(k); } } cross.push([p, c]); } for (let i = 2; i <= n; i++) if (!comp[i]) order.push(i); return { primes: order, cross }; }
+  function factor(n) { const f = []; let d = 2, tries = 0; while (d * d <= n) { tries++; while (n % d === 0) { f.push(d); n /= d; } d += d === 2 ? 1 : 2; } if (n > 1) f.push(n); return { f, tries }; }
+  function mulmod(a, b, m) { return Number(BigInt(a) * BigInt(b) % BigInt(m)); }
+  function powBig(b, e, m) { let r = 1n, x = BigInt(b) % BigInt(m), E = BigInt(e), M = BigInt(m); while (E > 0n) { if (E & 1n) r = r * x % M; x = x * x % M; E >>= 1n; } return Number(r); }
+  function millerRabin(n, bases) { if (n < 2) return { prime: false }; if (n % 2 === 0) return { prime: n === 2 }; let d = n - 1, s = 0; while (d % 2 === 0) { d /= 2; s++; } const log = []; for (const a of bases) { if (a % n === 0) continue; let x = powBig(a, d, n); const seq = [x]; if (x === 1 || x === n - 1) { log.push({ a, seq, pass: true }); continue; } let ok = false; for (let r = 1; r < s; r++) { x = mulmod(x, x, n); seq.push(x); if (x === n - 1) { ok = true; break; } } log.push({ a, seq, pass: ok }); if (!ok) return { prime: false, d, s, log, witness: a }; } return { prime: true, d, s, log }; }
+  function crt(rs, ms) { let x = 0, M = 1; ms.forEach(m => M *= m); const parts = rs.map((r, i) => { const Mi = M / ms[i], yi = inv(Mi % ms[i], ms[i]); x += r * Mi * yi; return [Mi, yi]; }); return { x: x % M, M, parts }; }
+  /* Fenwick tree (1-indexed) and sparse table */
+  const DATA = [5, 2, 9, 1, 7, 3, 8, 6];
+  function fenBuild(a) { const n = a.length, t = new Array(n + 1).fill(0); for (let i = 1; i <= n; i++) { t[i] += a[i - 1]; const j = i + (i & -i); if (j <= n) t[j] += t[i]; } return t; }
+  const fenCover = i => [i - (i & -i) + 1, i];
+  function fenSum(t, i) { let s = 0; const path = []; for (; i > 0; i -= i & -i) { s += t[i]; path.push(i); } return { s, path }; }
+  function fenAdd(t, i, d) { const path = []; for (; i < t.length; i += i & -i) { t[i] += d; path.push(i); } return path; }
+  function sparse(a) { const n = a.length, K = Math.floor(Math.log2(n)) + 1, st = [a.slice()]; for (let k = 1; k < K; k++) { const prev = st[k - 1], row = []; for (let i = 0; i + (1 << k) <= n; i++) row.push(Math.min(prev[i], prev[i + (1 << (k - 1))])); st.push(row); } return st; }
+  function inversions(a) { const mx = Math.max(...a), t = new Array(mx + 1).fill(0); let inv = 0; const per = []; for (let i = a.length - 1; i >= 0; i--) { const c = fenSum(t, a[i] - 1).s; per.unshift(c); inv += c; fenAdd(t, a[i], 1); } return { inv, per }; }
+  function rmq(st, l, r) { const k = Math.floor(Math.log2(r - l + 1)); return { k, a: l, b: r - (1 << k) + 1, v: Math.min(st[k][l], st[k][r - (1 << k) + 1]) }; }
+  /* geometry */
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const orient = (o, a, b) => Math.sign(cross(o, a, b));
+  const onSeg = (p, q, r) => Math.min(p[0], r[0]) <= q[0] && q[0] <= Math.max(p[0], r[0]) && Math.min(p[1], r[1]) <= q[1] && q[1] <= Math.max(p[1], r[1]);
+  function intersect(p1, p2, p3, p4) { const d1 = orient(p3, p4, p1), d2 = orient(p3, p4, p2), d3 = orient(p1, p2, p3), d4 = orient(p1, p2, p4); if (d1 * d2 < 0 && d3 * d4 < 0) return { hit: true, o: [d1, d2, d3, d4] }; const hit = (d1 === 0 && onSeg(p3, p1, p4)) || (d2 === 0 && onSeg(p3, p2, p4)) || (d3 === 0 && onSeg(p1, p3, p2)) || (d4 === 0 && onSeg(p1, p4, p2)); return { hit, o: [d1, d2, d3, d4] }; }
+  function area2(poly) { let s = 0; const terms = []; for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length], t = x1 * y2 - x2 * y1; terms.push(t); s += t; } return { twice: s, terms }; }
+  function inPoly(pt, poly) { let inside = false; const hitsAt = []; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1])) { const x = xi + (pt[1] - yi) * (xj - xi) / (yj - yi); if (pt[0] < x) { inside = !inside; hitsAt.push(+x.toFixed(3)); } } } return { inside, hitsAt }; }
+  function hull(pts) { const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), trace = []; const half = (list, tag) => { const h = []; for (const p of list) { while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) { trace.push({ tag, pop: h[h.length - 1], p, h: h.slice() }); h.pop(); } h.push(p); trace.push({ tag, push: p, h: h.slice() }); } return h; }; const lo = half(P, 'lower'), up = half(P.slice().reverse(), 'upper'); return { hull: lo.slice(0, -1).concat(up.slice(0, -1)), lower: lo, upper: up, trace, sorted: P }; }
+  const PTS = [[1, 1], [4, 0], [8, 2], [9, 6], [6, 9], [2, 8], [0, 4], [4, 4], [5, 6], [3, 3], [7, 5], [2, 5]];
+  const POLY = [[1, 1], [8, 1], [8, 6], [5, 4], [3, 7], [1, 5]];
+  VCS.tqb = { bin, pop, lowbit, isPow2, single, submasks, gray, fromGray, subsets, PERM, naive, prefixFn, kmp, rk, zArr, zSearch, TEXT, PAT, code, gcd, egcd, inv, powmod, sieve, factor, millerRabin, powBig, crt, DATA, fenBuild, fenCover, fenSum, fenAdd, inversions, sparse, rmq, cross, orient, intersect, area2, inPoly, hull, PTS, POLY };
+})();

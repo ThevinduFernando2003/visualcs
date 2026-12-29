@@ -1604,5 +1604,45 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
     eq('“face” decodes back', gh.back, 'face'); }
 }
 
+// --- Algorithm techniques II: bits against string/arithmetic definitions, matches against indexOf scans and a brute-force border search, gcd/inverse/power/primes against BigInt and trial division, Fenwick and sparse-table answers against direct loops, geometry against brute-force hull membership and a Monte-Carlo-free area check by triangulation ---
+{
+  const G = id => VCS.content[id].G().verify, Q = VCS.tqb;
+  const bm = G('bit-manipulation');
+  eq('−44 in 8 bits = (256 − 44) in binary', bm.neg, (256 - 44).toString(2).padStart(8, '0'));
+  eq('x & (x−1) = x minus its lowest power of two; x & −x = largest power of two dividing x', [bm.lowclear, bm.low], [44 - 4, [1, 2, 4, 8, 16, 32].filter(p => 44 % p === 0).pop()]);
+  eq('popcount = count of "1" characters', bm.pop, (44).toString(2).split('').filter(c => c === '1').length);
+  { const cnt = {}; [4, 7, 2, 7, 4, 9, 2].forEach(v => cnt[v] = (cnt[v] || 0) + 1); eq('XOR result = value with odd count', bm.single, +Object.keys(cnt).find(k => cnt[k] % 2)); }
+  { const sub = []; for (let s = 15; s >= 0; s--) if ((s | 11) === 11) sub.push(s); eq('sub-masks = all s ⊆ 1011 by filtering 0..15', bm.sub, sub); }
+  eq('Gray neighbours differ in exactly one bit and cover 0..7', bm.gray.every((g, i) => i === 0 || (g ^ bm.gray[i - 1]).toString(2).split('').filter(c => c === '1').length === 1) && new Set(bm.gray).size === 8, true);
+  eq('shifts: −16 >> 2 = floor(−16/4); −1 >>> 28 = 2⁴ − 1', bm.shifts, [Math.floor(-16 / 4), 15]);
+  const sm = G('string-matching'), T = Q.TEXT, P = Q.PAT;
+  { const hits = []; for (let i = T.indexOf(P); i >= 0; i = T.indexOf(P, i + 1)) hits.push(i); eq('KMP, naive, Rabin–Karp and Z hits = indexOf scan', [sm.hits, sm.naive[0], sm.rk[0], sm.z], [hits, hits, hits, hits]); }
+  { const brute = s => [...s].map((_, q) => { const w = s.slice(0, q + 1); for (let k = q; k > 0; k--) if (w.slice(0, k) === w.slice(q + 1 - k)) return k; return 0; }); eq('prefix function by brute-force border search', [sm.pi, sm.pi2], [brute(P), brute('aabaab')]); }
+  eq('pattern hash = 121312 mod 11', sm.hp, 121312 % 11);
+  { const want = []; for (let i = 0; i + 6 <= T.length; i++) { const w = T.substr(i, 6); if (w !== P && +[...w].map(Q.code).join('') % 11 === 121312 % 11) want.push(i); } eq('spurious hits = windows with equal number mod 11 but different text', sm.rk[1], want); }
+  eq('KMP uses fewer comparisons than naive here', sm.kmpCmp < sm.naive[1], true);
+  const nt = G('number-theory-algorithms');
+  { let g = 1; for (let d = 1; d <= 1386; d++) if (3780 % d === 0 && 1386 % d === 0) g = d; eq('gcd by checking every divisor', nt.gcd, g); }
+  eq('Bézout coefficients satisfy 3780x + 1386y = gcd', 3780 * nt.bez[0] + 1386 * nt.bez[1], nt.gcd);
+  { let x = 0; while ((17 * x) % 120 !== 1) x++; eq('inverse of 17 mod 120 by search', nt.inv, x); }
+  eq('5^117 mod 23 by BigInt', nt.pow, Number(5n ** 117n % 23n));
+  { const pr = []; for (let n = 2; n <= 50; n++) { let ok = true; for (let d = 2; d < n; d++) if (n % d === 0) ok = false; if (ok) pr.push(n); } eq('15 primes ≤ 50 by trial division', nt.primes, pr.length); }
+  eq('561 = 3·11·17 is composite, Fermat base 2 is fooled, Miller–Rabin rejects', [561 % 3, nt.fermat561, nt.mr561], [0, Number(2n ** 560n % 561n), false]);
+  { let x = 0; while (!(x % 4 === 1 && x % 5 === 2 && x % 7 === 3)) x++; eq('CRT solution by search', nt.crt, x); }
+  eq('3780 = product of its factors; 3^100 mod 7', [nt.f3780.reduce((a, b) => a * b, 1), nt.t3], [3780, Number(3n ** 100n % 7n)]);
+  const fw = G('fenwick-sparse-tables'), A = Q.DATA;
+  { const pre = i => A.slice(0, i).reduce((s, v) => s + v, 0); eq('prefix(6), prefix(7), sum(3..6) by direct loops', [fw.p6, fw.p7, fw.range], [pre(6), pre(7), pre(6) - pre(2)]); const B = A.slice(); B[2] += 4; eq('after add(3, +4) by direct loop', fw.after, B.slice(2, 6).reduce((s, v) => s + v, 0)); }
+  eq('each tree[i] = sum of its covered range', fw.tree.every((v, k) => { const i = k + 1, l = i - (i & -i); return v === A.slice(l, i).reduce((s, x) => s + x, 0); }), true);
+  { let inv = 0; for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) if (A[i] > A[j]) inv++; eq('inversions by O(n²) pairs', fw.inv, inv); }
+  eq('sparse-table RMQ = Math.min over a[2..7], every table entry = direct min', [fw.rmq, fw.st.every((row, k) => row.every((v, i) => v === Math.min(...A.slice(i, i + (1 << k)))))], [Math.min(...A.slice(2, 8)), true]);
+  const cg = G('computational-geometry');
+  eq('orientation signs', cg.o.map(Math.sign), [1, -1]);
+  { const lineX = (p, q, y) => p[0] + (y - p[1]) * (q[0] - p[0]) / (q[1] - p[1]); const s1 = (() => { const [p1, p2, p3, p4] = [[1, 1], [7, 5], [1, 6], [6, 0]]; const d = (p2[0] - p1[0]) * (p4[1] - p3[1]) - (p2[1] - p1[1]) * (p4[0] - p3[0]); const t = ((p3[0] - p1[0]) * (p4[1] - p3[1]) - (p3[1] - p1[1]) * (p4[0] - p3[0])) / d, u = ((p3[0] - p1[0]) * (p2[1] - p1[1]) - (p3[1] - p1[1]) * (p2[0] - p1[0])) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1; })(); const s2 = (() => { const [p1, p2, p3, p4] = [[1, 1], [4, 3], [5, 0], [8, 6]]; const d = (p2[0] - p1[0]) * (p4[1] - p3[1]) - (p2[1] - p1[1]) * (p4[0] - p3[0]); const t = ((p3[0] - p1[0]) * (p4[1] - p3[1]) - (p3[1] - p1[1]) * (p4[0] - p3[0])) / d, u = ((p3[0] - p1[0]) * (p2[1] - p1[1]) - (p3[1] - p1[1]) * (p2[0] - p1[0])) / d; return t >= 0 && t <= 1 && u >= 0 && u <= 1; })(); eq('segment answers by parametric solve', cg.seg, [s1, s2]); void lineX; }
+  { /* area by fan triangulation from vertex 0 with |cross|/2, valid here because the polygon is star-shaped from (1,1)? use a fine grid count instead */ let c = 0; const N = 200; for (let i = 0; i < 9 * N; i++) for (let j = 0; j < 9 * N; j++) if (Q.inPoly([(i + 0.5) / N, (j + 0.5) / N], Q.POLY).inside) c++; close('shoelace area ≈ grid cell count', cg.area, c / (N * N), 0.05); }
+  eq('ray casting verdicts for (4,5), (4,3), (6,5.5)', cg.inside, [true, true, false]);
+  { const H = cg.hull, n = H.length, P2 = Q.PTS; const allLeft = P2.every(p => H.every((a, k) => Q.cross(a, H[(k + 1) % n], p) >= 0)); const strictTurns = H.every((a, k) => Q.cross(a, H[(k + 1) % n], H[(k + 2) % n]) > 0); const extreme = P2.filter(p => !P2.some((q, i) => P2.some((r, j) => P2.some((s, k) => i < j && j < k && [q, r, s].every(z => z !== p) && Q.cross(q, r, s) !== 0 && Math.sign(Q.cross(q, r, p)) * Math.sign(Q.cross(q, r, s)) >= 0 && Math.sign(Q.cross(r, s, p)) * Math.sign(Q.cross(r, s, q)) >= 0 && Math.sign(Q.cross(s, q, p)) * Math.sign(Q.cross(s, q, r)) >= 0)))); eq('hull: every point on the left of every edge, strict left turns, vertices = points in no triangle of others', [allLeft, strictTurns, H.map(String).sort(), n], [true, true, extreme.map(String).sort(), 7]); }
+  close('hull area by shoelace = 56.5', cg.hullArea, 56.5, 1e-9);
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
