@@ -92,7 +92,7 @@
       defs: [['Go-Back-N', `Resend the lost frame ${kw('and all after it')}.`], ['Selective repeat', `Resend ${kw('only the lost frame')}.`], ['Utilisation', `${kw('U = W/(1+2a)')}.`]],
       two: [['Advantage of GBN over SR?', '<p>No receiver buffer, simpler.</p>'], ['Advantage of SR over GBN?', '<p>Less retransmission.</p>'], ['Why must SR have W ≤ 2ᵏ⁻¹?', '<p>Old/new frames would share numbers.</p>']],
       five: [['Illustrate a sliding window with a circular buffer.', '<p>Sequence circle with send/ack pointers.</p>'], ['Describe three TCP improvements over generic ARQ.', '<p>Adaptive RTO, fast retransmit, advertised window.</p>']],
-      ten: [['Compare stop-and-wait, GBN and SR with a loss scenario and discuss their suitability for data link and transport layers.', '<p>Full answer.</p>']],
+      ten: [['Compare stop-and-wait, GBN and SR with a loss scenario and discuss their suitability for data link and transport layers.', '']],
       numerical: [['Sends for GBN in the example?', '<div class="calc"><span class="hl">8</span></div>'], ['Stop-and-wait U for a = 3?', '<div class="calc"><span class="hl">1/7 ≈ 0.143</span></div>'], ['GBN max W with 3 bits?', '<div class="calc"><span class="hl">7</span></div>']],
       marks: '<ul class="mb-0"><li>Schemes: 4.</li><li>Trace: 3.</li><li>TCP: 3.</li></ul>',
       keywords: ['ARQ', 'stop-and-wait', 'sliding window', 'Go-Back-N', 'selective repeat', 'cumulative ACK', 'timeout', 'sequence number', 'utilisation', 'fast retransmit', 'SACK', 'flow control']

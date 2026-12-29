@@ -91,7 +91,7 @@
       defs: [['Collaborative filtering', `Recommends using ${kw('other users’ ratings')}, not item content.`], ['Pearson similarity', `Correlation of ${kw('mean-centred')} co-ratings.`], ['Cold start', `No ${kw('history')} for a new user or item.`]],
       two: [['Why prefer Pearson to cosine for users?', '<p>Removes rating-scale bias.</p>'], ['Why is item-based CF popular in shops?', '<p>Stable, precomputable.</p>'], ['How to handle cold start?', '<p>Popularity, content, onboarding.</p>']],
       five: [['Compute a user-based CF prediction.', '<p>Similarities, neighbours, formula.</p>'], ['Compare user- and item-based CF.', '<p>Table.</p>']],
-      ten: [['Explain neighbourhood collaborative filtering with similarity measures, prediction formulas, a worked example and limitations.', '<p>Full answer.</p>']],
+      ten: [['Explain neighbourhood collaborative filtering with similarity measures, prediction formulas, a worked example and limitations.', '']],
       numerical: [['Pearson of (5, 3, 1) and (4, 3, 2)?', '<div class="calc"><span class="hl">1</span></div>'], ['Mean of ratings 5, 2, 1?', '<div class="calc"><span class="hl">2.67</span></div>'], ['Density of a 6 × 6 matrix with 27 ratings?', '<div class="calc"><span class="hl">75 %</span></div>']],
       marks: '<ul class="mb-0"><li>Similarity: 3.</li><li>Prediction: 4.</li><li>Issues: 3.</li></ul>',
       keywords: ['collaborative filtering', 'rating matrix', 'sparsity', 'cosine', 'Pearson', 'mean-centring', 'neighbourhood', 'top-k', 'user-based', 'item-based', 'adjusted cosine', 'cold start', 'popularity bias', 'implicit feedback', 'recommendation']

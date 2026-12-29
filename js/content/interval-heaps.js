@@ -91,7 +91,7 @@
       defs: [['Interval heap', `Complete tree of ${kw('nested intervals')}.`], ['DEPQ', `Supports ${kw('min and max')} operations.`], ['Containment', `Child interval lies ${kw('inside')} parent’s.`]],
       two: [['Where are the min and max?', '<p>Root left and right ends.</p>'], ['How does insert choose a side?', '<p>Compare with parent ends.</p>'], ['Why swap during delete-min?', '<p>Keep a ≤ b in the node.</p>']],
       five: [['Insert given keys into an interval heap, showing each step.', '<p>Bubble up the correct side.</p>'], ['Delete-min from the result, showing each step.', '<p>Trickle down with swaps.</p>']],
-      ten: [['Define DEPQs and interval heaps, and describe insert, delete-min and delete-max with an example and complexities.', '<p>Full answer.</p>']],
+      ten: [['Define DEPQs and interval heaps, and describe insert, delete-min and delete-max with an example and complexities.', '']],
       numerical: [['Nodes for 12 elements?', '<div class="calc"><span class="hl">6</span></div>'], ['Root after inserting 1 here?', '<div class="calc"><span class="hl">[1, 30]</span></div>'], ['Root after delete-max here?', '<div class="calc"><span class="hl">[2, 27]</span></div>']],
       marks: '<ul class="mb-0"><li>Inserts: 4.</li><li>Delete-min: 4.</li><li>Final heap: 2.</li></ul>',
       keywords: ['double-ended priority queue', 'DEPQ', 'interval heap', 'complete binary tree', 'interval [a,b]', 'containment', 'left ends min heap', 'right ends max heap', 'insert', 'bubble up', 'delete-min', 'delete-max', 'trickle down', 'swap', 'min-max heap']

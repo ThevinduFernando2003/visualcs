@@ -91,7 +91,7 @@
       defs: [['FCAPS', `${kw('Fault, Configuration, Accounting, Performance, Security')}.`], ['MIB', `Tree of ${kw('managed objects')}.`], ['RSSI', `${kw('Signal strength')} → distance.`]],
       two: [['Name the SNMP roles.', '<p>Managing entity, managed entity/agent, MIB.</p>'], ['Why are SNMP traps unreliable?', '<p>UDP, unacknowledged.</p>'], ['QoS for interactive audio?', '<p>Low delay and jitter.</p>']],
       five: [['What issues does an SNMP-only tool face under the FCAPS model?', '<p>Gaps per area.</p>'], ['BLE or Zigbee for an industrial IoT application?', '<p>Compare range, mesh, power, rate.</p>']],
-      ten: [['Compare SNMP with the OSI management model, recommend a wireless technology for a scenario, and design a simple device protocol using RSSI.', '<p>Full answer.</p>']],
+      ten: [['Compare SNMP with the OSI management model, recommend a wireless technology for a scenario, and design a simple device protocol using RSSI.', '']],
       numerical: [['RSSI −79, P₀ −59, n 2 → d?', '<div class="calc"><span class="hl">10 m</span></div>'], ['Same with n = 3?', '<div class="calc"><span class="hl">4.6 m</span></div>'], ['FCAPS areas?', '<div class="calc"><span class="hl">5</span></div>']],
       marks: '<ul class="mb-0"><li>FCAPS: 5.</li><li>Wireless: 5.</li></ul>',
       keywords: ['FCAPS', 'fault', 'configuration', 'accounting', 'performance', 'security', 'SNMP', 'MIB', 'agent', 'trap', 'QoS', 'jitter', 'BLE', 'Zigbee', 'NFC', 'RSSI']

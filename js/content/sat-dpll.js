@@ -91,7 +91,7 @@
       defs: [['SAT', `Is a ${kw('CNF formula')} ${kw('satisfiable')}?`], ['Unit propagation', `A clause with ${kw('one free literal')} forces it.`], ['Cook–Levin', `${kw('SAT is NP-complete')}.`]],
       two: [['Why is SAT in NP?', '<p>Check an assignment clause by clause.</p>'], ['Convert (a ∨ b ∨ c ∨ d) to 3-CNF.', '<p>(a ∨ b ∨ y)(¬y ∨ c ∨ d).</p>'], ['Why is 2-SAT easier?', '<p>Clauses are implications; SCCs decide it in linear time.</p>']],
       five: [['Run DPLL on the worked formula, showing propagation and backtracking.', '<p>Trace in G.</p>'], ['Outline the proof of the Cook–Levin theorem.', '<p>Tableau variables and clauses.</p>']],
-      ten: [['Explain SAT, its NP-completeness, the reduction to 3-SAT, the DPLL algorithm and the phase transition.', '<p>Full answer.</p>']],
+      ten: [['Explain SAT, its NP-completeness, the reduction to 3-SAT, the DPLL algorithm and the phase transition.', '']],
       numerical: [['Assignments for 30 variables?', '<div class="calc"><span class="hl">2³⁰ ≈ 1.07 × 10⁹</span></div>'], ['Clauses from a 6-literal clause?', '<div class="calc"><span class="hl">4</span></div>'], ['Clauses at the threshold for n = 100?', '<div class="calc"><span class="hl">≈ 427</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 3.</li><li>Algorithm trace: 4.</li><li>Complexity: 3.</li></ul>',
       keywords: ['SAT', 'CNF', 'clause', 'literal', '3-SAT', '2-SAT', 'Cook–Levin', 'tableau', 'DPLL', 'unit propagation', 'pure literal', 'backtracking', 'CDCL', 'clause learning', 'phase transition']

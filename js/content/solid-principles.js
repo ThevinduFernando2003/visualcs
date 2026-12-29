@@ -92,7 +92,7 @@
       defs: [['SRP', `A class should have ${kw('one reason to change')}.`], ['LSP', `Subtypes must be ${kw('substitutable')} for their base types.`], ['DIP', `High-level modules depend on ${kw('abstractions')}, not details.`]],
       two: [['Why does Square break LSP?', '<p>setWidth/setHeight contract.</p>'], ['What does LCOM4 = 3 suggest?', '<p>Three responsibilities: split.</p>'], ['OCP trade-off?', '<p>New types easy, new operations harder.</p>']],
       five: [['Explain each SOLID principle with an example.', '<p>Five examples.</p>'], ['Refactor a god class using cohesion.', '<p>Groups → classes.</p>']],
-      ten: [['Discuss SOLID with metrics that detect violations, refactorings that fix them, and the risks of over-applying them.', '<p>Full answer.</p>']],
+      ten: [['Discuss SOLID with metrics that detect violations, refactorings that fix them, and the risks of over-applying them.', '']],
       numerical: [['I with Ca = 2, Ce = 0?', '<div class="calc"><span class="hl">0</span></div>'], ['D for A = 0, I = 0?', '<div class="calc"><span class="hl">1</span></div>'], ['Stubs with 4-method interface and a 1-method client?', '<div class="calc"><span class="hl">3</span></div>']],
       marks: '<ul class="mb-0"><li>Principles: 5.</li><li>Examples/metrics: 3.</li><li>Trade-offs: 2.</li></ul>',
       keywords: ['SOLID', 'single responsibility', 'cohesion', 'LCOM4', 'open–closed', 'polymorphism', 'Liskov substitution', 'contract', 'interface segregation', 'role interface', 'dependency inversion', 'dependency injection', 'instability', 'abstractness', 'main sequence']

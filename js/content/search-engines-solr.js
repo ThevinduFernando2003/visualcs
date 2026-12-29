@@ -93,7 +93,7 @@
       defs: [['Inverted index', `Term → ${kw('postings')} of documents.`], ['fq', `A cached ${kw('filter')} that does not affect score.`], ['Facet', `Count of matches per ${kw('field value')}.`]],
       two: [['Why use the same analyser at index and query time?', '<p>So query terms match index terms.</p>'], ['Difference between q and fq?', '<p>q is scored; fq filters and is cached.</p>'], ['How is the global top k found across shards?', '<p>Merge each shard’s local top k.</p>']],
       five: [['Compute BM25 for “android engineer” over the six titles.', '<p>#1, #2 0.934; #4 0.693; …</p>'], ['Write a Solr request for page 2 of Colombo jobs sorted by rating.', '<p>q=…&fq=city:Colombo&sort=rating desc&start=10&rows=10.</p>']],
-      ten: [['Explain how Solr indexes and searches documents, with analysis, BM25, filters, facets and sharding.', '<p>Full answer.</p>']],
+      ten: [['Explain how Solr indexes and searches documents, with analysis, BM25, filters, facets and sharding.', '']],
       numerical: [['idf for df = 3, N = 6?', '<div class="calc"><span class="hl">0.6931</span></div>'], ['start for page 3, rows 10?', '<div class="calc"><span class="hl">20</span></div>'], ['Colombo facet count?', '<div class="calc"><span class="hl">3</span></div>']],
       marks: '<ul class="mb-0"><li>Analysis and index: 3.</li><li>BM25: 3.</li><li>Params, facets, shards: 4.</li></ul>',
       keywords: ['document', 'field', 'schema', 'analyser', 'tokenizer', 'filter', 'stemming', 'inverted index', 'postings', 'BM25', 'idf', 'k1', 'b', 'q', 'fq', 'filter cache', 'sort', 'start', 'rows', 'fl', 'facet', 'SolrCloud', 'shard', 'replica', 'ZooKeeper', 'top-k merge']

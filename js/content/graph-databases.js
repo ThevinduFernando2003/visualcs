@@ -90,7 +90,7 @@
       defs: [['Property graph', `Nodes and ${kw('relationships')} with properties.`], ['Index-free adjacency', `Nodes point ${kw('directly')} to neighbours.`], ['Cypher', `Declarative ${kw('pattern')} query language.`]],
       two: [['Why are graph hops cheaper than joins?', '<p>Pointer follow vs log-n index probe per row.</p>'], ['Write a Cypher pattern for friends of friends.', '<p>MATCH (a)-[:FRIEND]-()-[:FRIEND]-(f) RETURN f.</p>'], ['When is a graph DB a poor fit?', '<p>Bulk aggregates over all rows.</p>']],
       five: [['Compute reach and cost of 3 hops with fan-out 50 in 1 M rows.', '<p>127 550 edges vs ≈ 2.5 M probes.</p>'], ['Recommend friends for Ana in the given graph.', '<p>Eli (2), Dara (1), Fay (1).</p>']],
-      ten: [['Explain the property graph model, Cypher and index-free adjacency, and compare graph and relational databases for connected queries.', '<p>Full answer.</p>']],
+      ten: [['Explain the property graph model, Cypher and index-free adjacency, and compare graph and relational databases for connected queries.', '']],
       numerical: [['50³?', '<div class="calc"><span class="hl">125 000</span></div>'], ['log₂(10⁶)?', '<div class="calc"><span class="hl">≈ 19.9</span></div>'], ['Mutual friends of Ana and Eli?', '<div class="calc"><span class="hl">2</span></div>']],
       marks: '<ul class="mb-0"><li>Model and Cypher: 3.</li><li>Adjacency vs joins: 4.</li><li>Use cases: 3.</li></ul>',
       keywords: ['property graph', 'node', 'relationship', 'label', 'property', 'Cypher', 'MATCH', 'pattern', 'traversal', 'BFS', 'k-hop', 'index-free adjacency', 'join', 'friends of friends', 'mutual friends', 'supernode', 'Neo4j', 'SPARQL']

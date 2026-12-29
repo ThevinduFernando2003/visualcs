@@ -91,7 +91,7 @@
       defs: [['Reduction', `Poly-time f with ${kw('x ∈ A ⇔ f(x) ∈ B')}.`], ['Independent set', `Vertices with ${kw('no edges')} between them.`], ['Vertex cover', `Vertices ${kw('touching every edge')}.`]],
       two: [['Why reduce from the known problem?', '<p>Hardness flows from A to B.</p>'], ['Relate IS and VC.', '<p>S independent ⇔ V \\ S cover.</p>'], ['Relate IS and Clique.', '<p>IS in G ⇔ clique in Ḡ.</p>']],
       five: [['Reduce 3-SAT to Independent Set and prove correctness.', '<p>Gadgets; both directions.</p>'], ['Prove Vertex Cover is NP-complete.', '<p>Verifier + IS ≤p VC.</p>']],
-      ten: [['Explain polynomial reductions and prove Independent Set, Vertex Cover and Clique NP-complete from 3-SAT.', '<p>Full answer.</p>']],
+      ten: [['Explain polynomial reductions and prove Independent Set, Vertex Cover and Clique NP-complete from 3-SAT.', '']],
       numerical: [['Vertices for 7 clauses?', '<div class="calc"><span class="hl">21</span></div>'], ['VC size from IS of 4 in 12 vertices?', '<div class="calc"><span class="hl">8</span></div>'], ['Triangle edges for k clauses?', '<div class="calc"><span class="hl">3k</span></div>']],
       marks: '<ul class="mb-0"><li>Construction: 3.</li><li>Both directions: 4.</li><li>Polynomial time + NP membership: 3.</li></ul>',
       keywords: ['reduction', '≤p', 'gadget', '3-SAT', 'independent set', 'vertex cover', 'clique', 'complement graph', 'clause triangle', 'conflict edge', 'both directions', 'polynomial time', 'NP membership', 'Karp', 'transitivity']

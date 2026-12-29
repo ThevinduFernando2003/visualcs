@@ -67,7 +67,7 @@
   VCS.defineTopic('nanoprocessor', {
     tagline: 'Eight 4-bit registers, an add/sub unit, a 3-bit program counter, an 8-word ROM and four instructions — small enough to understand completely, complete enough to <b>run real programs</b>.',
     A: {
-      what: 'The nanoprocessor is a minimal 4-bit CPU built from the blocks of a digital-design course: a program counter (D flip-flops), a 3-bit adder to increment it, a program ROM, an instruction decoder, a register bank, multiplexers that route registers to an add/subtract unit, and jump logic. It executes MOVI, ADD, NEG and JZR.',
+      what: 'The nanoprocessor is a minimal 4-bit CPU built from the blocks of digital design: a program counter (D flip-flops), a 3-bit adder to increment it, a program ROM, an instruction decoder, a register bank, multiplexers that route registers to an add/subtract unit, and jump logic. It executes MOVI, ADD, NEG and JZR.',
       why: 'Building a processor from gates shows that “a computer” is only combinational logic between registers, sequenced by a clock — the fetch–decode–execute cycle made physical.',
       problem: 'Combining adders, multiplexers, decoders and flip-flops so that a stored list of bit patterns controls what the hardware does each cycle.',
       where: 'Microcontrollers, the control units of every CPU, soft-core processors on FPGAs (MicroBlaze, RISC-V cores) — and the classic nanoprocessor design competition lab.',

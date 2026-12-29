@@ -91,7 +91,7 @@
       defs: [['Fuzzy set', `Elements belong ${kw('to a degree')} in [0,1].`], ['α-cut', `Crisp set of x with ${kw('μ(x) ≥ α')}.`], ['Core', `Elements with ${kw('μ = 1')}.`]],
       two: [['Contrast crisp and fuzzy sets.', '<p>0/1 vs degree; sharp vs gradual.</p>'], ['What is a normal fuzzy set?', '<p>Height 1.</p>'], ['Define the “very” hedge.', '<p>μ².</p>']],
       five: [['Find support, core, height, cardinality and the 0.5-cut of a given discrete set.', '<p>Worked in G.</p>'], ['Sketch triangular and trapezoidal MFs and give formulas.', '<p>tri/trap.</p>']],
-      ten: [['Explain fuzzy sets, membership functions, α-cuts, convexity and hedges with a worked example.', '<p>Full answer.</p>']],
+      ten: [['Explain fuzzy sets, membership functions, α-cuts, convexity and hedges with a worked example.', '']],
       numerical: [['tri(15,25,35)(22)?', '<div class="calc"><span class="hl">0.7</span></div>'], ['|warm|?', '<div class="calc"><span class="hl">2.6</span></div>'], ['very warm(20)?', '<div class="calc"><span class="hl">0.49</span></div>']],
       marks: '<ul class="mb-0"><li>Definition: 2.</li><li>Features: 4.</li><li>α-cut/hedge: 4.</li></ul>',
       keywords: ['fuzzy set', 'membership function', 'degree', 'triangular', 'trapezoidal', 'Gaussian', 'support', 'core', 'height', 'normal', 'cardinality', 'α-cut', 'convex', 'fuzzy number', 'hedge']

@@ -111,7 +111,7 @@
       defs: [['Triangle', `Three nodes ${kw('all mutually connected')}.`], ['Global clustering coefficient', `${kw('Closed triplets')} ÷ ${kw('all triplets')}.`], ['Local clustering coefficient', `${kw('2eᵢ / (kᵢ(kᵢ − 1))')} for an undirected node i.`]],
       two: [['Why divide trace(A³) by 6?', '<p>3 vertices × 2 directions per triangle.</p>'], ['Wedge vs triangle?', '<p>Two edges vs three.</p>'], ['C of a random graph?', '<p>≈ p.</p>']],
       five: [['Compute C and local coefficients for a 5-node graph.', '<p>Triplets, closed, ratio.</p>'], ['Compare counting algorithms.', '<p>Matrix, node iterator, forward.</p>']],
-      ten: [['Discuss triangle counting and clustering coefficients with algorithms and applications.', '<p>Full answer.</p>']],
+      ten: [['Discuss triangle counting and clustering coefficients with algorithms and applications.', '']],
       numerical: [['Triplets centred at a node of degree 4?', '<div class="calc">4·3/2 = <span class="hl">6</span></div>'], ['5 triangles, 4 open triplets: C?', '<div class="calc">15/19 = <span class="hl">0.79</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 3.</li><li>Coefficients: 4.</li><li>Algorithms: 3.</li></ul>',
       keywords: ['triangle', 'wedge', 'open triplet', 'closed triplet', 'triplet', 'global clustering coefficient', 'transitivity', 'local clustering coefficient', 'trace(A³)/6', 'node iterator', 'forward algorithm', 'degree ordering', 'triadic closure', 'community']

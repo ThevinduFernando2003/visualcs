@@ -91,7 +91,7 @@
       defs: [['Fault', `A ${kw('static defect')} in the software.`], ['Error', `An ${kw('incorrect internal state')}.`], ['Failure', `${kw('Incorrect external behaviour')} w.r.t. requirements.`]],
       two: [['State the four RIPR conditions.', '<p>Reach, infect, propagate, reveal.</p>'], ['Distinguish verification and validation.', '<p>Built right vs right thing.</p>'], ['Why can testing not show the absence of faults?', '<p>Input space is effectively infinite.</p>']],
       five: [['For numZero with i = 1, give a test with an error but no failure and one with a failure.', '<p>[2, 7, 0]; [0, 2, 7].</p>'], ['Describe test process maturity levels 0–4.', '<p>Debugging → correctness → failures → risk → discipline.</p>']],
-      ten: [['Explain faults, errors and failures with the RIPR model, and discuss why early, criteria-based testing matters.', '<p>Full answer.</p>']],
+      ten: [['Explain faults, errors and failures with the RIPR model, and discuss why early, criteria-based testing matters.', '']],
       numerical: [['2⁹⁶?', '<div class="calc"><span class="hl">≈ 7.9 × 10²⁸</span></div>'], ['numZero([0, 0, 5]) actual?', '<div class="calc"><span class="hl">1</span></div>'], ['numZero([2, 7, 0]) actual?', '<div class="calc"><span class="hl">1 (correct)</span></div>']],
       marks: '<ul class="mb-0"><li>Terms: 3.</li><li>RIPR with example: 4.</li><li>Maturity, V&amp;V, cost: 3.</li></ul>',
       keywords: ['fault', 'error', 'failure', 'debugging', 'RIPR', 'reachability', 'infection', 'propagation', 'revealability', 'test oracle', 'verification', 'validation', 'maturity level', 'input space', 'unit testing', 'integration testing', 'system testing', 'acceptance testing']

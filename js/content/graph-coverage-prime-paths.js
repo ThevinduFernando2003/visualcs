@@ -94,7 +94,7 @@
       defs: [['Simple path', `A path with ${kw('no repeated node')} (except first = last).`], ['Prime path', `A simple path ${kw('not a proper subpath')} of another simple path.`], ['Sidetrip', `Tour where ${kw('edges of q')} appear in order.`]],
       two: [['Why is complete path coverage infeasible?', '<p>Loops give infinitely many paths.</p>'], ['Why does PPC not subsume EPC?', '<p>Self-loops: [n, n, m] is not prime.</p>'], ['Distinguish sidetrip and detour.', '<p>Return to same node vs rejoin later.</p>']],
       five: [['List the prime paths of G.', '<p>Nine, including two round trips.</p>'], ['List the edge-pair TR for indexOf and give tests.', '<p>Six pairs; three test paths.</p>']],
-      ten: [['Explain graph coverage criteria, prime paths and touring, with the subsumption hierarchy.', '<p>Full answer.</p>']],
+      ten: [['Explain graph coverage criteria, prime paths and touring, with the subsumption hierarchy.', '']],
       numerical: [['Prime paths of G?', '<div class="calc"><span class="hl">9</span></div>'], ['Simple paths of G?', '<div class="calc"><span class="hl">38</span></div>'], ['indexOf edge pairs?', '<div class="calc"><span class="hl">6</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 3.</li><li>Prime paths and EPC: 4.</li><li>Touring and hierarchy: 3.</li></ul>',
       keywords: ['test path', 'node coverage', 'edge coverage', 'edge-pair coverage', 'simple path', 'prime path', 'prime path coverage', 'round trip', 'complete path coverage', 'specified path coverage', 'tour', 'sidetrip', 'detour', 'best effort touring', 'infeasible', 'subsumption']

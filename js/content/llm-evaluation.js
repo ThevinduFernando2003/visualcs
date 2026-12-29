@@ -93,7 +93,7 @@
       defs: [['Golden set', `A ${kw('fixed, categorised')} set of inputs with references.`], ['LLM-as-judge', `Using a model to ${kw('score or compare')} outputs.`], ['Cohen’s κ', `Agreement ${kw('corrected for chance')}.`]],
       two: [['Why swap answer order for a pairwise judge?', '<p>Cancel position bias.</p>'], ['Why is exact match not enough?', '<p>Misses paraphrase, units.</p>'], ['Why report per-category results?', '<p>Averages hide regressions.</p>']],
       five: [['Compute κ from an agreement table.', '<p>p_o, p_e.</p>'], ['Explain a paired bootstrap.', '<p>Resample items.</p>']],
-      ten: [['Design an evaluation process for an LLM application: data, metrics, judge validation, bias control, statistics and release gates.', '<p>Full answer.</p>']],
+      ten: [['Design an evaluation process for an LLM application: data, metrics, judge validation, bias control, statistics and release gates.', '']],
       numerical: [['p_o = 0.875, p_e = 0.665: κ?', '<div class="calc"><span class="hl">0.63</span></div>'], ['Output “a red car”, reference “red car”: EM after removing articles?', '<div class="calc"><span class="hl">1</span></div>'], ['Pass rate 80 %, detect 10 points: n per version?', '<div class="calc"><span class="hl">252</span></div>']],
       marks: '<ul class="mb-0"><li>Data and metrics: 3.</li><li>Judge validation and bias: 4.</li><li>Statistics and gates: 3.</li></ul>',
       keywords: ['golden set', 'reference answer', 'exact match', 'normalisation', 'token F1', 'LLM-as-judge', 'rubric', 'human labels', 'Cohen’s kappa', 'position bias', 'verbosity bias', 'pairwise', 'bootstrap', 'confidence interval', 'regression gate']

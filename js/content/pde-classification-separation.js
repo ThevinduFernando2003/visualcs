@@ -91,7 +91,7 @@
       defs: [['Parabolic PDE', `${kw('B² − 4AC = 0')}, e.g. the heat equation.`], ['Separation of variables', `Assume ${kw('u = X(x)T(t)')} to split into ODEs.`], ['Eigenvalue', `A ${kw('λ')} for which X″ + λX = 0 has a non-zero solution meeting the BCs.`]],
       two: [['Classify u_xx − 4u_yy = 0.', '<p>0 + 16 &gt; 0: hyperbolic.</p>'], ['Why must T′/(αT) and X″/X equal a constant?', '<p>One depends only on t, the other only on x.</p>'], ['Why do even modes vanish for the tent?', '<p>Symmetry about x = ½.</p>']],
       five: [['Classify the three prototype PDEs and state suitable conditions for each.', '<p>Table above.</p>'], ['Solve the heat equation on (0, L) with zero ends by separation.', '<p>Steps 1–5.</p>']],
-      ten: [['Explain the classification of second-order PDEs and solve the heat equation on a rod by separation of variables with a given initial temperature.', '<p>Full answer.</p>']],
+      ten: [['Explain the classification of second-order PDEs and solve the heat equation on a rod by separation of variables with a given initial temperature.', '']],
       numerical: [['Δ for 3u_xx + 2u_xy + u_yy?', '<div class="calc"><span class="hl">4 − 12 = −8: elliptic</span></div>'], ['λ₂ for L = 2?', '<div class="calc"><span class="hl">π² ≈ 9.87</span></div>'], ['b₁ for the tent (height 100)?', '<div class="calc"><span class="hl">≈ 81.06</span></div>']],
       marks: '<ul class="mb-0"><li>Classification: 3.</li><li>Separation and eigenproblem: 4.</li><li>Series and coefficients: 3.</li></ul>',
       keywords: ['order', 'linear', 'superposition', 'discriminant', 'B² − 4AC', 'elliptic', 'parabolic', 'hyperbolic', 'characteristics', 'well-posed', 'separation of variables', 'eigenvalue', 'eigenfunction', 'sine series', 'boundary conditions']

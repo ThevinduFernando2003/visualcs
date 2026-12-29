@@ -103,7 +103,7 @@
       adv: [['Simple model', 'Three understandable factors.'], ['Explains trade-offs', 'Pipelining vs CPI vs clock.'], ['Amdahl guides effort', 'Make the common case fast.'], ['Benchmarks are repeatable', 'Standardised comparisons.']],
       dis: [['Benchmarks may not match your workload', 'Representative?'], ['Vendors tune for benchmarks', 'Benchmark-specific optimisations.'], ['Variability', 'Thermal throttling, background load, turbo.'], ['Single numbers hide detail', 'Mean hides per-program behaviour.']],
       lim: [['Memory/IO bound programs', 'CPU equation alone is incomplete.'], ['Parallel scaling', 'Needs Amdahl/Gustafson and communication costs.'], ['Energy', 'Performance per watt matters for mobile/cloud.']],
-      apps: [['Hardware purchasing', 'Compare laptops/servers.'], ['Cloud sizing', 'Cost per performance.'], ['Compiler evaluation', 'IC/CPI changes.'], ['CPU design', 'Trade-off studies.'], ['Course assignments', 'Benchmarking devices with sysbench, Geekbench, stress-ng.']]
+      apps: [['Hardware purchasing', 'Compare laptops/servers.'], ['Cloud sizing', 'Cost per performance.'], ['Compiler evaluation', 'IC/CPI changes.'], ['CPU design', 'Trade-off studies.'], ['Student projects', 'Benchmarking devices with sysbench, Geekbench, stress-ng.']]
     },
     J: {
       defs: [['CPU time', `${kw('IC × CPI × clock period')}.`], ['Amdahl’s law', `Overall speedup = ${kw('1 / ((1 − f) + f/s)')}; limited by the ${kw('unimproved fraction')}.`], ['Benchmark', `A ${kw('standard workload')} used to compare performance.`]],

@@ -91,7 +91,7 @@
       defs: [['Bloom filter', `${kw('m bits')} and ${kw('k hashes')} for membership.`], ['False positive', `“Maybe” for an ${kw('absent')} key.`], ['Differential file', `Separate file of ${kw('changes')} to a main file.`]],
       two: [['Why no false negatives?', '<p>Bits are only ever set.</p>'], ['Optimal k?', '<p>(m/n) ln 2.</p>'], ['Why use a filter with a differential file?', '<p>Skip diff-file searches for unchanged keys.</p>']],
       five: [['With a clear diagram, explain how a Bloom filter is used with differential files and its advantage over the naive mode.', '<p>Diagram in C; one search for most reads.</p>'], ['Derive the false-positive rate.', '<p>(1 − e^{−kn/m})^k.</p>']],
-      ten: [['Explain Bloom filters: operations, error analysis, design of m and k, variants, and applications.', '<p>Full answer.</p>']],
+      ten: [['Explain Bloom filters: operations, error analysis, design of m and k, variants, and applications.', '']],
       numerical: [['p for m = 1000, n = 100, k = 7?', '<div class="calc"><span class="hl">≈ 0.0082</span></div>'], ['k_opt for m/n = 10?', '<div class="calc"><span class="hl">≈ 6.93</span></div>'], ['Bits for 1 % with 1000 keys?', '<div class="calc"><span class="hl">9586</span></div>']],
       marks: '<ul class="mb-0"><li>Structure: 3.</li><li>Diagram/flow: 4.</li><li>Advantages: 3.</li></ul>',
       keywords: ['Bloom filter', 'bit array', 'hash functions', 'insert', 'query', 'false positive', 'no false negatives', '(1 − e^{−kn/m})^k', 'optimal k', 'bits per key', 'counting Bloom filter', 'differential file', 'main file', 'LSM tree', 'cuckoo filter']

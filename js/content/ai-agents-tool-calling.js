@@ -88,7 +88,7 @@
       defs: [['Tool calling', `The model emits a ${kw('structured request')} that ${kw('your code executes')}.`], ['Agent', `A ${kw('loop')} of model decisions, tool execution and observations.`], ['Prompt injection', `Instructions hidden in ${kw('untrusted content')} that try to steer the model.`]],
       two: [['Who executes a tool call?', '<p>The application, not the model.</p>'], ['Why do long agent runs cost more than linearly?', '<p>Each call resends the growing history.</p>'], ['Why use a calculator tool?', '<p>Exact arithmetic.</p>']],
       five: [['Trace an agent loop for a task.', '<p>Calls, results, answer.</p>'], ['Explain reliability compounding and mitigations.', '<p>pⁿ, retries, short plans.</p>']],
-      ten: [['Explain AI agents with tool calling: schemas, loop, parallel calls, errors, context cost, reliability and safety controls, with an example.', '<p>Full answer.</p>']],
+      ten: [['Explain AI agents with tool calling: schemas, loop, parallel calls, errors, context cost, reliability and safety controls, with an example.', '']],
       numerical: [['0.9 per step, 5 steps?', '<div class="calc"><span class="hl">0.59</span></div>'], ['Same with 1 retry per step?', '<div class="calc">(1 − 0.01)⁵ = <span class="hl">0.951</span></div>'], ['Contexts 100, 150, 200 tokens: total input?', '<div class="calc"><span class="hl">450</span></div>']],
       marks: '<ul class="mb-0"><li>Loop: 4.</li><li>Cost and reliability: 3.</li><li>Safety: 3.</li></ul>',
       keywords: ['tool calling', 'function calling', 'JSON schema', 'agent loop', 'ReAct', 'observation', 'parallel calls', 'error recovery', 'step limit', 'context window', 'tokens', 'reliability', 'retry', 'human approval', 'prompt injection']

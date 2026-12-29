@@ -95,7 +95,7 @@
       defs: [['Matrix factorisation', `Approximate R by ${kw('P Qᵀ')} with k latent factors.`], ['Regularisation', `Penalise ${kw('large factors')} to avoid overfitting.`], ['NDCG', `Ranking metric with ${kw('logarithmic position discount')}.`]],
       two: [['Why include biases?', '<p>Generous users, popular items.</p>'], ['Why not plain SVD on R?', '<p>Missing entries are not zeros.</p>'], ['ALS advantage?', '<p>Closed-form, parallel, implicit data.</p>']],
       five: [['Derive the SGD update for biased MF.', '<p>Gradient of the loss.</p>'], ['Interpret train/test RMSE curves.', '<p>Overfitting, λ, k.</p>']],
-      ten: [['Explain latent-factor recommender models: formulation, training by SGD and ALS, regularisation, evaluation by RMSE and ranking metrics, and cold start.', '<p>Full answer.</p>']],
+      ten: [['Explain latent-factor recommender models: formulation, training by SGD and ALS, regularisation, evaluation by RMSE and ranking metrics, and cold start.', '']],
       numerical: [['P@5 with 2 hits?', '<div class="calc"><span class="hl">0.4</span></div>'], ['Parameters for 1 000 users, 500 items, k = 10 (no biases)?', '<div class="calc"><span class="hl">15 000</span></div>'], ['r̂ with μ = 3.5, bᵤ = 0.2, bᵢ = −0.3, p·q = 0.4?', '<div class="calc"><span class="hl">3.8</span></div>']],
       marks: '<ul class="mb-0"><li>Model/loss: 3.</li><li>Training: 3.</li><li>Evaluation: 4.</li></ul>',
       keywords: ['matrix factorisation', 'latent factors', 'embedding', 'bias', 'SGD', 'ALS', 'ridge regression', 'regularisation', 'overfitting', 'RMSE', 'precision@k', 'recall@k', 'NDCG', 'fold-in', 'implicit feedback']

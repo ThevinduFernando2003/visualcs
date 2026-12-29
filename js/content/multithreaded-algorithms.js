@@ -111,7 +111,7 @@
       defs: [['Work', `Total time on ${kw('one processor')}, T₁.`], ['Span', `Length of the ${kw('critical path')}, T∞.`], ['Determinacy race', `Two ${kw('logically parallel')} accesses to one location, at least one a ${kw('write')}.`]],
       two: [['Work and span laws?', `<p>${kw('T_P ≥ T₁/P')} and ${kw('T_P ≥ T∞')}.</p>`], ['Parallelism?', '<p>T₁/T∞, the maximum speedup.</p>'], ['Greedy bound?', `<p>${kw('T_P ≤ T₁/P + T∞')}.</p>`]],
       five: [['Draw the DAG of P-FIB(4) and find work and span.', '<p>17 and 8.</p>'], ['Explain a determinacy race with an example.', '<p>x = x + 1 in parallel.</p>']],
-      ten: [['Explain the dynamic multithreading model and its performance measures with P-FIB and MAT-VEC.', '<p>Full answer.</p>']],
+      ten: [['Explain the dynamic multithreading model and its performance measures with P-FIB and MAT-VEC.', '']],
       numerical: [['T₁ = 10⁶, T∞ = 10³: parallelism?', '<div class="calc"><span class="hl">1000</span></div>'], ['Same with P = 100: slackness?', '<div class="calc"><span class="hl">10</span></div>']],
       marks: '<ul class="mb-0"><li>Model: 2.</li><li>DAG, work, span: 4.</li><li>Scheduling and races: 4.</li></ul>',
       keywords: ['dynamic multithreading', 'spawn', 'sync', 'parallel for', 'serialisation', 'strand', 'computation DAG', 'work', 'span', 'critical path', 'work law', 'span law', 'speedup', 'parallelism', 'slackness', 'greedy scheduler', 'determinacy race']

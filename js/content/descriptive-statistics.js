@@ -60,7 +60,7 @@
     },
     B: {
       title: 'Describing your class in one paragraph',
-      story: 'Your lecturer asks: “How long do students take to get here?” Reading out all 25 times helps nobody. Instead you sort them, say the middle value (the median), the range in which the middle half lie (the IQR), and point out that a few very long journeys make the mean bigger than the median — the distribution has a long right tail. A histogram and a box plot show all of that at a glance.',
+      story: 'Your team lead asks: “How long do students take to get here?” Reading out all 25 times helps nobody. Instead you sort them, say the middle value (the median), the range in which the middle half lie (the IQR), and point out that a few very long journeys make the mean bigger than the median — the distribution has a long right tail. A histogram and a box plot show all of that at a glance.',
       life: [['📋', 'All 25 answers', 'Raw data.'], ['🔢', 'Sorted list', 'Order statistics.'], ['🎯', 'Middle answer', 'Median.'], ['📦', 'Middle half', 'IQR / box.'], ['🐢', 'Very long journeys', 'Right tail / outliers.']],
       tech: [['Mean', 'Σx / n', 'Sensitive to outliers.'], ['Median', 'Middle of sorted data', 'Robust.'], ['Mode', 'Most frequent', 'Works for nominal.'], ['SD', '√variance', 'Typical distance from the mean.'], ['IQR', 'Q3 − Q1', 'Robust spread.']],
       map: [['“Typical journey”', 'Median', ''], ['“How varied?”', 'IQR or SD', ''], ['“Any extreme ones?”', 'Box-plot outliers', ''], ['“What shape?”', 'Histogram + skew', '']],

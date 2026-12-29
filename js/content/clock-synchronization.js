@@ -93,7 +93,7 @@
       defs: [['Drift rate ρ', `Maximum ${kw('rate of deviation')} of a clock from real time.`], ['Precision', `Clocks within ${kw('π of each other')}.`], ['Offset θ', `Estimated ${kw('difference')} between client and server clocks.`]],
       two: [['Why not set a fast clock back?', `<p>Time would ${kw('go backwards')}, breaking timestamps; slow it instead.</p>`], ['Why does NTP keep the minimum-delay sample?', '<p>Least room for asymmetric delays.</p>'], ['Accuracy vs precision?', '<p>Close to UTC vs close to each other.</p>']],
       five: [['Compute NTP offset and delay for T₁ = 1000, T₂ = 1063, T₃ = 1064, T₄ = 1031.', '<p>θ = 48, δ = 15.</p>'], ['Run Berkeley on 3:00, 3:25, 2:50.', '<p>Average 3:05; adjust +5, −20, +15.</p>']],
-      ten: [['Explain clock drift, Cristian’s algorithm, NTP and the Berkeley algorithm with calculations.', '<p>Full answer.</p>']],
+      ten: [['Explain clock drift, Cristian’s algorithm, NTP and the Berkeley algorithm with calculations.', '']],
       numerical: [['ρ = 10⁻⁵, δ = 1 ms: resync interval?', '<div class="calc"><span class="hl">50 s</span></div>'], ['Cristian: server 500, RTT 20?', '<div class="calc"><span class="hl">510</span></div>'], ['Berkeley: 3:00, 3:25, 2:50 average?', '<div class="calc"><span class="hl">3:05</span></div>']],
       marks: '<ul class="mb-0"><li>Drift and goals: 2.</li><li>NTP calculation: 4.</li><li>Berkeley and slewing: 4.</li></ul>',
       keywords: ['clock drift', 'drift rate ρ', 'skew', 'UTC', 'accuracy', 'precision', 'external synchronisation', 'internal synchronisation', 'resync interval δ/(2ρ)', 'Cristian', 'round-trip time', 'NTP', 'offset θ', 'delay δ', 'stratum', 'Berkeley algorithm', 'time daemon', 'slewing', 'monotonic', 'RBS']

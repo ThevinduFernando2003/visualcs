@@ -14,7 +14,7 @@
       ['Acoustic', 'It is easy to recognise speech', 'It is easy to wreck a nice beach', 'same sounds, different words'],
       ['Lexical', 'I went to the bank to deposit money', 'I went to the bank to catch fish', 'bank: institution or river side'],
       ['Syntactic (attachment)', 'I saw [the man with the telescope]', 'I [saw the man] [with the telescope]', 'who holds the telescope?'],
-      ['Anaphoric', 'Students liked the presentations', 'Lecturers liked the students', '“They liked them.”']
+      ['Anaphoric', 'Students liked the presentations', 'Teachers liked the students', '“They liked them.”']
     ];
     const MORPH = [[['un', 'b'], ['kind', 'f'], ['ness', 'b']], [['un', 'b'], ['faith', 'f'], ['ful', 'b'], ['ness', 'b']], [['walk', 'f'], ['ed', 'b']], [['cat', 'f'], ['s', 'b']], [['uygar', 'f'], ['laş', 'b'], ['tır', 'b'], ['ama', 'b'], ['dık', 'b'], ['lar', 'b'], ['ımız', 'b'], ['dan', 'b'], ['mış', 'b'], ['sınız', 'b'], ['casına', 'b']]];
     function build() {

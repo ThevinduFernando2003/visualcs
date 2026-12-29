@@ -178,7 +178,7 @@
       adv: [['Software only', 'Needs just loads and stores.'], ['Provable', 'Small enough to check every state.'], ['Starvation-free', 'Peterson and Bakery are fair.'], ['Teaches reasoning', 'Safety vs liveness.']],
       dis: [['Busy waiting', 'Wastes CPU while spinning.'], ['Needs fences on real hardware', 'Reordering breaks them.'], ['n-thread versions cost O(n) space and time', 'Bakery reads all tickets.']],
       lim: [['Two threads for Peterson', 'Generalising is complex.'], ['Unbounded tickets', 'Bakery labels can grow.'], ['Sequential consistency assumed', 'Not true of modern CPUs.']],
-      apps: [['Lock implementations', ''], ['Kernel spinlocks', ''], ['Embedded systems', ''], ['Verification courses and tools', '']]
+      apps: [['Lock implementations', ''], ['Kernel spinlocks', ''], ['Embedded systems', ''], ['Teaching verification and model-checking tools', '']]
     },
     J: {
       defs: [['Mutual exclusion', `At most ${kw('one thread')} in its critical section at any time.`], ['Deadlock', `Trying threads ${kw('never')} enter, although they want to.`], ['Starvation', `A thread is ${kw('overtaken forever')}.`]],

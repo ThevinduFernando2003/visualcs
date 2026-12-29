@@ -92,7 +92,7 @@
       defs: [['cwnd', `${kw('Congestion window')} limits sending.`], ['Nagle', `Hold small data until ${kw('ACK')}.`], ['Clark', `Advertise when ≥ ${kw('min(MSS, buf/2)')} free.`]],
       two: [['Why is cwnd used in addition to rwnd?', '<p>Network vs receiver.</p>'], ['What happens on 3 dup ACKs in Reno?', '<p>Fast retransmit; ssthresh = cwnd/2; cwnd = ss + 3.</p>'], ['State Karn’s rule.', '<p>Ignore retransmitted samples; back off RTO.</p>']],
       five: [['Draw the TCP cwnd graph with slow start, threshold, 3 dup ACK and timeout.', '<p>Sawtooth.</p>'], ['Explain how TCP solves small packets, silly window and RTT fluctuation.', '<p>Nagle, Clark, SRTT/RTO.</p>']],
-      ten: [['Illustrate TCP congestion control improvements with a labelled graph and explain the three classic TCP efficiency problems.', '<p>Full answer.</p>']],
+      ten: [['Illustrate TCP congestion control improvements with a labelled graph and explain the three classic TCP efficiency problems.', '']],
       numerical: [['cwnd after 3 dup ACK at 13?', '<div class="calc"><span class="hl">9</span></div>'], ['RTO after first sample 100?', '<div class="calc"><span class="hl">300 ms</span></div>'], ['Segments with Nagle?', '<div class="calc"><span class="hl">4</span></div>']],
       marks: '<ul class="mb-0"><li>Graph: 6.</li><li>Three problems: 9.</li></ul>',
       keywords: ['cwnd', 'rwnd', 'slow start', 'ssthresh', 'congestion avoidance', 'AIMD', 'fast retransmit', 'fast recovery', 'timeout', 'SRTT', 'RTO', 'Karn', 'Nagle', 'silly window syndrome', 'Clark']

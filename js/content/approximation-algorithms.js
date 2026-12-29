@@ -92,7 +92,7 @@
       defs: [['ρ-approximation', `Always within ${kw('ρ × OPT')}.`], ['Maximal matching', `Edges with ${kw('no shared endpoints')}, none addable.`], ['Metric TSP', `TSP with the ${kw('triangle inequality')}.`]],
       two: [['Why is OPT ≥ |M| for vertex cover?', '<p>Each matching edge needs its own endpoint.</p>'], ['Why is MST ≤ OPT for TSP?', '<p>Tour minus an edge is a spanning tree.</p>'], ['Why does shortcutting not increase cost?', '<p>Triangle inequality.</p>']],
       five: [['Prove the matching algorithm is a 2-approximation for vertex cover.', '<p>Lower bound argument.</p>'], ['Describe and analyse the double-tree algorithm for metric TSP.', '<p>MST, walk, shortcut, ≤ 2·OPT.</p>']],
-      ten: [['Discuss approximation algorithms for NP-hard problems with vertex cover, set cover and TSP examples, including inapproximability.', '<p>Full answer.</p>']],
+      ten: [['Discuss approximation algorithms for NP-hard problems with vertex cover, set cover and TSP examples, including inapproximability.', '']],
       numerical: [['Matching of 6 edges: cover size and OPT bound?', '<div class="calc"><span class="hl">12; OPT ≥ 6</span></div>'], ['H(4)?', '<div class="calc"><span class="hl">2.083</span></div>'], ['MST = 40: double-tree tour at most?', '<div class="calc"><span class="hl">80</span></div>']],
       marks: '<ul class="mb-0"><li>Algorithm: 3.</li><li>Lower bound: 3.</li><li>Ratio proof: 4.</li></ul>',
       keywords: ['approximation ratio', 'lower bound', 'vertex cover', 'maximal matching', '2-approximation', 'greedy set cover', 'H(n)', 'ln n', 'metric TSP', 'triangle inequality', 'MST', 'double tree', 'Christofides', '2-opt', 'PTAS', 'FPTAS', 'inapproximability']

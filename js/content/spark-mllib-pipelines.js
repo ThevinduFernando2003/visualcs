@@ -92,7 +92,7 @@
       defs: [['Transformer', `Stage with ${kw('transform')} that appends columns.`], ['Estimator', `Stage with ${kw('fit')} that returns a model.`], ['Pipeline', `Ordered ${kw('stages')}; fitting gives a PipelineModel.`]],
       two: [['Why is CountVectorizer an estimator?', '<p>It learns a vocabulary from data.</p>'], ['What does VectorAssembler do?', '<p>Concatenates columns into one features vector.</p>'], ['Why prefer spark.ml over spark.mllib?', '<p>DataFrames, Catalyst, pipelines; RDD API in maintenance.</p>']],
       five: [['Trace columns through a Tokenizer → StopWordsRemover → CountVectorizer → NaiveBayes pipeline.', '<p>text → words → filtered → features → prediction.</p>'], ['Count CrossValidator fits for 3 folds and a 3 × 2 grid.', '<p>19.</p>']],
-      ten: [['Explain Spark ML pipelines, transformers and estimators, tuning, and ALS, with a worked text example.', '<p>Full answer.</p>']],
+      ten: [['Explain Spark ML pipelines, transformers and estimators, tuning, and ALS, with a worked text example.', '']],
       numerical: [['μ, σ of [1, 2, 3]?', '<div class="calc"><span class="hl">2, 1</span></div>'], ['Fits for 3 folds, 6 combos?', '<div class="calc"><span class="hl">19</span></div>'], ['z of 3?', '<div class="calc"><span class="hl">1</span></div>']],
       marks: '<ul class="mb-0"><li>Stage kinds: 3.</li><li>Pipeline trace: 4.</li><li>Tuning and ALS: 3.</li></ul>',
       keywords: ['DataFrame', 'transformer', 'estimator', 'model', 'pipeline', 'PipelineModel', 'fit', 'transform', 'Tokenizer', 'StopWordsRemover', 'CountVectorizer', 'HashingTF', 'VectorAssembler', 'StandardScaler', 'StringIndexer', 'NaiveBayes', 'CrossValidator', 'ParamGridBuilder', 'ALS', 'spark.ml', 'spark.mllib']

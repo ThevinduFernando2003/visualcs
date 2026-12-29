@@ -91,7 +91,7 @@
       defs: [['Distance vector', `Neighbours exchange ${kw('cost tables')}.`], ['Link state', `Flood ${kw('LSAs')}, run SPF.`], ['Count to infinity', `${kw('Slow bad news')} loop in DV.`]],
       two: [['Why does RIP use 16 as infinity?', '<p>Bounds count to infinity.</p>'], ['What does split horizon prevent?', '<p>Two-node loops.</p>'], ['Why does OSPF converge faster?', '<p>Immediate flooding + local SPF.</p>']],
       five: [['Apply RIP (Bellman-Ford) to a router network.', '<p>Tables per round.</p>'], ['Illustrate how OSPF uses Dijkstra.', '<p>Settle order and tree.</p>']],
-      ten: [['Apply both RIP and OSPF to a given network, show the tables, and compare their behaviour after a link failure.', '<p>Full answer.</p>']],
+      ten: [['Apply both RIP and OSPF to a given network, show the tables, and compare their behaviour after a link failure.', '']],
       numerical: [['Cost A→E?', '<div class="calc"><span class="hl">6</span></div>'], ['DV exchanges to converge?', '<div class="calc"><span class="hl">4</span> (then one stable round)</div>'], ['RIP infinity?', '<div class="calc"><span class="hl">16</span></div>']],
       marks: '<ul class="mb-0"><li>DV tables: 4.</li><li>Dijkstra: 4.</li><li>Comparison: 2.</li></ul>',
       keywords: ['interior routing', 'distance vector', 'Bellman-Ford', 'RIP', 'hop count', 'count to infinity', 'split horizon', 'poison reverse', 'link state', 'LSA', 'OSPF', 'Dijkstra', 'SPF', 'EIGRP', 'IS-IS']

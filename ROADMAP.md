@@ -46,10 +46,22 @@ Ideas for the next round. Suggestions are welcome.
 - [x] LLM evaluation (golden sets, LLM-as-judge, regression testing): *Evaluating LLM Applications*
 - [x] Change data capture (log-based CDC, outbox pattern): *Change Data Capture & the Outbox Pattern*
 - [x] Probabilistic data structures for streams (Count-Min sketch, HyperLogLog): *Stream Sketches: Count-Min & HyperLogLog*
-- [ ] Consensus with Raft (leader election, log replication, safety)
-- [ ] LSM trees and compaction (memtables, SSTables, write and read amplification)
-- [ ] Query optimisation (cardinality estimates, join ordering, cost models)
-- [ ] Rate limiting and backpressure (token bucket, leaky bucket, queues)
+
+## Coverage gaps
+
+Checked against the topic lists of widely used DSA, computer-science and web tutorials (December 2026). Built module by module, in this order.
+
+- [ ] Core data structures: linked lists; stacks, queues and deques; binary heaps and priority queues; union–find
+- [ ] Graph algorithms: BFS and DFS; topological sort; strongly connected components, bridges and articulation points
+- [ ] Algorithm techniques: binary search; two pointers, sliding windows and prefix sums; backtracking; greedy algorithms and Huffman coding; bit manipulation; string matching (KMP, Rabin–Karp, Z); number-theory algorithms; Fenwick trees and sparse tables; computational geometry
+- [ ] Security: symmetric encryption and modes; public-key cryptography; hashing, MACs and password storage; TLS and certificates; web application attacks; authentication and OAuth; network security
+- [ ] System design: caching; load balancing and consistent hashing; message queues; rate limiting and backpressure; API design; replication and sharding; consensus with Raft
+- [ ] Web fundamentals: HTML and the DOM; CSS layout; the JavaScript event loop; HTTP in depth
+- [ ] Databases: SQL fundamentals and window functions; relational algebra and query optimisation; isolation levels and MVCC; LSM trees and compaction
+- [ ] Operating systems: processes and threads; disk scheduling; file systems
+- [ ] Networks: TCP and UDP; DHCP, ARP and NAT
+- [ ] AI: adversarial search; reinforcement learning; local search and genetic algorithms; constraint satisfaction; Bayesian networks; Gaussian mixtures and EM
+- [ ] Programming: object-oriented programming; memory, pointers and garbage collection; regular expressions; the Linux shell; NumPy and pandas vectorisation; Kubernetes
 
 ## Platform
 

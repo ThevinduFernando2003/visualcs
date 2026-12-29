@@ -91,7 +91,7 @@
       defs: [['Fourier series', `Sum of ${kw('sines and cosines')} representing a periodic f.`], ['Gibbs phenomenon', `≈ ${kw('9 % overshoot')} near jumps.`], ['Parseval', `${kw('Energy')} equals the sum of squared coefficients.`]],
       two: [['Why does an odd function have no cosine terms?', '<p>f cos nx is odd, integrating to 0.</p>'], ['Value of the series at a jump?', '<p>Average of left and right limits.</p>'], ['Why does the triangle converge faster?', '<p>Continuous: coefficients ~ 1/n².</p>']],
       five: [['Find the Fourier series of the square wave and discuss convergence at x = 0.', '<p>(4/π)Σ sin nx / n; value 0.</p>'], ['Use Parseval on the sawtooth to evaluate Σ 1/n².', '<p>2π²/3 = Σ 4/n² ⇒ π²/6.</p>']],
-      ten: [['Derive Euler’s formulas, compute series for two standard waves, and discuss convergence, Gibbs and Parseval.', '<p>Full answer.</p>']],
+      ten: [['Derive Euler’s formulas, compute series for two standard waves, and discuss convergence, Gibbs and Parseval.', '']],
       numerical: [['b₃ of the square wave?', '<div class="calc"><span class="hl">4/(3π) ≈ 0.4244</span></div>'], ['a₀ of |x|?', '<div class="calc"><span class="hl">π</span></div>'], ['Gibbs peak (±1 wave)?', '<div class="calc"><span class="hl">≈ 1.179</span></div>']],
       marks: '<ul class="mb-0"><li>Coefficients: 4.</li><li>Series and sketch: 3.</li><li>Convergence: 3.</li></ul>',
       keywords: ['Fourier series', 'Euler formulas', 'orthogonality', 'odd', 'even', 'square wave', 'sawtooth', 'triangle wave', 'partial sum', 'Dirichlet conditions', 'jump average', 'Gibbs phenomenon', 'Parseval', 'half-range', 'sine series']

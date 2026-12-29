@@ -92,7 +92,7 @@
       defs: [['LoRA', `Learns a ${kw('low-rank update')} B·A while ${kw('freezing')} the original weights.`], ['RAG', `Adds ${kw('retrieved documents')} to the prompt at query time.`], ['QLoRA', `LoRA on a ${kw('4-bit')} quantised base model.`]],
       two: [['When prefer RAG to fine-tuning?', '<p>Changing or private facts, citations.</p>'], ['Why does LoRA save memory?', '<p>No gradients or optimiser state for frozen weights.</p>'], ['Why is B initialised to zero?', '<p>Training starts from the original model.</p>']],
       five: [['Count LoRA parameters for a model.', '<p>L × matrices × 2dr.</p>'], ['Compare prompting, RAG and fine-tuning.', '<p>Table.</p>']],
-      ten: [['Explain how to adapt an LLM: prompting, RAG, full fine-tuning and LoRA/QLoRA, with parameter and memory calculations and a decision guide.', '<p>Full answer.</p>']],
+      ten: [['Explain how to adapt an LLM: prompting, RAG, full fine-tuning and LoRA/QLoRA, with parameter and memory calculations and a decision guide.', '']],
       numerical: [['d = 4 096, r = 8: LoRA params for one matrix?', '<div class="calc"><span class="hl">65 536</span></div>'], ['1 B params × 16 bytes?', '<div class="calc"><span class="hl">16 GB</span></div>'], ['Fine-tune = 10 M tokens; prompt saves 500 tokens/call. Break-even calls?', '<div class="calc"><span class="hl">20 000</span></div>']],
       marks: '<ul class="mb-0"><li>Options: 3.</li><li>LoRA maths: 4.</li><li>Decision: 3.</li></ul>',
       keywords: ['prompting', 'few-shot', 'RAG', 'fine-tuning', 'SFT', 'LoRA', 'rank', 'adapter', 'QLoRA', '4-bit', 'merge', 'PEFT', 'catastrophic forgetting', 'break-even', 'evaluation']

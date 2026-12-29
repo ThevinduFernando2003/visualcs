@@ -94,7 +94,7 @@
       defs: [['Stabbing query', `Report intervals ${kw('containing a point')}.`], ['Segment tree', `Stores each interval at its ${kw('canonical nodes')}.`], ['Interval tree', `Intervals hung at the ${kw('centre')} they straddle.`]],
       two: [['Why ≤ 2 canonical nodes per level?', '<p>Otherwise two siblings would merge into their parent.</p>'], ['Stab cost?', '<p>O(log n + k).</p>'], ['Space of a segment tree?', '<p>O(n log n).</p>']],
       five: [['Insert given intervals into a segment tree and show the result of a stabbing query.', '<p>Covers + path.</p>'], ['Compare segment trees and interval trees.', '<p>Space, query, dynamics.</p>']],
-      ten: [['Explain segment trees and interval trees for stabbing queries, with construction, queries, complexity and applications.', '<p>Full answer.</p>']],
+      ten: [['Explain segment trees and interval trees for stabbing queries, with construction, queries, complexity and applications.', '']],
       numerical: [['Canonical nodes of B[3,11)?', '<div class="calc"><span class="hl">4</span></div>'], ['Stab 7?', '<div class="calc"><span class="hl">E, B, C</span></div>'], ['Path length for stab in [0,16)?', '<div class="calc"><span class="hl">5 nodes</span></div>']],
       marks: '<ul class="mb-0"><li>Tree: 3.</li><li>Covers: 4.</li><li>Query path: 3.</li></ul>',
       keywords: ['stabbing query', 'segment tree', 'elementary interval', 'canonical cover', 'two per level', 'O(n log n) space', 'root-to-leaf path', 'interval tree', 'centre', 'left-sorted list', 'right-sorted list', 'O(log n + k)', 'augmented BST', 'lazy propagation', 'sweep line']

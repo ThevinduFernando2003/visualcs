@@ -28,7 +28,7 @@
 
 ## Why VisualCS?
 
-Most resources either **tell** you how something works (a wall of text) or **show** one animation and stop. VisualCS does what a great lecturer does on a whiteboard, for every topic:
+Most resources either **tell** you how something works (a wall of text) or **show** one animation and stop. VisualCS does what a great teacher does on a whiteboard, for every topic:
 
 1. **Understand** it in 30 seconds, in plain language.
 2. **See** the real internal mechanism, step by step, in an interactive simulation you can play, pause, rewind and break.
@@ -190,7 +190,7 @@ node tools/smoke-test.js     # loads every page in headless Chrome, steps every 
 
 ## Contributing
 
-Everyone is welcome to collaborate on this project: students, teaching assistants, lecturers and anyone who enjoys explaining things visually. To contribute:
+Everyone is welcome to collaborate on this project: students, teachers, teaching assistants and anyone who enjoys explaining things visually. To contribute:
 
 1. **Fork** this repository and create a branch (`git checkout -b improve-dijkstra`).
 2. Make your change and run `node tools/check-topics.js` and `node tools/check-links.js`.

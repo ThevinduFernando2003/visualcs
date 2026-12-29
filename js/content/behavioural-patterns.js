@@ -94,7 +94,7 @@
       defs: [['Observer', `Subject ${kw('notifies')} all registered observers of changes.`], ['Command', `Encapsulates a request as an ${kw('object')} (supports undo).`], ['State', `Object ${kw('changes behaviour')} when its internal state changes.`]],
       two: [['Why does a new command clear the redo stack?', '<p>Redo history no longer applies to the changed document.</p>'], ['Strategy vs state?', '<p>Who chooses the behaviour.</p>'], ['Risk of observer?', '<p>Leaks, cascades, ordering.</p>']],
       five: [['Trace undo/redo for a sequence of edits.', '<p>Stacks.</p>'], ['Design a state machine for an order workflow.', '<p>States, events, rejections.</p>']],
-      ten: [['Explain behavioural design patterns with examples, structures and trade-offs.', '<p>Full answer.</p>']],
+      ten: [['Explain behavioural design patterns with examples, structures and trade-offs.', '']],
       numerical: [['Notifications: 2 observers × 3 events?', '<div class="calc"><span class="hl">6</span></div>'], ['Approver for $5 000 (limits 500/5 000/50 000)?', '<div class="calc"><span class="hl">Manager</span></div>'], ['Weight strategy 2 + 1.5·kg for 4 kg?', '<div class="calc"><span class="hl">$8.00</span></div>']],
       marks: '<ul class="mb-0"><li>Patterns: 5.</li><li>Traces: 3.</li><li>Trade-offs: 2.</li></ul>',
       keywords: ['behavioural pattern', 'strategy', 'observer', 'publish–subscribe', 'command', 'undo stack', 'redo stack', 'state', 'transition', 'template method', 'hook', 'iterator', 'generator', 'chain of responsibility', 'middleware']

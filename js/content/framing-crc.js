@@ -92,7 +92,7 @@
       defs: [['Bit stuffing', `Insert ${kw('0 after five 1s')}.`], ['CRC', `${kw('Remainder')} of modulo-2 division by G.`], ['Parity', `One bit; misses ${kw('even')} numbers of errors.`]],
       two: [['Why does bit stuffing work?', '<p>Data can never contain six 1s in a row.</p>'], ['Why does parity fail on two errors?', '<p>Two flips keep the parity.</p>'], ['How does the receiver check a CRC?', '<p>Divide the whole frame; remainder 0.</p>']],
       five: [['Compute the CRC for 110110010111 with 10011.', '<p>R = 0101.</p>'], ['Compare bit- and character-oriented framing.', '<p>Flags, stuffing, overhead.</p>']],
-      ten: [['Explain framing and CRC error detection with a worked example and its detection guarantees.', '<p>Full answer.</p>']],
+      ten: [['Explain framing and CRC error detection with a worked example and its detection guarantees.', '']],
       numerical: [['CRC bits for G = 10011?', '<div class="calc"><span class="hl">4</span></div>'], ['Transmitted frame?', '<div class="calc"><span class="hl">1101100101110101</span></div>'], ['Stuffed 0111111111110?', '<div class="calc"><span class="hl">011111011111010</span></div>']],
       marks: '<ul class="mb-0"><li>Framing: 3.</li><li>Division: 5.</li><li>Check: 2.</li></ul>',
       keywords: ['framing', 'flag', 'byte stuffing', 'bit stuffing', 'parity', 'CRC', 'generator polynomial', 'modulo-2', 'remainder', 'FCS', 'burst error', 'HDLC']

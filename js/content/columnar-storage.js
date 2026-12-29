@@ -91,7 +91,7 @@
       defs: [['Column store', `Stores each ${kw('column')} contiguously.`], ['RLE', `Encodes runs as ${kw('(value, count)')}.`], ['Zone map', `Per-segment ${kw('min/max')} to skip segments.`]],
       two: [['Why do column stores compress well?', `<p>Values in a column share ${kw('type and distribution')} and repeat.</p>`], ['When does a row store win?', '<p>OLTP: reading or writing whole records.</p>'], ['What is vectorised execution?', '<p>Operators process batches of column values at once.</p>']],
       five: [['Compute I/O for a query on one column of a 10 GB table (4, 2, 3, 1 GB).', '<p>Row 10 GB; column 1 GB.</p>'], ['Encode 1111000111111000 with RLE and explain when RLE helps.', '<p>(1,4)(0,3)(1,6)(0,3); sorted, low-cardinality.</p>']],
-      ten: [['Explain columnar storage, its encodings and zone maps, with calculations, and compare with row stores.', '<p>Full answer.</p>']],
+      ten: [['Explain columnar storage, its encodings and zone maps, with calculations, and compare with row stores.', '']],
       numerical: [['Values of 4 bytes per 8 KB block?', '<div class="calc"><span class="hl">2048</span></div>'], ['Bits per code for 4 cities?', '<div class="calc"><span class="hl">2</span></div>'], ['Columns a, d (5 GB) compressed 5×?', '<div class="calc"><span class="hl">1 GB</span></div>']],
       marks: '<ul class="mb-0"><li>Layouts and I/O: 3.</li><li>Encodings: 4.</li><li>Zone maps and trade-offs: 3.</li></ul>',
       keywords: ['row store', 'column store', 'OLTP', 'OLAP', 'projection', 'block', 'run-length encoding', 'dictionary encoding', 'bit packing', 'delta encoding', 'segment', 'row group', 'zone map', 'min/max', 'predicate pushdown', 'vectorised execution', 'tuple reconstruction', 'Parquet', 'ORC']

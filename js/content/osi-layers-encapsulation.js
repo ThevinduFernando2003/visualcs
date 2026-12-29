@@ -91,7 +91,7 @@
       defs: [['Encapsulation', `Each layer ${kw('adds its header')} to the data from above.`], ['Router', `Forwards ${kw('packets by IP')} (layer 3).`], ['Connectionless', `${kw('Independent datagrams')} with no setup.`]],
       two: [['Which layers does a switch process?', '<p>1–2.</p>'], ['Why does NAT touch layer 4?', '<p>Rewrites ports.</p>'], ['Name two connectionless protocols in a URL fetch.', '<p>DNS (UDP), IP.</p>']],
       five: [['Illustrate layer interactions for home ADSL browsing with NAT at the ISP.', '<p>Laptop 7 → modem 2 → DSLAM 2 → NAT 4 → routers 3 → server 7.</p>'], ['List four protocols in accessing a CMS URL with purpose, category, layer.', '<p>DNS, TCP, HTTP, ARP.</p>']],
-      ten: [['Using the OSI model, illustrate the interactions for office Wi-Fi browsing and home ADSL browsing, and identify connection-oriented and connectionless phases.', '<p>Full answer.</p>']],
+      ten: [['Using the OSI model, illustrate the interactions for office Wi-Fi browsing and home ADSL browsing, and identify connection-oriented and connectionless phases.', '']],
       numerical: [['Layers in a router?', '<div class="calc"><span class="hl">3</span></div>'], ['Header overhead for 1460-byte payload?', '<div class="calc"><span class="hl">3.8 %</span></div>'], ['OSI layers?', '<div class="calc"><span class="hl">7</span></div>']],
       marks: '<ul class="mb-0"><li>Layers: 2.</li><li>Path interactions: 5.</li><li>Protocols: 3.</li></ul>',
       keywords: ['OSI', 'TCP/IP', 'encapsulation', 'PDU', 'segment', 'packet', 'frame', 'switch', 'router', 'NAT', 'connection-oriented', 'connectionless']

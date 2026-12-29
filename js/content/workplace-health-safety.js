@@ -91,7 +91,7 @@
       defs: [['Hazard', `Anything that ${kw('can cause harm')}.`], ['Risk', `${kw('Likelihood × severity')} of harm.`], ['LTIFR', `Lost-time injuries × ${kw('1 000 000 / hours')}.`]],
       two: [['Distinguish hazard and risk.', '<p>Source vs chance and severity.</p>'], ['List the hierarchy of controls.', '<p>Eliminate, substitute, engineer, administer, PPE.</p>'], ['Distinguish an audit and an inspection.', '<p>Whole system vs specific area.</p>']],
       five: [['Score and rank the five hazards.', '<p>Forklift 15, press 10, floor 8, chemicals 8, posture 4.</p>'], ['Compute LTIFR and severity rate.', '<p>11.11; 166.67.</p>']],
-      ten: [['Explain how to manage workplace health and safety, including risk assessment, controls and performance measures.', '<p>Full answer.</p>']],
+      ten: [['Explain how to manage workplace health and safety, including risk assessment, controls and performance measures.', '']],
       numerical: [['3 × 5?', '<div class="calc"><span class="hl">15 (high)</span></div>'], ['250 × 45 × 48?', '<div class="calc"><span class="hl">540 000 h</span></div>'], ['6 × 10⁶ / 540 000?', '<div class="calc"><span class="hl">11.11</span></div>']],
       marks: '<ul class="mb-0"><li>Concepts and approaches: 3.</li><li>Risk assessment and controls: 4.</li><li>Rates and audits: 3.</li></ul>',
       keywords: ['health', 'safety', 'well-being', 'hazard', 'risk', 'risk assessment', 'likelihood', 'severity', 'risk matrix', 'hierarchy of controls', 'elimination', 'substitution', 'engineering controls', 'administrative controls', 'PPE', 'LTIFR', 'severity rate', 'safety audit', 'safety inspection', 'ergonomics', 'stress management']

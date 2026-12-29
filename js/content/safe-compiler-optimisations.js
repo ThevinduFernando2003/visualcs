@@ -93,7 +93,7 @@
       defs: [['Safe optimisation', `Preserves behaviour for ${kw('all inputs')}.`], ['Aliasing', `Two pointers to the ${kw('same location')}.`], ['Loop-invariant code motion', `${kw('Hoist')} unchanging computations out of loops.`]],
       two: [['Why is *xp += 2 * *yp unsafe?', '<p>xp = yp gives 12 vs 9.</p>'], ['Why is 2 * f() unsafe?', '<p>Side effects: 3 vs 2.</p>'], ['State the condition for dead-code elimination.', '<p>Result unused and no side effects.</p>']],
       five: [['Optimise the given three-address block step by step.', '<p>Fold, CSE, copy, DCE: 9 → 6.</p>'], ['Compute LICM savings for n = 100, k = 5, i = 2.', '<p>500 → 302.</p>']],
-      ten: [['Explain with examples when compiler optimisations are unsafe and list safe local optimisations.', '<p>Full answer.</p>']],
+      ten: [['Explain with examples when compiler optimisations are unsafe and list safe local optimisations.', '']],
       numerical: [['f1 with xp = yp, x = 3?', '<div class="calc"><span class="hl">12</span></div>'], ['f() + f() with c = 0?', '<div class="calc"><span class="hl">3</span></div>'], ['LICM operations after?', '<div class="calc"><span class="hl">302</span></div>']],
       marks: '<ul class="mb-0"><li>Aliasing: 3.</li><li>Side effects: 3.</li><li>Local passes: 4.</li></ul>',
       keywords: ['safe optimisation', 'semantics', 'aliasing', 'restrict', 'side effect', 'pure function', 'constant folding', 'CSE', 'copy propagation', 'dead-code elimination', 'LICM', 'three-address code']

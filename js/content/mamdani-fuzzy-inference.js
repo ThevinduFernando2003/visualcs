@@ -92,7 +92,7 @@
       defs: [['Fuzzification', `Mapping crisp inputs to ${kw('membership degrees')}.`], ['Implication (Mamdani)', `${kw('Clip')} the consequent at the firing strength.`], ['Centroid', `${kw('∫yμ / ∫μ')} of the aggregated set.`]],
       two: [['List the steps of Mamdani inference.', '<p>Fuzzify, rules, implication, aggregate, defuzzify.</p>'], ['Compare centroid and MOM.', '<p>Smooth vs jumpy.</p>'], ['Mamdani vs Sugeno consequents?', '<p>Fuzzy set vs function.</p>']],
       five: [['Run a given two-input rule base on crisp inputs and find each rule’s strength.', '<p>Worked in G.</p>'], ['Sketch the aggregated output and estimate its centroid.', '<p>Area–centre method.</p>']],
-      ten: [['Design a small Mamdani system (MFs, rules), run it for given inputs, defuzzify by centroid, and compare with Sugeno.', '<p>Full answer.</p>']],
+      ten: [['Design a small Mamdani system (MFs, rules), run it for given inputs, defuzzify by centroid, and compare with Sugeno.', '']],
       numerical: [['R3 strength (s = 3, f = 8)?', '<div class="calc"><span class="hl">0.714</span></div>'], ['Centroid tip?', '<div class="calc"><span class="hl">≈ 16.16 %</span></div>'], ['Sugeno tip with 5/15/25?', '<div class="calc"><span class="hl">≈ 16.83 %</span></div>']],
       marks: '<ul class="mb-0"><li>Fuzzify: 2.</li><li>Rules: 3.</li><li>Aggregate/defuzzify: 5.</li></ul>',
       keywords: ['Mamdani', 'fuzzy inference system', 'fuzzification', 'rule base', 'firing strength', 'AND min', 'OR max', 'implication', 'clipping', 'Larsen', 'aggregation', 'defuzzification', 'centroid', 'mean of maximum', 'Sugeno']

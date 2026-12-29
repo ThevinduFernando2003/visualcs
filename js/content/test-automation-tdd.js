@@ -94,7 +94,7 @@
       defs: [['Controllability', `How easy it is to ${kw('provide inputs')} to the software.`], ['Observability', `How easy it is to ${kw('observe outputs and state')}.`], ['Test oracle', `Decides ${kw('pass or fail')} by comparing actual with expected.`]],
       two: [['List the four test activities.', '<p>Design, automation, execution, evaluation.</p>'], ['What are prefix and postfix values?', '<p>Inputs before (to reach state) and after (verify, exit).</p>'], ['Why is TDD not the same as test automation?', '<p>Automation is a prerequisite; TDD is a design practice.</p>']],
       five: [['Design seven unit tests for min(list).', '<p>Five exceptional, two happy paths.</p>'], ['Explain how a theory with data points decides which combinations run.', '<p>Assumptions filter: 4 of 9.</p>']],
-      ten: [['Discuss model-driven test design, test automation and TDD with continuous integration.', '<p>Full answer.</p>']],
+      ten: [['Discuss model-driven test design, test automation and TDD with continuous integration.', '']],
       numerical: [['3 sets × 3 animals?', '<div class="calc"><span class="hl">9 combinations</span></div>'], ['Combinations where the set contains the animal?', '<div class="calc"><span class="hl">4</span></div>'], ['Exception tests for min?', '<div class="calc"><span class="hl">5</span></div>']],
       marks: '<ul class="mb-0"><li>Activities and MDTD: 3.</li><li>Test case and automation: 4.</li><li>TDD and CI: 3.</li></ul>',
       keywords: ['model-driven test design', 'test design', 'test automation', 'test execution', 'test evaluation', 'controllability', 'observability', 'testability', 'prefix', 'postfix', 'oracle', 'fixture', 'data-driven', 'theory', 'TDD', 'acceptance test', 'user story', 'continuous integration']

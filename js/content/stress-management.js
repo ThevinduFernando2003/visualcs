@@ -19,7 +19,7 @@
   /* Breathing patterns [name, phases (seconds)]. */
   const BREATHING = [['4-7-8 (relaxing breath)', [['inhale', 4], ['hold', 7], ['exhale', 8]]], ['Box breathing', [['inhale', 4], ['hold', 4], ['exhale', 4], ['hold', 4]]], ['Equal breathing', [['inhale', 4], ['exhale', 4]]]];
   const perMinute = phases => 60 / phases.reduce((a, p) => a + p[1], 0);
-  const COPING = [['Make a revision timetable', 'Problem-focused'], ['Talk to a friend about how you feel', 'Emotion-focused'], ['Ask the lecturer to explain the topic', 'Problem-focused'], ['Go for a walk to calm down', 'Emotion-focused'], ['Avoid thinking about the exam entirely', 'Avoidance (maladaptive)']];
+  const COPING = [['Make a revision timetable', 'Problem-focused'], ['Talk to a friend about how you feel', 'Emotion-focused'], ['Ask the teacher to explain the topic', 'Problem-focused'], ['Go for a walk to calm down', 'Emotion-focused'], ['Avoid thinking about the exam entirely', 'Avoidance (maladaptive)']];
   const TYPES = [['Acute', 'Short-term response to an immediate threat (a near-miss in traffic)'], ['Episodic acute', 'Frequent acute stress from a chaotic, over-committed life'], ['Chronic', 'Long-lasting pressure (a stressful job for years, money worries)'], ['Eustress', 'Positive, motivating stress (a challenge you can meet)'], ['Distress', 'Negative stress that overwhelms coping']];
   VCS.stressmgmt = { SRRS, STUDENT, lcu, GAS, gasLevel, phaseAt, OPT, performance, appraise, BREATHING, perMinute, COPING, TYPES };
 
@@ -36,11 +36,11 @@
     },
     B: {
       title: 'Final year under pressure',
-      story: 'A final-year student hurts her ankle playing cricket (53 life-change units), her part-time income drops (38), she wins a design award (28), she is about to finish university (26), moves to a cheaper boarding place (25 + 20), her sleep and eating change (16 + 15), and she squeezed in a short holiday (13). That is 234 units — moderate risk. Two weeks before exams her arousal is high and complex revision suffers. She builds a timetable (problem-focused coping), walks for 30 minutes daily, does box breathing before study sessions and reframes the exams as a challenge she has prepared for. Her arousal moves back toward the top of the inverted U.',
+      story: 'A final-year student hurts her ankle playing cricket (53 life-change units), her part-time income drops (38), she wins a design award (28), she is about to finish their degree (26), moves to a cheaper boarding place (25 + 20), her sleep and eating change (16 + 15), and she squeezed in a short holiday (13). That is 234 units — moderate risk. Two weeks before exams her arousal is high and complex revision suffers. She builds a timetable (problem-focused coping), walks for 30 minutes daily, does box breathing before study sessions and reframes the exams as a challenge she has prepared for. Her arousal moves back toward the top of the inverted U.',
       life: [['📚', 'Exam stress', 'Acute and episodic.'], ['💼', 'Long-term job pressure', 'Chronic.'], ['🏃', 'Walking or yoga', 'Low-intensity exercise.'], ['🌬️', 'Box breathing', 'Parasympathetic.'], ['🎯', 'Seeing exams as a challenge', 'Mindset shift.']],
       tech: [['HPA axis', 'Cortisol', ''], ['GAS', 'Alarm → resistance → exhaustion', ''], ['SRRS', 'Life-change units', ''], ['Yerkes–Dodson', 'Inverted U', ''], ['4-7-8 / box', 'Breathing', '']],
       map: [['Slack string', 'Under-arousal', ''], ['Tuned string', 'Optimal stress', ''], ['Over-tight', 'Distress', ''], ['Snapping', 'Exhaustion', '']],
-      reality: 'Workplace well-being programmes, mindfulness courses and flexible working are now common; the WHO classifies burnout as an occupational phenomenon resulting from chronic, unmanaged workplace stress.'
+      reality: 'Workplace well-being programmes, mindfulness programmes and flexible working are now common; the WHO classifies burnout as an occupational phenomenon resulting from chronic, unmanaged workplace stress.'
     },
     C: {
       intro: 'From stressor to response to management.',

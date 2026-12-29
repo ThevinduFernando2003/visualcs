@@ -91,7 +91,7 @@
       defs: [['s-value', `Shortest distance to an ${kw('external node')}.`], ['Leftist property', `${kw('s(left) ≥ s(right)')} at every node.`], ['Meld', `Combine two heaps by ${kw('recursing on right paths')}.`]],
       two: [['Why is the right path short?', '<p>n ≥ 2^s − 1.</p>'], ['How is insert done?', '<p>meld with a single node.</p>'], ['Cost of meld?', '<p>O(log m + log n).</p>']],
       five: [['Insert a key into a given min leftist tree, showing each step.', '<p>Meld along the right spine, swap where needed.</p>'], ['Delete-min from a given tree.', '<p>Meld the two subtrees.</p>']],
-      ten: [['Define HBLTs, prove the right-path bound, describe meld, insert, delete-min and initialisation with complexities.', '<p>Full answer.</p>']],
+      ten: [['Define HBLTs, prove the right-path bound, describe meld, insert, delete-min and initialisation with complexities.', '']],
       numerical: [['s(root) for 8 keys here?', '<div class="calc"><span class="hl">2</span></div>'], ['Min nodes for s = 3?', '<div class="calc"><span class="hl">7</span></div>'], ['Right-path bound for n = 1023?', '<div class="calc"><span class="hl">10</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 3.</li><li>Meld steps: 5.</li><li>Result: 2.</li></ul>',
       keywords: ['leftist tree', 'HBLT', 'WBLT', 's-value', 'external node', 'right path', 'meld', 'child swap', 'insert', 'delete-min', 'initialise', 'O(log n)', 'min heap', 'skew heap', 'meldable priority queue']

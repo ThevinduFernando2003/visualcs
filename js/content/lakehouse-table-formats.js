@@ -92,7 +92,7 @@
       defs: [['Lakehouse', `${kw('Table format')} giving warehouse features to open lake files.`], ['Transaction log', `Ordered ${kw('add/remove')} commits defining each version.`], ['Data skipping', `Skipping files using ${kw('min/max statistics')}.`]],
       two: [['How does a table format make writes atomic?', '<p>Single atomic log entry.</p>'], ['How is time travel implemented?', '<p>Replay log to an older version.</p>'], ['Why compact small files?', '<p>Per-file overhead dominates.</p>']],
       five: [['Replay a transaction log.', '<p>Adds minus removes.</p>'], ['Explain optimistic concurrency.', '<p>Read set, conflict, retry.</p>']],
-      ten: [['Explain lakehouse table formats: transaction log, updates, time travel, concurrency, data skipping and compaction, with an example.', '<p>Full answer.</p>']],
+      ten: [['Explain lakehouse table formats: transaction log, updates, time travel, concurrency, data skipping and compaction, with an example.', '']],
       numerical: [['v0 add a,b; v1 add c remove a: rows if a=10, b=20, c=15?', '<div class="calc"><span class="hl">35</span></div>'], ['500 files × 20 ms open + 1 000 MB at 200 MB/s?', '<div class="calc"><span class="hl">15 s</span></div>'], ['Filter x > 100; file max 80: read?', '<div class="calc"><span class="hl">No</span></div>']],
       marks: '<ul class="mb-0"><li>Log and snapshots: 4.</li><li>Skipping: 3.</li><li>Concurrency/maintenance: 3.</li></ul>',
       keywords: ['data lake', 'lakehouse', 'Delta Lake', 'Iceberg', 'Hudi', 'transaction log', 'commit', 'snapshot', 'time travel', 'copy-on-write', 'merge-on-read', 'partition pruning', 'min/max statistics', 'optimistic concurrency', 'compaction', 'vacuum']

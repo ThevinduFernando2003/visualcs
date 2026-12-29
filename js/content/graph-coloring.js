@@ -84,7 +84,7 @@
       what: 'A proper vertex colouring assigns colours so that no edge joins two vertices of the same colour. The chromatic number χ(G) is the fewest colours needed. Greedy, Welsh–Powell (largest degree first) and DSatur (most-constrained first) give quick colourings; backtracking finds χ exactly for small graphs. The chromatic polynomial P(G, k) counts proper colourings with k colours and is computed by deletion–contraction.',
       why: 'Scheduling with conflicts (exams, meetings, register allocation, frequency assignment) is graph colouring: vertices are tasks, edges are conflicts, colours are time slots or resources. Fewer colours = fewer slots.',
       problem: 'Assigning the minimum number of resources (slots, frequencies, registers) so that conflicting items never share one.',
-      where: 'Exam and course timetabling, compiler register allocation, mobile frequency planning, map colouring, Sudoku, task scheduling in parallel computing.',
+      where: 'Exam and class timetabling, compiler register allocation, mobile frequency planning, map colouring, Sudoku, task scheduling in parallel computing.',
       happens: 'Build the conflict graph → choose an order (given, by degree, or by saturation) → give each vertex the smallest colour not used by its coloured neighbours → the number of colours used is an upper bound on χ → a clique or odd cycle gives a lower bound → backtracking closes the gap.',
       model: '<b>Seating guests who argue:</b> each guest (vertex) needs a table (colour) where none of the people they argue with (neighbours) sit. Seat the most quarrelsome first and you usually need fewer tables.',
       outcomes: ['Define proper colouring and χ(G); find bounds from cliques and odd cycles.', 'Apply greedy, Welsh–Powell and DSatur by hand.', 'Show that greedy depends on vertex order.', 'Compute chromatic polynomials by deletion–contraction and standard formulas.', 'Model timetabling as colouring.']
@@ -158,7 +158,7 @@
       adv: [['Models conflicts', 'Many scheduling problems.'], ['Fast heuristics', 'Good schedules quickly.'], ['Bounds', 'Certify optimality when they meet.'], ['Counting', 'Chromatic polynomial.']],
       dis: [['NP-hard', 'Exact χ is expensive.'], ['Order-sensitive', 'Greedy can be very poor.'], ['Polynomial blow-up', 'Deletion–contraction is exponential.']],
       lim: [['Extra constraints', 'Rooms, preferences need richer models.'], ['Weighted conflicts', 'Soft constraints.'], ['Dynamic changes', 'Re-colouring.']],
-      apps: [['Timetables', 'Exams, courses.'], ['Compilers', 'Register allocation.'], ['Telecom', 'Frequency assignment.'], ['Puzzles', 'Sudoku.']]
+      apps: [['Timetables', 'Exams, classes.'], ['Compilers', 'Register allocation.'], ['Telecom', 'Frequency assignment.'], ['Puzzles', 'Sudoku.']]
     },
     J: {
       defs: [['Chromatic number', `The ${kw('minimum number of colours')} in a proper colouring.`], ['Chromatic polynomial', `${kw('Number of proper colourings')} with k colours.`], ['Welsh–Powell', `Greedy colouring in ${kw('decreasing degree')} order.`]],

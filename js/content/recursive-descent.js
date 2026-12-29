@@ -61,7 +61,7 @@
       problem: 'Turn an LL(1) grammar directly into readable code that parses, builds structure and reports errors.',
       where: 'Compilers and interpreters, JSON/XML/config parsers, expression evaluators, command-line argument parsers, template engines.',
       happens: 'Make the grammar LL(1) → simplify to regular right parts → one procedure per nonterminal → case on lookahead, read terminals, call nonterminals → write productions on exit → errors when a read fails.',
-      model: '<b>A set of nested recipe cards:</b> the “Main course” card says “make a Sauce, then add Pasta”. You put Main aside, follow the Sauce card (which may refer to “Stock”), and when Sauce is done you return to exactly where you left Main. The pile of half-finished cards is the call stack; the order in which cards finish is the bottom-up derivation.',
+      model: '<b>A set of nested recipe cards:</b> the “Main dish” card says “make a Sauce, then add Pasta”. You put Main aside, follow the Sauce card (which may refer to “Stock”), and when Sauce is done you return to exactly where you left Main. The pile of half-finished cards is the call stack; the order in which cards finish is the bottom-up derivation.',
       outcomes: ['Write a recursive-descent procedure for each nonterminal.', 'Use the lookahead and select sets to choose alternatives.', 'Replace tail recursion by loops (regular right-part grammars).', 'Trace the call stack on an input.', 'Emit productions in post-order to describe the derivation tree.', 'Detect and report syntax errors.']
     },
     B: {

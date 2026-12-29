@@ -105,7 +105,7 @@
       defs: [['Dynamic programming', `Solving ${kw('overlapping subproblems')} once each, storing results in a ${kw('table')}.`], ['Optimal substructure', `An optimal solution contains ${kw('optimal sub-solutions')}.`], ['Memoisation', `${kw('Top-down')} recursion with a cache of results.`]],
       two: [['Two properties needed for DP?', `<p>${kw('Optimal substructure')} and ${kw('overlapping subproblems')}.</p>`], ['Memoised vs bottom-up?', '<p>Same asymptotics; bottom-up avoids recursion.</p>'], ['Why does greedy fail on 0/1 knapsack?', '<p>No greedy-choice property.</p>']],
       five: [['Give the matrix-chain recurrence and fill a small table.', '<p>m and s tables.</p>'], ['Solve rod cutting for n = 4.', '<p>r₄ = 10, 2 + 2.</p>']],
-      ten: [['Explain dynamic programming with matrix-chain multiplication and compare with greedy using knapsack.', '<p>Full answer.</p>']],
+      ten: [['Explain dynamic programming with matrix-chain multiplication and compare with greedy using knapsack.', '']],
       numerical: [['Cost of multiplying 10×100 by 100×5?', '<div class="calc"><span class="hl">5000</span></div>'], ['Matrix chain 10×100, 100×5, 5×50: optimal cost?', '<div class="calc">((A₁A₂)A₃): 5000 + 2500 = <span class="hl">7500</span></div>']],
       marks: '<ul class="mb-0"><li>Concept and properties: 3.</li><li>Recurrence and table: 4.</li><li>Greedy comparison: 3.</li></ul>',
       keywords: ['dynamic programming', 'optimal substructure', 'overlapping subproblems', 'memoisation', 'bottom-up', 'recurrence', 'rod cutting', 'matrix-chain', 'parenthesisation', 's table', 'greedy-choice property', 'fractional knapsack', '0/1 knapsack', 'pseudo-polynomial']

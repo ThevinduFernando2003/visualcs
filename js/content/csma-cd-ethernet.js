@@ -91,7 +91,7 @@
       defs: [['Back-off', `Wait ${kw('r·slot')}, r < 2^min(n,10).`], ['Slot time', `${kw('512 bit times')} ≥ round trip.`], ['VLAN', `${kw('802.1Q-tagged')} logical LAN.`]],
       two: [['Define n, k and r.', '<p>Collisions so far; min(n,10); random slots.</p>'], ['Why a minimum frame size?', '<p>Detect collisions while sending.</p>'], ['Why do switches remove collisions?', '<p>Dedicated full-duplex links.</p>']],
       five: [['Define five back-off parameters.', '<p>Slot, IFG, jam, 10, 16.</p>'], ['Outline the back-off algorithm.', '<p>Flowchart.</p>']],
-      ten: [['Explain CSMA/CD and its back-off, why it does not scale, and how switching, VLANs and MPLS/VPLS shape modern organisation networks.', '<p>Full answer.</p>']],
+      ten: [['Explain CSMA/CD and its back-off, why it does not scale, and how switching, VLANs and MPLS/VPLS shape modern organisation networks.', '']],
       numerical: [['Range after collision 3?', '<div class="calc"><span class="hl">0..7</span></div>'], ['Max slots?', '<div class="calc"><span class="hl">1023</span></div>'], ['Attempts before abort?', '<div class="calc"><span class="hl">16</span></div>']],
       marks: '<ul class="mb-0"><li>Parameters: 5.</li><li>Algorithm: 5.</li><li>Design: 10.</li></ul>',
       keywords: ['CSMA/CD', 'carrier sense', 'collision', 'jam', 'slot time', 'inter-frame gap', 'binary exponential back-off', 'minimum frame', 'switch', 'full duplex', 'VLAN', '802.1Q', 'MPLS', 'VPLS', 'SDN']

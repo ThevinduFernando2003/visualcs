@@ -92,7 +92,7 @@
       defs: [['D’Alembert solution', `${kw('½[f(x − ct) + f(x + ct)]')} for zero initial velocity.`], ['Normal mode', `Standing wave ${kw('sin(nπx/L) cos(nπct/L)')}.`], ['CFL condition', `${kw('cΔt/Δx ≤ 1')} for explicit wave schemes.`]],
       two: [['Why does a wave reflect inverted at a fixed end?', '<p>The odd extension keeps u(0) = 0.</p>'], ['Why are string frequencies harmonic?', '<p>ωₙ = nπc/L, integer multiples.</p>'], ['State the CFL condition.', '<p>C = cΔt/Δx ≤ 1.</p>']],
       five: [['Solve the plucked-string problem by d’Alembert and describe the motion over one period.', '<p>Split, reflect inverted, recombine at t = 2L/c.</p>'], ['Derive the leapfrog scheme and its stability condition.', '<p>Central differences; C ≤ 1.</p>']],
-      ten: [['Analyse the vibrating string: derivation, d’Alembert and Fourier solutions, harmonics, and a stable finite-difference method.', '<p>Full answer.</p>']],
+      ten: [['Analyse the vibrating string: derivation, d’Alembert and Fourier solutions, harmonics, and a stable finite-difference method.', '']],
       numerical: [['Period of motion for L = 1, c = 1?', '<div class="calc"><span class="hl">2</span></div>'], ['C for c = 2, Δt = 0.01, Δx = 0.05?', '<div class="calc"><span class="hl">0.4</span></div>'], ['A₁ for p = 0.3?', '<div class="calc"><span class="hl">≈ 0.780</span></div>']],
       marks: '<ul class="mb-0"><li>Derivation: 2.</li><li>Exact solutions: 4.</li><li>Numerics and CFL: 4.</li></ul>',
       keywords: ['wave equation', 'wave speed', 'hyperbolic', 'characteristics', 'd’Alembert', 'odd extension', 'reflection', 'standing wave', 'normal mode', 'fundamental', 'harmonics', 'leapfrog', 'Courant number', 'CFL condition', 'dispersion']

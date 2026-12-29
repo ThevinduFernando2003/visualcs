@@ -97,7 +97,7 @@
       defs: [['Def-clear path', `A path with ${kw('no redefinition')} of v between def and use.`], ['du-path', `A ${kw('simple, def-clear')} path from a def to a use.`], ['All-uses coverage', `Every ${kw('du-pair')} is toured by some du-path.`]],
       two: [['Distinguish a def and a use.', '<p>Store vs read.</p>'], ['Why is [1, 2, 3, 5] infeasible for i in sumEven?', '<p>i = 0 is even on the first pass.</p>'], ['State the data-flow subsumption chain.', '<p>ADUPC ⊒ AUC ⊒ ADC.</p>']],
       five: [['List the du-paths for X and count ADC, AUC, ADUPC.', '<p>4 paths; 1, 2, 4.</p>'], ['Enumerate du-paths for i in sumEven.', '<p>10 paths; 2 defs, 8 pairs.</p>']],
-      ten: [['Explain data-flow testing, du-paths and the three criteria with an example containing a loop.', '<p>Full answer.</p>']],
+      ten: [['Explain data-flow testing, du-paths and the three criteria with an example containing a loop.', '']],
       numerical: [['du-paths for X?', '<div class="calc"><span class="hl">4</span></div>'], ['du-pairs for i?', '<div class="calc"><span class="hl">8</span></div>'], ['du-paths for i?', '<div class="calc"><span class="hl">10</span></div>']],
       marks: '<ul class="mb-0"><li>Defs, uses, def-clear: 3.</li><li>du-paths and criteria: 4.</li><li>Infeasibility and hierarchy: 3.</li></ul>',
       keywords: ['definition', 'use', 'def-clear', 'reach', 'du-pair', 'du-path', 'du-tour', 'all-defs', 'all-uses', 'all-du-paths', 'infeasible', 'coupling', 'last-def', 'first-use', 'subsumption']

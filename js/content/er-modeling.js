@@ -89,13 +89,13 @@
       rels: [Rl('employs', 335, 130, 'Branch', '1', 'Doctor', 'N', { tb: 1 }), Rl('attends', 520, 265, 'Doctor', '1', 'Appointment', 'N', { tb: 1 }),
         Rl('books', 725, 265, 'Patient', '1', 'Appointment', 'N', { tb: 1 }), Rl('uses', 335, 400, 'Appointment', 'M', 'Treatment', 'N', { attrs: [At('Qty')] }),
         Rl('billed', 725, 400, 'Appointment', '1', 'Invoice', '1', { tb: 1 })] } },
-    uni: { name: 'University', note: 'Students enrol in courses taught by lecturers; lecturers belong to departments and one of them heads each department.', S: {
+    uni: { name: 'Training academy', note: 'Students enrol in workshops taught by trainers; trainers belong to departments and one of them heads each department.', S: {
       entities: [E('Student', 190, 170, [100, 260], [At('StudentID', { k: 1 }), At('SName'), At('Emails', { mv: 1 })]),
-        E('Course', 620, 170, [20, 160], [At('Code', { k: 1 }), At('Title'), At('Credits')]),
-        E('Lecturer', 620, 430, [190, 300], [At('StaffID', { k: 1 }), At('LName'), At('Office')]),
+        E('Workshop', 620, 170, [20, 160], [At('Code', { k: 1 }), At('Title'), At('Credits')]),
+        E('Trainer', 620, 430, [190, 300], [At('StaffID', { k: 1 }), At('LName'), At('Office')]),
         E('Dept', 960, 430, [-80, 60], [At('DeptCode', { k: 1 }), At('DeptName')])],
-      rels: [Rl('enrols', 405, 170, 'Student', 'M', 'Course', 'N', { attrs: [At('Grade')] }), Rl('teaches', 620, 300, 'Lecturer', '1', 'Course', 'N', { tb: 1 }),
-        Rl('belongs', 790, 345, 'Dept', '1', 'Lecturer', 'N', { tb: 1 }), Rl('heads', 790, 515, 'Lecturer', '1', 'Dept', '1', { tb: 1, as: 'HeadID' })] } }
+      rels: [Rl('enrols', 405, 170, 'Student', 'M', 'Workshop', 'N', { attrs: [At('Grade')] }), Rl('teaches', 620, 300, 'Trainer', '1', 'Workshop', 'N', { tb: 1 }),
+        Rl('belongs', 790, 345, 'Dept', '1', 'Trainer', 'N', { tb: 1 }), Rl('heads', 790, 515, 'Trainer', '1', 'Dept', '1', { tb: 1, as: 'HeadID' })] } }
   };
   VCS.er = { map, kind, cycle, cardLabel, presets, clone };
 
@@ -179,14 +179,14 @@
       adv: [['Readable by clients', 'Diagrams validate requirements early.'], ['Systematic mapping', 'Tables follow mechanically.'], ['Produces near-3NF schemas', 'Each table holds one kind of fact.'], ['Tool support', 'Forward-engineer DDL.']],
       dis: [['Notation variety', 'Chen, crow’s foot, UML, IE.'], ['No behaviour', 'Only structure, not processes.'], ['Ambiguous requirements', 'Cardinality may be guessed wrong.']],
       lim: [['Large models', 'Hundreds of entities become unreadable.'], ['Constraints beyond keys', 'Need triggers/CHECKs.'], ['NoSQL', 'Document models map differently.']],
-      apps: [['Clinic and hospital systems', 'Appointments, billing, insurance.'], ['University records', 'Students, courses, enrolments.'], ['E-commerce', 'Orders, items, customers.'], ['ERP', 'Departments, employees, projects.']]
+      apps: [['Clinic and hospital systems', 'Appointments, billing, insurance.'], ['University records', 'Students, workshops, enrolments.'], ['E-commerce', 'Orders, items, customers.'], ['ERP', 'Departments, employees, projects.']]
     },
     J: {
       defs: [['Weak entity', `An entity type ${kw('without a key of its own')}, identified by its owner’s key plus a ${kw('partial key')}.`], ['Total participation', `${kw('Every')} entity must take part in the relationship (double line).`], ['Cardinality ratio', `${kw('Maximum')} number of relationship instances per entity: 1:1, 1:N, M:N.`]],
       two: [['Why does an M:N relationship need its own table?', `<p>A single FK column can hold ${kw('only one partner')} per row.</p>`], ['How is a multivalued attribute mapped?', `<p>${kw('New table (owner key, value)')}, both forming the PK.</p>`], ['Where does the FK go in a 1:N relationship?', `<p>In the ${kw('N-side')} table.</p>`]],
       five: [['Map a weak entity and its identifying relationship, with an example.', '<p>Dependent(SSN→Employee, DepName, …), PK (SSN, DepName), ON DELETE CASCADE; partial key underlined dashed; total participation.</p>'], ['Compare the three options for mapping a 1:1 relationship.', '<p>FK approach (total side), merged-relation approach (both total), cross-reference table (both partial, rare).</p>']],
       ten: [['Draw an ER diagram for a given scenario and map it to a relational schema, explaining each step.', '<p>Identify entities/attributes/keys → relationships with cardinality and participation → draw Chen diagram → apply steps 1–7 (Section G) → list tables with PK/FK/NOT NULL → justify choices (1:1 side, M:N table) → note normal form.</p>']],
-      numerical: [['An ER model has 5 strong entities, 1 weak entity, 3 1:N, 1 1:1, 2 M:N relationships and 2 multivalued attributes. How many tables?', '<div class="calc">5 + 1 + 0 + 0 + 2 + 2 = <span class="hl">10 tables</span></div>'], ['Junction table for Student M:N Course with 300 students each taking 6 courses: how many rows?', '<div class="calc">300 × 6 = <span class="hl">1800</span></div>']],
+      numerical: [['An ER model has 5 strong entities, 1 weak entity, 3 1:N, 1 1:1, 2 M:N relationships and 2 multivalued attributes. How many tables?', '<div class="calc">5 + 1 + 0 + 0 + 2 + 2 = <span class="hl">10 tables</span></div>'], ['Junction table for Student M:N Workshop with 300 students each taking 6 workshops: how many rows?', '<div class="calc">300 × 6 = <span class="hl">1800</span></div>']],
       marks: '<ul class="mb-0"><li>Entities and keys: 2.</li><li>Relationships with correct cardinality/participation: 3.</li><li>Weak/multivalued handled: 2.</li><li>Correct mapping with PK/FK: 3.</li></ul>',
       keywords: ['entity', 'attribute', 'relationship', 'cardinality', 'participation', 'weak entity', 'partial key', 'multivalued', 'derived', 'foreign key', 'junction table', 'mapping']
     },
@@ -194,7 +194,7 @@
       { t: 'mcq', q: 'Department 1 : N Employee. Where does the foreign key go?', o: ['In Department', 'In Employee', 'In a new table', 'In both'], a: 1, why: 'FK goes on the N side.', no: ['A department has many employees — one column cannot hold them.', null, 'Only needed for M:N.', 'Redundant.'] },
       { t: 'tf', q: 'True or false: a derived attribute such as Age is normally stored as a column.', a: false, why: 'It is computed from DOB when queried.' },
       { t: 'fill', q: 'An entity type without a key of its own is a ____ entity.', a: ['weak'], why: 'Weak entity.' },
-      { t: 'num', q: 'Student M:N Course with attribute Grade maps to how many tables in total (no other attributes multivalued)?', a: 3, tol: 0, why: 'Student, Course and Enrols.' },
+      { t: 'num', q: 'Student M:N Workshop with attribute Grade maps to how many tables in total (no other attributes multivalued)?', a: 3, tol: 0, why: 'Student, Workshop and Enrols.' },
       { t: 'mcq', q: 'A double line between an entity and a relationship in Chen notation means…', o: ['Many', 'Total participation', 'Weak relationship', 'Derived'], a: 1, why: 'Every entity must participate.', no: ['Shown with N/M.', null, 'Double diamond.', 'Dashed ellipse.'] },
       { t: 'scn', q: 'A doctor can have several phone numbers. Best mapping?', o: ['Phone1, Phone2, Phone3 columns', 'Comma-separated Phones column', 'Doctor_Phones(DoctorID, Phone) table', 'Ignore it'], a: 2, why: 'Multivalued attribute → own table (1NF).', no: ['Fixed limit, many NULLs.', 'Violates 1NF.', null, 'Loses data.'] },
       { t: 'order', q: 'Order the mapping steps.', o: ['Strong entities', 'Weak entities', '1:1 relationships', '1:N relationships', 'M:N relationships', 'Multivalued attributes'], why: 'Algorithm order — referenced tables exist before FKs point to them.' },

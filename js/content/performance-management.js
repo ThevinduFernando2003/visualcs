@@ -91,7 +91,7 @@
       defs: [['Performance management', `A ${kw('continuous')} cycle to align and develop performance.`], ['AMO', `Performance = f(${kw('Ability, Motivation, Opportunity')}).`], ['Central tendency', `Rating ${kw('everyone in the middle')}.`]],
       two: [['Distinguish PM and appraisal.', '<p>System vs measurement step.</p>'], ['Name four rater errors.', '<p>Halo, leniency, central tendency, recency.</p>'], ['What is 360-degree feedback?', '<p>Ratings from all around the employee.</p>']],
       five: [['Diagnose the four raters from their ratings.', '<p>Lenient, central, none, strict.</p>'], ['Compute the 360 and MBO scores.', '<p>≈ 4.0; 88.83 %.</p>']],
-      ten: [['Discuss the performance management process, appraisal methods and rater errors, with calculations.', '<p>Full answer.</p>']],
+      ten: [['Discuss the performance management process, appraisal methods and rater errors, with calculations.', '']],
       numerical: [['Pairs for 6 people?', '<div class="calc"><span class="hl">15</span></div>'], ['Mean of 5,5,4,5,4,5?', '<div class="calc"><span class="hl">4.67</span></div>'], ['110/100 × 30 %?', '<div class="calc"><span class="hl">33 points</span></div>']],
       marks: '<ul class="mb-0"><li>Concepts and cycle: 3.</li><li>Methods and calculations: 4.</li><li>Errors and meetings: 3.</li></ul>',
       keywords: ['performance', 'AMO', 'discretionary behaviour', 'performance management', 'performance appraisal', 'plan', 'monitor', 'review', 'reward', 'rating scale', 'checklist', 'ranking', 'paired comparison', 'critical incident', '360-degree feedback', 'MBO', 'balanced scorecard', 'halo', 'leniency', 'central tendency', 'recency', 'calibration']

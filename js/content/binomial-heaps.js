@@ -91,7 +91,7 @@
       defs: [['Binomial tree', `B_k: ${kw('two B_{k−1}')} joined; 2^k nodes.`], ['Pairwise combine', `Link trees of ${kw('equal degree')}.`], ['Max degree', `${kw('⌊log₂ n⌋')}.`]],
       two: [['What is the maximum degree in a binomial heap of n nodes? Justify.', '<p>Degree d needs 2^d nodes ⇒ ≤ ⌊log₂ n⌋.</p>'], ['How does insert work lazily?', '<p>Add a B₀ to the root list.</p>'], ['Why O(1) meld?', '<p>Concatenate root lists.</p>']],
       five: [['Perform remove-min on a given binomial heap with pairwise combine.', '<p>Spill children, combine equal degrees.</p>'], ['Explain the amortized analysis.', '<p>Φ = #trees.</p>']],
-      ten: [['Describe binomial trees and heaps, all operations with the enhanced remove-min, the degree bound and the amortized costs.', '<p>Full answer.</p>']],
+      ten: [['Describe binomial trees and heaps, all operations with the enhanced remove-min, the degree bound and the amortized costs.', '']],
       numerical: [['Nodes in B₄?', '<div class="calc"><span class="hl">16</span></div>'], ['Max degree for n = 100?', '<div class="calc"><span class="hl">6</span></div>'], ['Trees after combining n = 10?', '<div class="calc"><span class="hl">2</span></div>']],
       marks: '<ul class="mb-0"><li>Remove root: 2.</li><li>Combines: 6.</li><li>Result: 2.</li></ul>',
       keywords: ['binomial tree', 'B_k', 'binomial heap', 'root list', 'min pointer', 'lazy insert', 'meld', 'remove-min', 'pairwise combine', 'degree table', 'max degree', 'log n', 'binary representation', 'potential', 'amortized']

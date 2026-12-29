@@ -130,7 +130,7 @@
           return { ok, given: seq.length + ' steps placed', right: '<ol class="mb-0">' + q.o.map(s => `<li>${s}</li>`).join('') + '</ol>' };
         };
       } else if (q.t === 'match') {
-        const rights = shuffle(q.o.map(p => p[1]), seed);
+        const rights = shuffle([...new Set(q.o.map(p => p[1]))], seed); /* a right-hand answer can apply to several items */
         body.innerHTML = q.o.map((p, k) => `<div class="match-row"><span>${p[0]}</span><select aria-label="Match for ${VCS.esc(p[0].replace(/<[^>]+>/g, ''))}" data-k="${k}"><option value="">— choose —</option>${rights.map(r => `<option>${r}</option>`).join('')}</select></div>`).join('');
         if (!opt.deferred) row.innerHTML = '<button class="btn btn-primary btn-sm" data-check>Check matches</button>';
         collect = () => Array.from(body.querySelectorAll('select')).map(s => s.value);

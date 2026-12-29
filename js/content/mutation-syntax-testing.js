@@ -93,7 +93,7 @@
       defs: [['Mutant', `A program or string with ${kw('one small syntactic change')}.`], ['Strong kill', `The mutant’s ${kw('output differs')} from the original’s.`], ['Mutation score', `${kw('Killed / (total − equivalent)')}.`]],
       two: [['Distinguish TSC and PDC.', '<p>Every terminal vs every production; PDC ⊒ TSC.</p>'], ['Why can (5, 3) weakly but not strongly kill Δ1?', '<p>State differs (B ≠ A) but both return 3.</p>'], ['What is an equivalent mutant?', '<p>Identical behaviour on all inputs.</p>']],
       five: [['Compute the mutation score as tests are added.', '<p>0.6, 0.8, 0.8, 1.0.</p>'], ['Show that B < minVal is equivalent.', '<p>minVal = A at that point.</p>']],
-      ten: [['Explain syntax-based testing: grammars, mutation operators, strong/weak killing and mutation score.', '<p>Full answer.</p>']],
+      ten: [['Explain syntax-based testing: grammars, mutation operators, strong/weak killing and mutation score.', '']],
       numerical: [['Productions in the grammar?', '<div class="calc"><span class="hl">6</span></div>'], ['Score with (5,3), (3,5)?', '<div class="calc"><span class="hl">4/5 = 0.8</span></div>'], ['Strings derivable at depth ≤ 4?', '<div class="calc"><span class="hl">6</span></div>']],
       marks: '<ul class="mb-0"><li>Grammars and coverage: 3.</li><li>Operators and killing: 4.</li><li>Equivalence and score: 3.</li></ul>',
       keywords: ['BNF', 'terminal', 'production', 'terminal symbol coverage', 'production coverage', 'derivation coverage', 'ground string', 'mutant', 'mutation operator', 'ABS', 'ROR', 'SVR', 'strong kill', 'weak kill', 'equivalent mutant', 'stillborn', 'mutation score']

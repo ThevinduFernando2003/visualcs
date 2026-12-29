@@ -92,7 +92,7 @@
       defs: [['Fuzzy relation', `A fuzzy set on ${kw('X × Y')}.`], ['Max-min composition', `${kw('max over y of min')}(R(x,y), S(y,z)).`], ['Similarity relation', `${kw('Reflexive, symmetric, transitive')} fuzzy relation.`]],
       two: [['Compose two given relation matrices (max-min).', '<p>Worked in G.</p>'], ['Define the projection of a relation.', '<p>Row/column maxima.</p>'], ['When is a fuzzy relation transitive?', '<p>R ∘ R ⊆ R.</p>']],
       five: [['Compute max-min and max-product for given R, S and compare.', '<p>Product ≤ min.</p>'], ['Explain the compositional rule of inference with an example.', '<p>B′ = A′ ∘ (A×B).</p>']],
-      ten: [['Explain fuzzy relations, Cartesian product, composition, relation properties, transitive closure and inference with worked numbers.', '<p>Full answer.</p>']],
+      ten: [['Explain fuzzy relations, Cartesian product, composition, relation properties, transitive closure and inference with worked numbers.', '']],
       numerical: [['(R∘S)(x₂, z₁) max-min?', '<div class="calc"><span class="hl">0.8</span></div>'], ['Same, max-product?', '<div class="calc"><span class="hl">0.72</span></div>'], ['proj_X R?', '<div class="calc"><span class="hl">[0.8, 0.9]</span></div>']],
       marks: '<ul class="mb-0"><li>Matrix setup: 2.</li><li>Composition: 5.</li><li>Properties/inference: 3.</li></ul>',
       keywords: ['fuzzy relation', 'matrix', 'Cartesian product', 'projection', 'max-min', 'max-product', 'composition', 'reflexive', 'symmetric', 'transitive', 'tolerance', 'similarity', 'transitive closure', 'α-cut', 'compositional rule of inference']

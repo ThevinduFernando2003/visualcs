@@ -91,7 +91,7 @@
       defs: [['Constraint analysis', `Checking ${kw('declaration, scope and type')} rules after parsing.`], ['Declaration table', `Names with ${kw('kind and type')}, via enter and lookup.`], ['Duplicate declaration', `A name ${kw('declared twice')} in one scope.`]],
       two: [['Why can a CFG not enforce declare-before-use?', '<p>It is context-sensitive.</p>'], ['List the four declaration-table operations.', '<p>open, enter, lookup, close.</p>'], ['Give two semantic errors in a sensor DSL.', '<p>Undeclared device; out-of-range parameter.</p>']],
       five: [['Write the steps of constraint analysis for program Two.', '<p>open; enter Two, file, n; lookup n; check bounds; close.</p>'], ['Explain how type checking handles a for loop.', '<p>Integer variable and bounds.</p>']],
-      ten: [['Describe constraint analysis with a declaration table, with a worked program and error examples.', '<p>Full answer.</p>']],
+      ten: [['Describe constraint analysis with a declaration table, with a worked program and error examples.', '']],
       numerical: [['Entries for program Two?', '<div class="calc"><span class="hl">3</span></div>'], ['Errors in the duplicate variant?', '<div class="calc"><span class="hl">1</span></div>'], ['Errors in the correct program?', '<div class="calc"><span class="hl">0</span></div>']],
       marks: '<ul class="mb-0"><li>Why and table: 3.</li><li>Trace: 4.</li><li>Errors: 3.</li></ul>',
       keywords: ['constraint analysis', 'semantic analysis', 'context-sensitive', 'declaration table', 'symbol table', 'scope', 'enter', 'lookup', 'type checking', 'undeclared', 'duplicate declaration', 'decorated AST']

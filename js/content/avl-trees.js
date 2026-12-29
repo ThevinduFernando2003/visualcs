@@ -85,7 +85,7 @@
       defs: [['Balance factor', `${kw('h(L) − h(R)')} at a node.`], ['AVL property', `Every bf ∈ ${kw('{−1, 0, 1}')}.`], ['Double rotation', `${kw('Two')} single rotations (LR or RL).`]],
       two: [['Identify the rotation for an insert into the right child’s left subtree.', '<p>RL.</p>'], ['How many rotations can an insert need?', '<p>One (single or double).</p>'], ['Height bound of AVL trees?', '<p>&lt; 1.44 log₂(n+2).</p>']],
       five: [['Insert a given key sequence into an empty AVL tree showing each step and balance factor.', '<p>Worked in G.</p>'], ['Derive N(h).', '<p>Recurrence.</p>']],
-      ten: [['Define AVL trees, derive the height bound, explain the four rotation cases and trace an insertion sequence.', '<p>Full answer.</p>']],
+      ten: [['Define AVL trees, derive the height bound, explain the four rotation cases and trace an insertion sequence.', '']],
       numerical: [['N(5)?', '<div class="calc"><span class="hl">12</span></div>'], ['Root after inserting 30, 35, 40?', '<div class="calc"><span class="hl">35</span></div>'], ['Final height for the 7-key example?', '<div class="calc"><span class="hl">3</span></div>']],
       marks: '<ul class="mb-0"><li>Each insert step: 1.</li><li>Correct rotations: 3.</li><li>Final tree: 2.</li></ul>',
       keywords: ['AVL tree', 'balance factor', 'height', 'AVL property', 'N(h)', 'Fibonacci', '1.44 log n', 'LL', 'RR', 'LR', 'RL', 'single rotation', 'double rotation', 'first unbalanced ancestor', 'red-black']

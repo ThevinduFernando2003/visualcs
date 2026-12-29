@@ -91,7 +91,7 @@
       defs: [['GOSS', `Keep ${kw('large-gradient')} rows, sample the rest with weight (1 − a)/b.`], ['Data parallelism', `Replicate the ${kw('model')}, split the data.`], ['Ring all-reduce', `Each worker sends ${kw('2(p − 1)/p · M')}.`]],
       two: [['Why are histograms faster than exact splits?', '<p>No sorting; B − 1 tests instead of n − 1.</p>'], ['What is histogram subtraction?', '<p>Sibling = parent − child.</p>'], ['Why is a parameter server a bottleneck?', '<p>Its link carries 2pM per step.</p>']],
       five: [['Find the best split of the given 4-bin gradient histogram.', '<p>After bin 2, gain 20.17.</p>'], ['Compare parameter server and ring all-reduce for 8 workers and 400 MB.', '<p>6.4 GB vs 0.7 GB per worker.</p>']],
-      ten: [['Explain how gradient boosting and neural network training are scaled to big data, with calculations.', '<p>Full answer.</p>']],
+      ten: [['Explain how gradient boosting and neural network training are scaled to big data, with calculations.', '']],
       numerical: [['GOSS weight for a = 0.2, b = 0.2?', '<div class="calc"><span class="hl">4</span></div>'], ['PS traffic for p = 8, M = 0.4 GB?', '<div class="calc"><span class="hl">6.4 GB</span></div>'], ['Thresholds tested with 4 bins?', '<div class="calc"><span class="hl">3</span></div>']],
       marks: '<ul class="mb-0"><li>Histogram split: 3.</li><li>GOSS/EFB/subtraction: 3.</li><li>Parallelism and communication: 4.</li></ul>',
       keywords: ['histogram', 'bins', 'gradient', 'hessian', 'gain', 'histogram subtraction', 'GOSS', 'EFB', 'LightGBM', 'mini-batch SGD', 'data parallelism', 'model parallelism', 'pipeline parallelism', 'tensor parallelism', 'parameter server', 'all-reduce', 'ring all-reduce', 'straggler', 'speed-up']

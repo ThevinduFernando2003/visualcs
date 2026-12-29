@@ -91,7 +91,7 @@
       defs: [['EPF', `Retirement fund: ${kw('8 % employee + 12 % employer')}.`], ['ETF', `Employer pays ${kw('3 %')} of total earnings.`], ['Gratuity', `${kw('Half a month')} per year after ${kw('5 years')}.`]],
       two: [['State the hours limits for shop and office employees.', '<p>8 a day, 45 a week.</p>'], ['When is a gratuity payable?', '<p>On leaving after ≥ 5 years; within 30 days.</p>'], ['State the weekly holiday entitlement.', '<p>One whole and one half-holiday; paid if ≥ 28 h worked.</p>']],
       five: [['Compute EPF, ETF, take-home pay and employer cost on 150 000.', '<p>12 000, 18 000, 4 500; 138 000; 172 500.</p>'], ['Compute the gratuity for 12 years on 180 000 and the surcharge if paid two months late.', '<p>1 080 000; 15 % = 162 000.</p>']],
-      ten: [['Discuss the statutory social-security provisions for private-sector employees, with calculations.', '<p>Full answer.</p>']],
+      ten: [['Discuss the statutory social-security provisions for private-sector employees, with calculations.', '']],
       numerical: [['8 % of 150 000?', '<div class="calc"><span class="hl">12 000</span></div>'], ['180 000 / 2 × 12?', '<div class="calc"><span class="hl">1 080 000</span></div>'], ['14 × 2 500 × 8?', '<div class="calc"><span class="hl">280 000</span></div>']],
       marks: '<ul class="mb-0"><li>Shop and office rules: 3.</li><li>EPF and ETF: 4.</li><li>Gratuity and surcharge: 3.</li></ul>',
       keywords: ['social security', 'shop and office employees act', '8 hours', '45 hours', 'weekly holiday', 'public holiday', 'Poya', 'annual leave', 'EPF', '8 %', '12 %', 'ETF', '3 %', 'total earnings', 'interest', 'refund', 'nominee', 'gratuity', 'five years', 'half a month', 'surcharge']

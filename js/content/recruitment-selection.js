@@ -92,7 +92,7 @@
       defs: [['Recruitment', `Attracting a ${kw('pool')} of suitable candidates.`], ['Selection ratio', `${kw('Hires / applicants')}.`], ['EVP', `The distinctive ${kw('package')} an employer offers.`]],
       two: [['Distinguish recruitment and selection.', '<p>Attract vs choose.</p>'], ['What does AIDA stand for?', '<p>Attention, Interest, Desire, Action.</p>'], ['Name two highly valid selection methods.', '<p>Work samples, structured interviews, ability tests.</p>']],
       five: [['Compute the applicants needed for 8 hires with the given yield ratios.', '<p>200.</p>'], ['Compare internal and external recruitment.', '<p>Cost, speed, motivation, ideas.</p>']],
-      ten: [['Explain the recruitment and selection process with a yield calculation and weighted scoring of candidates.', '<p>Full answer.</p>']],
+      ten: [['Explain the recruitment and selection process with a yield calculation and weighted scoring of candidates.', '']],
       numerical: [['8 hires at 80 % acceptance → offers?', '<div class="calc"><span class="hl">10</span></div>'], ['600 000 / 8 hires?', '<div class="calc"><span class="hl">75 000</span></div>'], ['Weighted score of C?', '<div class="calc"><span class="hl">7.8</span></div>']],
       marks: '<ul class="mb-0"><li>Process and sources: 3.</li><li>Yield and costs: 4.</li><li>Methods and bias: 3.</li></ul>',
       keywords: ['recruitment', 'selection', 'job description', 'job specification', 'EVP', 'internal source', 'external source', 'referral', 'AIDA', 'yield pyramid', 'selection ratio', 'cost per hire', 'screening', 'structured interview', 'work sample', 'assessment centre', 'ability test', 'references', 'halo effect', 'horns effect', 'induction']

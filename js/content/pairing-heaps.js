@@ -91,7 +91,7 @@
       defs: [['Compare-link', `Larger root becomes ${kw('leftmost child')}.`], ['Two-pass', `Pair ${kw('left to right')}, meld ${kw('right to left')}.`], ['Pairing heap', `${kw('Single')} heap-ordered multiway tree.`]],
       two: [['How is insert done?', '<p>Compare-link with a singleton.</p>'], ['What does pass 1 do?', '<p>Melds neighbouring subtrees.</p>'], ['Decrease-key?', '<p>Cut, lower, meld with root.</p>']],
       five: [['Insert a given key sequence into an empty pairing heap, showing each step.', '<p>Compare-link each time.</p>'], ['Perform two-pass remove-min on a given heap.', '<p>Pass 1, then pass 2.</p>']],
-      ten: [['Describe pairing heaps, all operations, two-pass vs multipass, complexities and practical comparison with Fibonacci heaps.', '<p>Full answer.</p>']],
+      ten: [['Describe pairing heaps, all operations, two-pass vs multipass, complexities and practical comparison with Fibonacci heaps.', '']],
       numerical: [['New root after removing 12 here?', '<div class="calc"><span class="hl">18</span></div>'], ['Trees after pass 1 (5 subtrees)?', '<div class="calc"><span class="hl">3</span></div>'], ['Melds for k subtrees?', '<div class="calc"><span class="hl">k − 1</span></div>']],
       marks: '<ul class="mb-0"><li>Inserts: 4.</li><li>Pass 1: 3.</li><li>Pass 2: 3.</li></ul>',
       keywords: ['pairing heap', 'multiway tree', 'compare-link', 'leftmost child', 'insert O(1)', 'meld', 'remove-min', 'two-pass', 'pass 1', 'pass 2', 'multipass', 'decrease-key', 'child-sibling', 'self-adjusting', 'amortized']

@@ -92,7 +92,7 @@
       defs: [['ELT', `Load ${kw('raw data')} first, transform ${kw('in the warehouse')}.`], ['ref()', `dbt function declaring a ${kw('dependency')} on another model.`], ['Incremental model', `Processes only ${kw('new or changed rows')} each run.`]],
       two: [['Why has ELT replaced ETL in cloud stacks?', '<p>Cheap storage, elastic compute, raw kept.</p>'], ['How does dbt know the build order?', '<p>DAG from ref().</p>'], ['Why use a lookback in incremental models?', '<p>Late-arriving data.</p>']],
       five: [['Draw a model DAG and its build order.', '<p>Levels, threads.</p>'], ['Explain dbt tests with examples.', '<p>unique, not_null, accepted_values.</p>']],
-      ten: [['Explain ELT with dbt: layers, ref() DAG, build order, tests, selection and incremental models, with an example.', '<p>Full answer.</p>']],
+      ten: [['Explain ELT with dbt: layers, ref() DAG, build order, tests, selection and incremental models, with an example.', '']],
       numerical: [['Chain 4 + 6 + 8 + 5 s; other models 2 and 3 s in parallel. Minimum build time?', '<div class="calc"><span class="hl">23 s</span></div>'], ['30 days × 1 000 rows, daily full rebuild: total rows?', '<div class="calc"><span class="hl">465 000</span></div>'], ['Same with incremental, no lookback?', '<div class="calc"><span class="hl">30 000</span></div>']],
       marks: '<ul class="mb-0"><li>ETL vs ELT: 2.</li><li>DAG and order: 3.</li><li>Tests: 2.</li><li>Incremental: 3.</li></ul>',
       keywords: ['ETL', 'ELT', 'dbt', 'model', 'ref', 'source', 'DAG', 'topological order', 'threads', 'staging', 'mart', 'data test', 'materialisation', 'incremental', 'lookback']

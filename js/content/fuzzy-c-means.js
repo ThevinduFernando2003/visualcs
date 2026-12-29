@@ -92,7 +92,7 @@
       defs: [['Fuzzy c-means', `Clustering with ${kw('graded memberships')} summing to 1.`], ['Cluster centre', `${kw('Σ u^m x / Σ u^m')}.`], ['Fuzzifier', `Exponent ${kw('m > 1')} controlling softness.`]],
       two: [['Write the FCM objective.', '<p>J = ΣΣ u^m ‖x − v‖².</p>'], ['What constraint applies to U?', '<p>Each point’s memberships sum to 1.</p>'], ['Effect of m → 1?', '<p>Hard k-means.</p>']],
       five: [['Given points and a membership matrix, find the centre of cluster 1 (m = 2).', '<p>Worked in G: (1.2933, 3.0226).</p>'], ['Update the membership of one point from given centres.', '<p>Distance-ratio formula.</p>']],
-      ten: [['Describe the fuzzy c-means algorithm, derive its updates intuitively, run one iteration on given data, and compare with k-means.', '<p>Full answer.</p>']],
+      ten: [['Describe the fuzzy c-means algorithm, derive its updates intuitively, run one iteration on given data, and compare with k-means.', '']],
       numerical: [['Σ u₁² for u₁ = [.8,.9,.7,.1]?', '<div class="calc"><span class="hl">1.95</span></div>'], ['v₁ x-coordinate?', '<div class="calc"><span class="hl">1.2933</span></div>'], ['v₁ y-coordinate?', '<div class="calc"><span class="hl">3.0226</span></div>']],
       marks: '<ul class="mb-0"><li>Weights: 2.</li><li>Sums: 4.</li><li>Centre: 4.</li></ul>',
       keywords: ['fuzzy c-means', 'FCM', 'membership matrix', 'sum to one', 'fuzzifier', 'm', 'objective J_m', 'cluster centre', 'weighted mean', 'membership update', 'distance ratio', 'convergence', 'ε', 'k-means', 'hardening']

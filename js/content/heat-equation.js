@@ -91,7 +91,7 @@
       defs: [['Mesh ratio', `${kw('r = αΔt/Δx²')}; governs stability.`], ['Unconditional stability', `Stable for ${kw('every')} Δt.`], ['Crank–Nicolson', `${kw('Average')} of explicit and implicit differences; second order.`]],
       two: [['State the FTCS update.', '<p>uᵢ + r(uᵢ₋₁ − 2uᵢ + uᵢ₊₁).</p>'], ['Why r ≤ ½?', '<p>|1 − 4r| ≤ 1 for the highest mode.</p>'], ['Why use the Thomas algorithm?', '<p>Implicit systems are tridiagonal: O(n).</p>']],
       five: [['Derive the stability condition for FTCS by von Neumann analysis.', '<p>G = 1 − 4r sin²(θ/2).</p>'], ['Formulate one Crank–Nicolson step as a linear system.', '<p>Tridiagonal with 1 + r on the diagonal.</p>']],
-      ten: [['Solve the heat equation on a rod exactly and numerically; compare FTCS, backward Euler and Crank–Nicolson for stability and accuracy.', '<p>Full answer.</p>']],
+      ten: [['Solve the heat equation on a rod exactly and numerically; compare FTCS, backward Euler and Crank–Nicolson for stability and accuracy.', '']],
       numerical: [['r for α = 1, Δx = 0.1, Δt = 0.004?', '<div class="calc"><span class="hl">0.4</span></div>'], ['FTCS G at θ = π for r = 0.4?', '<div class="calc"><span class="hl">−0.6</span></div>'], ['Max stable Δt for Δx = 0.05?', '<div class="calc"><span class="hl">0.00125</span></div>']],
       marks: '<ul class="mb-0"><li>Scheme: 3.</li><li>Stability: 4.</li><li>Comparison: 3.</li></ul>',
       keywords: ['heat equation', 'diffusivity', 'Fourier’s law', 'series solution', 'finite difference', 'FTCS', 'explicit', 'mesh ratio', 'r ≤ ½', 'von Neumann', 'amplification factor', 'backward Euler', 'Crank–Nicolson', 'tridiagonal', 'Thomas algorithm']

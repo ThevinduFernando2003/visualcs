@@ -91,7 +91,7 @@
       defs: [['Right-linear grammar', `Productions ${kw('A → xB | x | ε')}.`], ['Table-driven scanner', `A generic loop doing ${kw('state := T[state][ch]')}.`], ['Arden’s rule', `${kw('X = αX + β ⇒ X = α*β')}.`]],
       two: [['Give the right-linear grammar for a(b|cd)*.', '<p>S → aA; A → bA | cB | ε; B → dA.</p>'], ['Why does ac get rejected?', '<p>Ends in S2, not accepting.</p>'], ['Contrast table-driven and hard-coded scanners.', '<p>Table + loop vs code per state.</p>']],
       five: [['Convert the grammar back to a regex.', '<p>Arden’s rule.</p>'], ['Write both scanners in pseudo-code.', '<p>Driver loop; labelled blocks.</p>']],
-      ten: [['For a(b+cd)*, build the NFA, grammar and minimal DFA, then write table-driven and hard-coded lexical analysers.', '<p>Full answer.</p>']],
+      ten: [['For a(b+cd)*, build the NFA, grammar and minimal DFA, then write table-driven and hard-coded lexical analysers.', '']],
       numerical: [['Live states in the minimal DFA?', '<div class="calc"><span class="hl">3</span></div>'], ['Accepted strings, length ≤ 5?', '<div class="calc"><span class="hl">12</span></div>'], ['Length exactly 6?', '<div class="calc"><span class="hl">8</span></div>']],
       marks: '<ul class="mb-0"><li>Conversions: 4.</li><li>DFA and table: 3.</li><li>Two scanners: 3.</li></ul>',
       keywords: ['regular expression', 'finite automaton', 'right-linear grammar', 'Thompson construction', 'subset construction', 'minimisation', 'Arden’s rule', 'transition table', 'table-driven', 'hard-coded', 'dead state', 'maximal munch']

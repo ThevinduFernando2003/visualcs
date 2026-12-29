@@ -94,7 +94,7 @@
       defs: [['Load factor', `${kw('α = n/m')}, items per slot.`], ['Primary clustering', `Linear probing builds ${kw('long runs')} of occupied slots.`], ['Universal hashing', `Choose the hash function ${kw('at random')} from a family.`]],
       two: [['Why choose m prime for division hashing?', '<p>Avoid patterns in keys sharing factors with m.</p>'], ['Why tombstones?', '<p>An empty gap would end later searches early.</p>'], ['Why does doubling give amortised O(1)?', '<p>Total copies form a geometric series &lt; 2n.</p>']],
       five: [['Insert a key set with linear probing and with chaining.', '<p>Tables and probe counts.</p>'], ['Compare linear probing and double hashing.', '<p>Clustering, formulas.</p>']],
-      ten: [['Explain hash tables: hash functions, collision resolution strategies, load factor analysis and resizing.', '<p>Full answer.</p>']],
+      ten: [['Explain hash tables: hash functions, collision resolution strategies, load factor analysis and resizing.', '']],
       numerical: [['Unsuccessful linear probe at α = 0.75?', '<div class="calc"><span class="hl">8.5</span></div>'], ['Uniform hashing unsuccessful at α = 0.75?', '<div class="calc"><span class="hl">4</span></div>'], ['39 mod 11?', '<div class="calc"><span class="hl">6</span></div>']],
       marks: '<ul class="mb-0"><li>Hashing: 2.</li><li>Traces: 4.</li><li>Analysis: 4.</li></ul>',
       keywords: ['hash function', 'collision', 'load factor', 'chaining', 'open addressing', 'linear probing', 'quadratic probing', 'double hashing', 'primary clustering', 'tombstone', 'rehashing', 'amortised', 'universal hashing', 'birthday paradox', 'polynomial hash']

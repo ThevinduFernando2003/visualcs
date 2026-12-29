@@ -95,7 +95,7 @@
       defs: [['Priority search tree', `${kw('Heap on y')} and ${kw('search on x')}.`], ['Three-sided query', `x in ${kw('[x_L, x_R]')}, y ≤ ${kw('y_T')}.`], ['Pruning', `Stop when node ${kw('y > y_T')}.`]],
       two: [['Space of a PST?', '<p>O(n).</p>'], ['Why stop at y > y_T?', '<p>Heap: descendants are larger.</p>'], ['Insert rule?', '<p>Keep smaller y, push the other down by x.</p>']],
       five: [['Insert given points into a PST and draw it.', '<p>Swaps and routing.</p>'], ['Answer a three-sided query showing visited and pruned nodes.', '<p>Walk.</p>']],
-      ten: [['Explain priority search trees: properties, insertion, deletion, three-sided queries and complexity.', '<p>Full answer.</p>']],
+      ten: [['Explain priority search trees: properties, insertion, deletion, three-sided queries and complexity.', '']],
       numerical: [['Root after the six inserts?', '<div class="calc"><span class="hl">(18,4)</span></div>'], ['Points reported for [10,40], y ≤ 35?', '<div class="calc"><span class="hl">3</span></div>'], ['Height bound over [0,64)?', '<div class="calc"><span class="hl">6</span></div>']],
       marks: '<ul class="mb-0"><li>Properties: 2.</li><li>Inserts: 5.</li><li>Query: 3.</li></ul>',
       keywords: ['priority search tree', 'heap on y', 'search on x', 'three-sided query', 'radix PST', 'swap on insert', 'route by x', 'pruning', 'delete promote', 'O(log n + k)', 'O(n) space', 'range tree', 'Cartesian tree', 'treap', 'interval stabbing']

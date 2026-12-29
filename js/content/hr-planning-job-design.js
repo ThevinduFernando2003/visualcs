@@ -92,7 +92,7 @@
       defs: [['HRP', `Planning to meet ${kw('future HR requirements')}.`], ['Job specification', `States the ${kw('KSAOs and experience')} required.`], ['MPS', `((SV + TI + TS)/3) × ${kw('A × F')}.`]],
       two: [['Distinguish a JD and a JS.', '<p>The job vs the person.</p>'], ['What is a Markov transition matrix?', '<p>Yearly stay, move and leave probabilities per grade.</p>'], ['Distinguish job range and depth.', '<p>Number of tasks vs discretion.</p>']],
       five: [['Forecast next year’s supply from the given headcount and matrix.', '<p>42, 27.8, 11.</p>'], ['Compute the MPS of two jobs and recommend redesign.', '<p>100 vs 9.33.</p>']],
-      ten: [['Explain the HR planning process with a numerical forecast and the role of job analysis and job design.', '<p>Full answer.</p>']],
+      ten: [['Explain the HR planning process with a numerical forecast and the role of job analysis and job design.', '']],
       numerical: [['9000 output / 120 per person?', '<div class="calc"><span class="hl">75</span></div>'], ['60 engineers × 0.7 stay?', '<div class="calc"><span class="hl">42</span></div>'], ['MPS (5,4,6,5,4)?', '<div class="calc"><span class="hl">100</span></div>']],
       marks: '<ul class="mb-0"><li>HRP process: 3.</li><li>Forecast and gaps: 4.</li><li>Job analysis and design: 3.</li></ul>',
       keywords: ['HR planning', 'demand forecasting', 'ratio trend', 'supply forecasting', 'Markov matrix', 'gap analysis', 'make or buy', 'succession planning', 'job analysis', 'job description', 'job specification', 'job range', 'job depth', 'enlargement', 'enrichment', 'rotation', 'MPS', 'skill variety', 'autonomy', 'feedback']

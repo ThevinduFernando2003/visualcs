@@ -91,7 +91,7 @@
       defs: [['Loser tree', `Tournament tree storing ${kw('losers')} at internal nodes.`], ['Run', `A ${kw('sorted')} subsequence on disk.`], ['Optimal merge', `Merge the ${kw('k smallest')} first, with dummies.`]],
       two: [['Why use a loser tree instead of a winner tree?', '<p>Replay compares only with stored losers.</p>'], ['Comparisons per output for k = 8?', '<p>3.</p>'], ['When are dummy runs needed?', '<p>(r − 1) mod (k − 1) ≠ 0.</p>']],
       five: [['Give an optimal 4-way merge scheme for given runs.', '<p>Pad, merge 4 smallest repeatedly.</p>'], ['Compute comparisons, I/Os and time.', '<p>Moved × log₂ k; 2 × blocks.</p>']],
-      ten: [['Explain external sorting, loser trees, optimal merge plans, and compute costs for 2-way vs 4-way merging.', '<p>Full answer.</p>']],
+      ten: [['Explain external sorting, loser trees, optimal merge plans, and compute costs for 2-way vs 4-way merging.', '']],
       numerical: [['Records moved (4-way, example)?', '<div class="calc"><span class="hl">3600</span></div>'], ['Block I/Os (4-way)?', '<div class="calc"><span class="hl">72</span></div>'], ['Time (2-way)?', '<div class="calc"><span class="hl">1428 s</span></div>']],
       marks: '<ul class="mb-0"><li>Plan: 4.</li><li>Comparisons: 3.</li><li>Time: 3.</li></ul>',
       keywords: ['external sorting', 'run', 'run generation', 'replacement selection', 'k-way merge', 'tournament tree', 'winner tree', 'loser tree', 'replay', 'log₂ k comparisons', 'optimal merge', 'Huffman', 'dummy run', 'block I/O', 'sequential time']

@@ -32,7 +32,7 @@
         plot.label(ctx, 'Student', 20, 22, { size: 12, weight: 800, color: th.muted }); plot.label(ctx, 'Enrol', 20, 162, { size: 12, weight: 800, color: th.muted });
         plot.arrow(ctx, 360, 200, 440, 200, GREEN, { w: 3 });
         const s = N.STUDENTS[0]; txt(ctx, ['{', `  "_id": ${s._id},`, `  "name": "${s.name}",`, `  "year": ${s.year},`, `  "gpa": ${s.gpa},`, `  "address": { "city": "${s.address.city}" },`, '  "classes": [', ...s.classes.map((c, q) => `    { "cname": "${c.cname}", "grade": "${c.grade}" }${q < s.classes.length - 1 ? ',' : ''}`), '  ]', '}'], 470, 60, { size: 14, lh: 24, color: GREEN });
-        calc.textContent = 'embed what is read together (classes); reference what is shared or unbounded (e.g. the course catalogue)'; return;
+        calc.textContent = 'embed what is read together (classes); reference what is shared or unbounded (e.g. the product catalogue)'; return;
       }
       if (fr.ph === 'mongo') {
         const q = N.QUERIES[qi], hit = new Set(N.find(N.STUDENTS, q[1]).map(d => d._id)), res = N.find(N.STUDENTS, q[1], q[2]);

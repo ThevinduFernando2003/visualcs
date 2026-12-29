@@ -91,7 +91,7 @@
       defs: [['Zero compression', `Replace ${kw('one')} zero run with ::.`], ['EUI-64', `MAC + ${kw('FFFE')}, flip U/L bit.`], ['Dual stack', `Run ${kw('IPv4 and IPv6')} together.`]],
       two: [['Give three reasons IPv6 processing is efficient.', '<p>No checksum, no router fragmentation, fixed header.</p>'], ['How many /64s in a /48?', '<p>65 536.</p>'], ['Why only one ::?', '<p>Otherwise ambiguous.</p>']],
       five: [['Show how to assign a /48 to an organisation’s units.', '<p>Location/function/VLAN nibbles.</p>'], ['Explain EUI-64 with SLAAC.', '<p>FFFE, flip, RA prefix.</p>']],
-      ten: [['Compare IPv4 and IPv6 headers, justify IPv6 efficiency, and outline a migration plan.', '<p>Full answer.</p>']],
+      ten: [['Compare IPv4 and IPv6 headers, justify IPv6 efficiency, and outline a migration plan.', '']],
       numerical: [['IPv6 header bytes?', '<div class="calc"><span class="hl">40</span></div>'], ['EUI-64 of 00:1A:2B:3C:4D:5E?', '<div class="calc"><span class="hl">21a:2bff:fe3c:4d5e</span></div>'], ['/64s in a /48?', '<div class="calc"><span class="hl">65 536</span></div>']],
       marks: '<ul class="mb-0"><li>Header: 3.</li><li>Efficiency: 3.</li><li>Plan/migration: 4.</li></ul>',
       keywords: ['IPv6', '128-bit', 'hextet', 'zero compression', 'fixed header', 'flow label', 'extension header', 'no checksum', 'EUI-64', 'SLAAC', '/48', '/64', 'dual stack', 'tunnelling', 'NAT64']

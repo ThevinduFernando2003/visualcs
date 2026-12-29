@@ -92,7 +92,7 @@
       defs: [['Subset sum', `Subset of integers ${kw('summing to T')}.`], ['Pseudo-polynomial', `Polynomial in ${kw('numeric value')}, not ${kw('bit length')}.`], ['Strongly NPC', `Hard even with ${kw('small numbers')}.`]],
       two: [['Why no carries in the 3-SAT → subset-sum reduction?', '<p>Column totals ≤ 5 &lt; 10.</p>'], ['Why is O(nT) not polynomial?', '<p>T is exponential in its bit length.</p>'], ['Name a strongly NPC problem.', '<p>Bin packing, 3-partition or TSP.</p>']],
       five: [['Reduce 3-SAT to subset sum and justify correctness.', '<p>Digit table; both directions.</p>'], ['Solve subset sum by DP and discuss its complexity.', '<p>Table, traceback, pseudo-polynomial.</p>']],
-      ten: [['Describe the family of NP-complete problems via reductions from SAT, including a numeric reduction and the distinction between weak and strong NP-completeness.', '<p>Full answer.</p>']],
+      ten: [['Describe the family of NP-complete problems via reductions from SAT, including a numeric reduction and the distinction between weak and strong NP-completeness.', '']],
       numerical: [['Numbers in the reduction for n = 3, k = 4?', '<div class="calc"><span class="hl">14</span></div>'], ['DP cells for 5 items, T = 17?', '<div class="calc"><span class="hl">108</span></div>'], ['Target digits for n = 3, k = 4?', '<div class="calc"><span class="hl">7</span></div>']],
       marks: '<ul class="mb-0"><li>Tree: 2.</li><li>Reduction: 4.</li><li>DP and pseudo-polynomial: 4.</li></ul>',
       keywords: ['Karp', 'reduction tree', 'subset sum', 'digit columns', 'slack numbers', 'no carries', 'knapsack', 'partition', 'bin packing', 'Hamiltonian cycle', 'TSP', '3-colouring', 'pseudo-polynomial', 'weakly NP-complete', 'strongly NP-complete']

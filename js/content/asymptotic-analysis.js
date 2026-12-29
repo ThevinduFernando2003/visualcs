@@ -92,7 +92,7 @@
       defs: [['Big-O', `f = O(g) if ${kw('f(n) ≤ c·g(n)')} for all n ≥ n₀.`], ['Big-Theta', `Both ${kw('upper and lower')} bounds hold.`], ['Master theorem', `Solves ${kw('T(n) = aT(n/b) + n^d')} by comparing d with log_b a.`]],
       two: [['Why ignore constants?', '<p>Machine-dependent; growth dominates for large n.</p>'], ['Why does a halving loop run log n times?', '<p>n/2^k = 1 → k = log₂ n.</p>'], ['How do doubling experiments reveal growth?', '<p>Ratio 2^k for n^k.</p>']],
       five: [['Prove 3n² + 10n + 5 = O(n²).', '<p>c = 4, n₀ = 11.</p>'], ['Solve T(n) = 2T(n/2) + n with a recursion tree.', '<p>n per level × log n levels.</p>']],
-      ten: [['Explain asymptotic notation, operation counting and recurrence solving with examples, including the master theorem.', '<p>Full answer.</p>']],
+      ten: [['Explain asymptotic notation, operation counting and recurrence solving with examples, including the master theorem.', '']],
       numerical: [['T(n) = 8T(n/2) + n²?', '<div class="calc"><span class="hl">Θ(n³)</span></div>'], ['Iterations of “for i < n: for j < i”, n = 10?', '<div class="calc"><span class="hl">45</span></div>'], ['Running time ratio when n doubles for Θ(n³)?', '<div class="calc"><span class="hl">8</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 3.</li><li>Counting: 3.</li><li>Recurrences: 4.</li></ul>',
       keywords: ['asymptotic', 'Big-O', 'Big-Omega', 'Big-Theta', 'witness', 'n₀', 'growth rate', 'logarithmic', 'linearithmic', 'quadratic', 'exponential', 'doubling ratio', 'recurrence', 'recursion tree', 'master theorem']

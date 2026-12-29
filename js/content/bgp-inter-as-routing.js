@@ -91,7 +91,7 @@
       defs: [['BGP', `${kw('Path-vector')} routing between ASes.`], ['Local preference', `${kw('Policy')} rank of routes.`], ['MPLS', `Forwarding by ${kw('labels')}.`]],
       two: [['Why use BGP speaker nodes?', '<p>Fewer sessions, one policy point.</p>'], ['How does BGP prevent loops?', '<p>Reject routes containing own AS.</p>'], ['Why may BGP ignore network status?', '<p>Policy and AS-path, not delay.</p>']],
       five: [['Contrast inter-AS and intra-AS routing.', '<p>Policy vs performance.</p>'], ['Outline BGP operation.', '<p>Sessions, adverts, selection, export.</p>']],
-      ten: [['Outline BGP, explain why it may not use the true network state, and describe how ISPs offer MPLS/VPLS to enterprises.', '<p>Full answer.</p>']],
+      ten: [['Outline BGP, explain why it may not use the true network state, and describe how ISPs offer MPLS/VPLS to enterprises.', '']],
       numerical: [['Chosen path latency?', '<div class="calc"><span class="hl">35 ms</span></div>'], ['Fastest available?', '<div class="calc"><span class="hl">30 ms</span></div>'], ['Peer LOCAL-PREF in example?', '<div class="calc"><span class="hl">200</span></div>']],
       marks: '<ul class="mb-0"><li>Operation: 3.</li><li>Policy: 3.</li><li>MPLS: 2.</li></ul>',
       keywords: ['autonomous system', 'BGP', 'eBGP', 'iBGP', 'speaker', 'path vector', 'AS-PATH', 'local preference', 'customer', 'peer', 'provider', 'policy', 'MPLS', 'VPLS', 'L3VPN']

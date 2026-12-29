@@ -91,7 +91,7 @@
       defs: [['ChildCut', `True if the node has ${kw('lost a child')} since becoming a child.`], ['Cascading cut', `Cut ${kw('marked ancestors')} after a cut.`], ['Degree bound', `Degree k ⇒ ≥ ${kw('F_{k+2}')} nodes.`]],
       two: [['What does ChildCut record?', '<p>One child already lost.</p>'], ['Why cascade cuts?', '<p>Keep subtree sizes Fibonacci-large.</p>'], ['Amortized cost of decrease-key?', '<p>O(1).</p>']],
       five: [['Perform decrease-key on a given Fibonacci heap showing ChildCut values.', '<p>Cut, cascade, mark.</p>'], ['Perform delete-min on the result.', '<p>Spill children, pairwise combine.</p>']],
-      ten: [['Describe Fibonacci heaps, all operations including cascading cuts, the degree bound and the amortized analysis.', '<p>Full answer.</p>']],
+      ten: [['Describe Fibonacci heaps, all operations including cascading cuts, the degree bound and the amortized analysis.', '']],
       numerical: [['Cuts when decreasing 23 → 3 here?', '<div class="calc"><span class="hl">3</span></div>'], ['F₇ (min size at degree 5)?', '<div class="calc"><span class="hl">13</span></div>'], ['Trees after delete-min here?', '<div class="calc"><span class="hl">4</span></div>']],
       marks: '<ul class="mb-0"><li>Cut: 2.</li><li>Cascade + ChildCut labels: 4.</li><li>Delete-min combine: 4.</li></ul>',
       keywords: ['Fibonacci heap', 'root list', 'min pointer', 'degree', 'ChildCut', 'mark', 'cut', 'cascading cut', 'decrease-key', 'delete-min', 'pairwise combine', 'arbitrary delete', 'F_{k+2}', 'golden ratio', 'amortized']

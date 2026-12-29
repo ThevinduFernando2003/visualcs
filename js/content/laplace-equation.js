@@ -91,7 +91,7 @@
       defs: [['Harmonic function', `Satisfies ${kw('∇²u = 0')}; equals local averages.`], ['Five-point stencil', `${kw('u = ¼(N + S + E + W)')}.`], ['SOR', `Gauss–Seidel ${kw('over-relaxed')} by ω.`]],
       two: [['State the maximum principle.', '<p>Extremes on the boundary.</p>'], ['Why is the centre 25 with one hot edge?', '<p>Four rotated copies sum to a uniform 100.</p>'], ['Jacobi vs Gauss–Seidel?', '<p>Old values vs newest values.</p>']],
       five: [['Solve Laplace’s equation on a square with one heated edge by separation.', '<p>sinh–sine series.</p>'], ['Compare Jacobi, Gauss–Seidel and SOR on the plate problem.', '<p>Sweep counts and rates.</p>']],
-      ten: [['Derive the five-point finite-difference scheme for Laplace’s equation and discuss iterative solution methods with convergence rates and the optimal SOR factor.', '<p>Full answer.</p>']],
+      ten: [['Derive the five-point finite-difference scheme for Laplace’s equation and discuss iterative solution methods with convergence rates and the optimal SOR factor.', '']],
       numerical: [['Unknowns for n = 10?', '<div class="calc"><span class="hl">81</span></div>'], ['ω_opt for n = 10?', '<div class="calc"><span class="hl">≈ 1.528</span></div>'], ['Centre temperature, one 100 °C edge?', '<div class="calc"><span class="hl">25</span></div>']],
       marks: '<ul class="mb-0"><li>Stencil: 3.</li><li>Iterations: 4.</li><li>Convergence / ω: 3.</li></ul>',
       keywords: ['Laplace’s equation', 'elliptic', 'harmonic', 'mean-value property', 'maximum principle', 'Dirichlet problem', 'separation of variables', 'sinh', 'five-point stencil', 'Jacobi', 'Gauss–Seidel', 'SOR', 'relaxation factor', 'spectral radius', 'multigrid']

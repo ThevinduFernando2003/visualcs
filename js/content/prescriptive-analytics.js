@@ -48,7 +48,7 @@
     A: {
       what: 'Analytics matures from descriptive (what happened?) through diagnostic (why?) and predictive (what will happen?) to prescriptive (what should we do?). Prescriptive analytics outputs a decision rather than a report, using heuristics (business rules) or optimisation. Linear programming (LP) is the core optimisation model: choose decision variables to maximise or minimise a linear objective subject to linear constraints. With two variables it can be solved graphically: the optimum lies at a corner of the feasible region.',
       why: 'Many decisions allocate scarce resources — machine hours, budget, staff, beds. Optimisation evaluates every alternative implicitly and finds the best one, plus what-if insight: which constraints bind and what an extra unit of a resource is worth (shadow price).',
-      problem: 'Turn data and goals into the best feasible course of action, and explain the trade-offs.',
+      problem: 'Turn data and goals into the best feasible plan of action, and explain the trade-offs.',
       where: 'Product mix and production planning, supply-chain and logistics, staff scheduling, diet/blend problems, portfolio and pricing optimisation, hospital capacity planning, fraud response recommendations.',
       happens: 'Define decision variables → write the objective → write constraints → draw each constraint and shade the feasible side → find corner points → evaluate the objective at each corner (or slide the iso-objective line) → read the optimum, binding constraints and shadow prices → run what-if scenarios.',
       model: '<b>A bakery deciding tomorrow’s bake:</b> descriptive analytics reports yesterday’s sales; predictive forecasts tomorrow’s demand; prescriptive says “bake 10 cakes and 20 loaves — that uses all the oven time and flour and earns the most”.',
@@ -125,7 +125,7 @@
       apps: [['Manufacturing', 'Product mix.'], ['Logistics', 'Routing, loading.'], ['Healthcare', 'Beds, staff.'], ['Retail', 'Pricing, promotions.']]
     },
     J: {
-      defs: [['Prescriptive analytics', `Analytics that ${kw('recommends a course of action')}.`], ['Feasible region', `Set of points satisfying ${kw('all constraints')}.`], ['Shadow price', `${kw('Change in optimal objective')} per unit increase of a constraint’s RHS.`]],
+      defs: [['Prescriptive analytics', `Analytics that ${kw('recommends a plan of action')}.`], ['Feasible region', `Set of points satisfying ${kw('all constraints')}.`], ['Shadow price', `${kw('Change in optimal objective')} per unit increase of a constraint’s RHS.`]],
       two: [['Where is the optimum of an LP?', `<p>At a ${kw('corner point')} of the feasible region.</p>`], ['What is a binding constraint?', `<p>One that holds with ${kw('equality')} at the optimum.</p>`], ['Give an infeasible example.', `<p>${kw('x + y ≤ 4 and x + y ≥ 6')}.</p>`]],
       five: [['Solve the bakery LP graphically.', '<p>Section G.</p>'], ['Compare heuristic and optimisation-based prescriptive analytics.', '<p>Section H.</p>']],
       ten: [['Explain the analytics ladder and solve and interpret a two-variable LP including sensitivity.', '<p>Ladder → formulation → graph → corners → optimum → binding/slack → shadow prices → what-if → limitations.</p>']],

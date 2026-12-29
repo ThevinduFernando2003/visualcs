@@ -116,7 +116,7 @@
       defs: [['Independent set', `A set of vertices with ${kw('no two adjacent')}.`], ['Maximal IS', `Not a ${kw('subset')} of any larger independent set.`], ['Maximum IS', `An independent set of ${kw('largest size')}, α(G).`]],
       two: [['Relation between colouring and independent sets?', '<p>Each colour class is independent.</p>'], ['Maximal vs maximum?', '<p>Can’t extend vs largest; every maximum is maximal.</p>'], ['Why balanced colouring?', '<p>Classes are parallel batches; imbalance idles processors.</p>']],
       five: [['Describe Luby’s algorithm.', '<p>Priorities, local maxima, removal, O(lg n) rounds.</p>'], ['Show a maximal set that is not maximum.', '<p>Star centre.</p>']],
-      ten: [['Discuss independent sets, their computation (sequential and parallel) and use in colouring for parallel computing.', '<p>Full answer.</p>']],
+      ten: [['Discuss independent sets, their computation (sequential and parallel) and use in colouring for parallel computing.', '']],
       numerical: [['α of a star with 6 leaves?', '<div class="calc"><span class="hl">6</span></div>'], ['α of the Petersen graph?', '<div class="calc"><span class="hl">4</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 3.</li><li>Algorithms: 4.</li><li>Balanced colouring: 3.</li></ul>',
       keywords: ['independent set', 'maximal', 'maximum', 'independence number', 'colour class', 'greedy MIS', 'Luby', 'random priority', 'local maximum', 'rounds', 'Jones–Plassmann', 'balanced colouring', 'equitable colouring', 'vertex cover', 'clique']

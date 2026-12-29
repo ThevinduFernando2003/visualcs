@@ -91,7 +91,7 @@
       defs: [['Trie', `Tree with ${kw('one character per edge')}.`], ['Suffix tree', `Compressed trie of ${kw('all suffixes')} of S$.`], ['End marker', `Unique ${kw('$')} so suffixes end at leaves.`]],
       two: [['Leaves in a suffix tree of S$ with |S$| = n?', '<p>n.</p>'], ['Why compress a trie?', '<p>Linear number of nodes.</p>'], ['Search cost for pattern P?', '<p>O(|P|) + occurrences.</p>']],
       five: [['Draw a clearly labelled suffix tree for a given short string.', '<p>All suffixes, compressed edges, leaf numbers.</p>'], ['Give an application of suffix trees and how it works.', '<p>Pattern search / repeats.</p>']],
-      ten: [['Explain tries, compressed tries and suffix trees with construction, complexity and applications.', '<p>Full answer.</p>']],
+      ten: [['Explain tries, compressed tries and suffix trees with construction, complexity and applications.', '']],
       numerical: [['Leaves for abbab$?', '<div class="calc"><span class="hl">6</span></div>'], ['Occurrences of “ab”?', '<div class="calc"><span class="hl">0, 3</span></div>'], ['Max internal nodes for n leaves?', '<div class="calc"><span class="hl">n − 1</span></div>']],
       marks: '<ul class="mb-0"><li>Suffixes: 2.</li><li>Branching correct: 6.</li><li>Labels/leaves: 4.</li></ul>',
       keywords: ['trie', 'digital search tree', 'prefix', 'compressed trie', 'Patricia', 'radix tree', 'suffix tree', 'end marker', 'leaf per suffix', 'internal nodes', 'Ukkonen', 'pattern search', 'longest repeated substring', 'suffix array', 'generalised suffix tree']

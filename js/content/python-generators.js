@@ -15,7 +15,7 @@
     },
     B: {
       title: 'A cook with a bookmark',
-      story: 'Guests ask for dishes one at a time. The cook doesn’t prepare all courses in advance; for each request they continue the recipe from the bookmark, finish the next dish, hand it over and pause. The counter keeps all their prepared ingredients (local variables). When the recipe ends, the cook says “that’s all” (StopIteration).',
+      story: 'Guests ask for dishes one at a time. The cook doesn’t prepare every dish in advance; for each request they continue the recipe from the bookmark, finish the next dish, hand it over and pause. The counter keeps all their prepared ingredients (local variables). When the recipe ends, the cook says “that’s all” (StopIteration).',
       life: [['📖', 'Recipe', 'Generator function body.'], ['🔖', 'Bookmark', 'Saved instruction pointer.'], ['🧂', 'Ingredients left on the counter', 'Saved local variables.'], ['🍽️', 'Handing over a dish', 'yield value.'], ['🙋', 'Guest asking for the next dish', 'next(gen).']],
       tech: [['🔁', 'Iterable', 'Has __iter__ returning an iterator.'], ['➡️', 'Iterator', 'Has __next__.'], ['⏸️', 'yield', 'Suspend and produce a value.'], ['🧊', 'Frame', 'Locals + instruction pointer kept alive.'], ['🛑', 'StopIteration', 'Signals exhaustion.']],
       map: [['Cook pauses', 'Generator frame suspended', 'Nothing runs between next() calls — no background thread.'], ['Dish handed over', 'yield', 'yield can also receive values (send) and delegate (yield from).'], ['Recipe finished', 'StopIteration', 'A generator cannot be restarted; create a new one.']],

@@ -93,7 +93,7 @@
       defs: [['k-d tree', `Binary tree with ${kw('alternating split axes')}.`], ['R-tree', `Balanced tree of ${kw('minimum bounding rectangles')}.`], ['Quadratic split', `Seeds by ${kw('maximum waste')}, then least enlargement.`]],
       two: [['k-d split axis at depth d?', '<p>d mod k.</p>'], ['Why may an R-tree search follow several children?', '<p>Sibling MBRs overlap.</p>'], ['PickSeeds criterion?', '<p>max area(cover) − area(a) − area(b).</p>']],
       five: [['Build a k-d tree for given points and answer a range query.', '<p>Medians + pruning.</p>'], ['Perform an R-tree quadratic split on given rectangles.', '<p>Seeds, distribution.</p>']],
-      ten: [['Explain k-d trees, quadtrees and R-trees with construction, queries, splits and applications.', '<p>Full answer.</p>']],
+      ten: [['Explain k-d trees, quadtrees and R-trees with construction, queries, splits and applications.', '']],
       numerical: [['k-d root for the eight points?', '<div class="calc"><span class="hl">(6,8)</span></div>'], ['Points in [3,7]×[2,6]?', '<div class="calc"><span class="hl">3</span></div>'], ['Seed waste for a, d?', '<div class="calc"><span class="hl">57</span></div>']],
       marks: '<ul class="mb-0"><li>Build: 4.</li><li>Query/split: 4.</li><li>Complexity: 2.</li></ul>',
       keywords: ['k-d tree', 'median split', 'alternating axes', 'range query', 'nearest neighbour', 'quadtree', 'octree', 'quadrants', 'R-tree', 'MBR', 'ChooseLeaf', 'least enlargement', 'quadratic split', 'PickSeeds', 'R*-tree']

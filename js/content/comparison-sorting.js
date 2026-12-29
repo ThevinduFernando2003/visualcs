@@ -94,7 +94,7 @@
       defs: [['Stable sort', `Equal keys ${kw('keep their relative order')}.`], ['In-place', `Uses ${kw('O(1)')} (or O(log n)) extra memory.`], ['Decision-tree bound', `Any comparison sort needs ${kw('log₂ n!')} comparisons in the worst case.`]],
       two: [['Why is quicksort O(n²) on sorted input with a last-element pivot?', '<p>Each partition removes one item.</p>'], ['Which of the four are stable?', '<p>Insertion and merge.</p>'], ['Best case of insertion sort?', '<p>n − 1 comparisons on sorted input.</p>']],
       five: [['Trace merge sort on 8 numbers and count comparisons.', '<p>Splits and merges.</p>'], ['Compare quicksort and heapsort.', '<p>Average speed vs guarantee, cache, stability.</p>']],
-      ten: [['Describe four comparison sorts with complexities and prove the Ω(n log n) lower bound for comparison sorting.', '<p>Full answer.</p>']],
+      ten: [['Describe four comparison sorts with complexities and prove the Ω(n log n) lower bound for comparison sorting.', '']],
       numerical: [['⌈log₂ 8!⌉?', '<div class="calc"><span class="hl">16</span></div>'], ['Worst-case insertion comparisons for n = 100?', '<div class="calc"><span class="hl">4950</span></div>'], ['Merge sort levels for n = 1024?', '<div class="calc"><span class="hl">10</span></div>']],
       marks: '<ul class="mb-0"><li>Traces: 4.</li><li>Complexities: 3.</li><li>Lower bound: 3.</li></ul>',
       keywords: ['comparison sort', 'insertion sort', 'merge sort', 'quicksort', 'pivot', 'partition', 'heapsort', 'heapify', 'stable', 'in-place', 'adaptive', 'inversions', 'decision tree', 'log n!', 'introsort', 'Timsort']

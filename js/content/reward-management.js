@@ -91,7 +91,7 @@
       defs: [['Total reward', `All ${kw('transactional and relational')} rewards.`], ['Equity principle', `Reward in proportion to ${kw('contribution')}.`], ['Equity theory', `Comparing ${kw('outcome/input ratios')} with a referent.`]],
       two: [['Distinguish transactional and relational rewards.', '<p>Pay and benefits vs development and environment.</p>'], ['Name the three principles of distributive justice.', '<p>Need, equality, equity.</p>'], ['What does reinforcement theory imply for reward?', '<p>Reward promptly and contingently.</p>']],
       five: [['Allocate a 300 000 pool by each principle.', '<p>100/100/100; 150/90/60; 50/150/100.</p>'], ['Apply equity theory to the given salaries.', '<p>2500 vs 3000: under-reward.</p>']],
-      ten: [['Discuss total reward, reward strategy and the theories that underpin reward management, with calculations.', '<p>Full answer.</p>']],
+      ten: [['Discuss total reward, reward strategy and the theories that underpin reward management, with calculations.', '']],
       numerical: [['300 000 × 30/100?', '<div class="calc"><span class="hl">90 000</span></div>'], ['100 000 / 40?', '<div class="calc"><span class="hl">2500</span></div>'], ['300 000 × 3/6?', '<div class="calc"><span class="hl">150 000</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions and total reward: 3.</li><li>Strategy and principles: 3.</li><li>Theories with numbers: 4.</li></ul>',
       keywords: ['reward', 'reward management', 'total reward', 'transactional reward', 'relational reward', 'extrinsic', 'intrinsic', 'base pay', 'contingent pay', 'benefits', 'recognition', 'reward strategy', 'evidence-based reward', 'need', 'equality', 'equity', 'Maslow', 'reinforcement theory', 'equity theory', 'referent']

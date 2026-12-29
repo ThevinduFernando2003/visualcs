@@ -94,7 +94,7 @@
       defs: [['Recall@k', `Fraction of the ${kw('true k nearest')} neighbours an ANN index returns.`], ['HNSW', `A ${kw('layered graph')} searched greedily from a top entry point.`], ['Product quantisation', `Compresses vectors into ${kw('codebook ids')} of sub-vectors.`]],
       two: [['Why does IVF miss neighbours?', '<p>Neighbours in unprobed cells.</p>'], ['What does ef control in HNSW?', '<p>Beam width: recall vs work.</p>'], ['Why re-rank PQ results?', '<p>Approximate distances misorder.</p>']],
       five: [['Explain HNSW search.', '<p>Greedy descent, beam search.</p>'], ['Compare IVF and HNSW.', '<p>Table.</p>']],
-      ten: [['Explain approximate nearest-neighbour search with IVF, HNSW and product quantisation, including recall measurement and trade-offs.', '<p>Full answer.</p>']],
+      ten: [['Explain approximate nearest-neighbour search with IVF, HNSW and product quantisation, including recall measurement and trade-offs.', '']],
       numerical: [['N = 1 000 000, 1 000 lists, nprobe 10: vectors scanned?', '<div class="calc">≈ <span class="hl">10 000</span> (+1 000 centroids)</div>'], ['768 floats → 96 PQ bytes: compression?', '<div class="calc"><span class="hl">32×</span></div>'], ['8 of 10 true neighbours found: recall?', '<div class="calc"><span class="hl">0.8</span></div>']],
       marks: '<ul class="mb-0"><li>Exact vs ANN: 2.</li><li>IVF/HNSW: 4.</li><li>PQ: 2.</li><li>Trade-off: 2.</li></ul>',
       keywords: ['nearest neighbour', 'ANN', 'recall@k', 'vector database', 'IVF', 'nlist', 'nprobe', 'k-means', 'HNSW', 'M', 'ef', 'small world', 'product quantisation', 'asymmetric distance', 're-ranking']

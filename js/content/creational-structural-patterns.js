@@ -95,7 +95,7 @@
       defs: [['Decorator', `Wrapper with the ${kw('same interface')} that adds behaviour.`], ['Adapter', `Converts ${kw('one interface into another')}.`], ['Composite', `Treats ${kw('individual objects and groups')} uniformly.`]],
       two: [['Proxy vs decorator?', '<p>Both wrap; proxy controls access, decorator adds behaviour.</p>'], ['Why are singletons criticised?', '<p>Global state, hidden dependencies, testing.</p>'], ['Facade vs adapter?', '<p>Simplify many vs convert one.</p>']],
       five: [['Explain builder and abstract factory with examples.', '<p>Steps vs families.</p>'], ['Show how decorators avoid a class explosion.', '<p>2ᵏ vs k.</p>']],
-      ten: [['Describe creational and structural design patterns with examples, structures and trade-offs.', '<p>Full answer.</p>']],
+      ten: [['Describe creational and structural design patterns with examples, structures and trade-offs.', '']],
       numerical: [['Subclasses for all combos of 4 toppings?', '<div class="calc"><span class="hl">16</span></div>'], ['Tea $2.50 + $0.40 + $0.60 + $0.75?', '<div class="calc"><span class="hl">$4.25</span></div>'], ['Proxy: 10 requests, 4 distinct keys, no expiry — real calls?', '<div class="calc"><span class="hl">4</span></div>']],
       marks: '<ul class="mb-0"><li>Creational: 4.</li><li>Structural: 4.</li><li>Trade-offs: 2.</li></ul>',
       keywords: ['design pattern', 'creational', 'structural', 'factory method', 'abstract factory', 'builder', 'singleton', 'prototype', 'shallow copy', 'adapter', 'decorator', 'composite', 'facade', 'proxy', 'lazy loading']

@@ -91,7 +91,7 @@
       defs: [['Fuzzy union', `${kw('max')}(μ_A, μ_B).`], ['t-norm', `Commutative, associative, monotone AND with ${kw('identity 1')}.`], ['Excluded middle', `${kw('A ∪ Ā = X')}; fails for fuzzy sets.`]],
       two: [['Compute A ∪ B, A ∩ B and Ā for two given sets.', '<p>Element-wise max, min, 1 − μ.</p>'], ['Name three t-norms.', '<p>min, product, Łukasiewicz.</p>'], ['Show excluded middle fails.', '<p>max(μ, 1−μ) &lt; 1.</p>']],
       five: [['Verify De Morgan’s law on given sets.', '<p>Compute both sides.</p>'], ['Compare min and product intersections.', '<p>Strictness, idempotence, differentiability.</p>']],
-      ten: [['Define fuzzy complement, union and intersection, the t-norm/s-norm families, and discuss which classical laws hold.', '<p>Full answer.</p>']],
+      ten: [['Define fuzzy complement, union and intersection, the t-norm/s-norm families, and discuss which classical laws hold.', '']],
       numerical: [['Product AND of 0.7, 0.5?', '<div class="calc"><span class="hl">0.35</span></div>'], ['Prob. sum of 0.7, 0.5?', '<div class="calc"><span class="hl">0.85</span></div>'], ['Łukasiewicz AND of 0.7, 0.5?', '<div class="calc"><span class="hl">0.2</span></div>']],
       marks: '<ul class="mb-0"><li>Operations: 4.</li><li>Families: 3.</li><li>Laws: 3.</li></ul>',
       keywords: ['complement', 'union', 'intersection', 'max', 'min', 't-norm', 's-norm', 'product', 'probabilistic sum', 'Łukasiewicz', 'bounded sum', 'Sugeno', 'Yager', 'De Morgan', 'excluded middle']

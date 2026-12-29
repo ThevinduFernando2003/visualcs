@@ -181,7 +181,7 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   const F = VCS.fd, abc = F.load('abc'), A = F.analyse(abc.R, abc.F);
   eq('FD keys ABCDE', A.keys.map(k => k.join('')), ['ACD', 'BCD', 'CDE']);
   eq('FD normal forms', ['enrol', 'emp', 'sci', 'abc', 'appt'].map(k => { const P = F.load(k); return F.analyse(P.R, P.F).nf; }), ['1NF', '2NF', '3NF', '3NF', '1NF']);
-  eq('FD closure', F.closure(['CourseID'], F.load('enrol').F).set, ['CourseID', 'CourseTitle', 'Lecturer', 'Room']);
+  eq('FD closure', F.closure(['WorkshopID'], F.load('enrol').F).set, ['WorkshopID', 'WorkshopTitle', 'Trainer', 'Room']);
   ['enrol', 'emp', 'sci', 'abc', 'appt'].forEach(k => {
     const P = F.load(k), B = F.bcnf(P.R, P.F), S = F.synth3NF(P.R, P.F);
     eq(`BCNF parts are BCNF + lossless (${k})`, B.rels.every(r => F.analyse(r, F.project(r, P.F)).bcnf) && F.chase(P.R, B.rels, P.F).lossless, true);

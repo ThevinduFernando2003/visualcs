@@ -94,7 +94,7 @@
       defs: [['Counting sort', `Sort by ${kw('counting')} occurrences and using prefix sums as positions.`], ['Radix sort', `${kw('Stable')} sort digit by digit, least significant first.`], ['Bucket sort', `Distribute into ${kw('buckets')}, sort each, concatenate.`]],
       two: [['Why does counting sort place right to left?', '<p>To be stable.</p>'], ['Why is radix sort not bound by Ω(n log n)?', '<p>It never compares keys.</p>'], ['When does bucket sort degrade?', '<p>Keys cluster in few buckets.</p>']],
       five: [['Trace counting sort on a 10-element array.', '<p>Counts, prefix sums, placement.</p>'], ['Trace LSD radix sort and explain stability.', '<p>Passes.</p>']],
-      ten: [['Explain how linear-time sorting escapes the comparison lower bound; describe counting, radix and bucket sort with complexities and limitations.', '<p>Full answer.</p>']],
+      ten: [['Explain how linear-time sorting escapes the comparison lower bound; describe counting, radix and bucket sort with complexities and limitations.', '']],
       numerical: [['Passes for 6-digit decimal keys?', '<div class="calc"><span class="hl">6</span></div>'], ['Counting sort cost for n = 1000, k = 50?', '<div class="calc"><span class="hl">Θ(1050)</span></div>'], ['Radix base 256, 64-bit keys: passes?', '<div class="calc"><span class="hl">8</span></div>']],
       marks: '<ul class="mb-0"><li>Counting trace: 4.</li><li>Radix: 3.</li><li>Bounds: 3.</li></ul>',
       keywords: ['counting sort', 'prefix sum', 'stable', 'radix sort', 'LSD', 'MSD', 'digit', 'base', 'bucket sort', 'uniform', 'key range', 'Θ(n + k)', 'Θ(d(n + b))', 'non-comparison', 'lower bound']

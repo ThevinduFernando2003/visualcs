@@ -92,7 +92,7 @@
       defs: [['P', `Problems ${kw('solvable')} in ${kw('polynomial time')}.`], ['NP', `Problems whose yes-answers have ${kw('certificates')} checkable in polynomial time.`], ['NP-complete', `In NP and ${kw('every NP problem reduces')} to it.`]],
       two: [['Why is P ⊆ NP?', '<p>A verifier can ignore the certificate and solve the problem.</p>'], ['Give a certificate for subset sum.', '<p>The subset; check its sum.</p>'], ['NP-hard vs NP-complete?', '<p>NPC also requires membership in NP.</p>']],
       five: [['Define P and NP and explain the role of certificates with an example.', '<p>Definitions; subset sum verifier.</p>'], ['Explain why a polynomial algorithm for one NP-complete problem would give P = NP.', '<p>Reductions compose.</p>']],
-      ten: [['Discuss the classes P, NP, co-NP, NP-complete and NP-hard, with examples, inclusions and the consequences of P = NP.', '<p>Full answer.</p>']],
+      ten: [['Discuss the classes P, NP, co-NP, NP-complete and NP-hard, with examples, inclusions and the consequences of P = NP.', '']],
       numerical: [['Time for 2⁴⁰ steps at 10⁹/s?', '<div class="calc"><span class="hl">≈ 18 minutes</span></div>'], ['Largest n with n³ ≤ 3.6 × 10¹²?', '<div class="calc"><span class="hl">15 326</span></div>'], ['Subsets of 5 items?', '<div class="calc"><span class="hl">32</span></div>']],
       marks: '<ul class="mb-0"><li>Definitions: 4.</li><li>Examples: 3.</li><li>Inclusions and consequences: 3.</li></ul>',
       keywords: ['decision problem', 'polynomial time', 'exponential time', 'P', 'NP', 'certificate', 'verifier', 'co-NP', 'NP-hard', 'NP-complete', 'reduction', 'Cook–Levin', 'PSPACE', 'EXP', 'P vs NP']
