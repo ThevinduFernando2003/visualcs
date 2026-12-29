@@ -4950,3 +4950,148 @@
   };
   VCS.core = C;
 })();
+
+/* ---------- Graph traversal: BFS (levels, parents, queue trace, grid shortest paths, bipartite test), DFS (discovery/finish times, edge classes, components), topological sort (Kahn and DFS, cycle report, earliest start times, counting orders), strongly connected components (Kosaraju, Tarjan low-links, condensation), bridges and articulation points (VCS.gt) ---------- */
+(function () {
+  const G = {};
+  /* adjacency lists from an edge list; neighbours sorted so every run is deterministic */
+  G.graph = function (n, edges, directed = false) {
+    const adj = Array.from({ length: n }, () => []);
+    edges.forEach(([u, v]) => { adj[u].push(v); if (!directed) adj[v].push(u); });
+    adj.forEach(a => a.sort((x, y) => x - y));
+    return { n, adj, directed, edges };
+  };
+  /* sample graphs used by the topics */
+  G.U = () => G.graph(8, [[0, 1], [0, 2], [1, 3], [2, 3], [2, 4], [3, 5], [4, 5], [6, 7]]);
+  G.D = () => G.graph(8, [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3], [4, 6], [6, 7], [2, 6]], true);
+  G.DAG = () => G.graph(7, [[0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [4, 5], [3, 6], [5, 6]], true);
+  G.TASK = { names: ['spec', 'schema', 'API', 'UI', 'tests', 'docs', 'release'], dur: [2, 3, 4, 3, 2, 1, 1] };
+
+  /* BFS: dist, parent, order, queue snapshots, level sets */
+  G.bfs = function (g, s) {
+    const dist = new Array(g.n).fill(-1), par = new Array(g.n).fill(-1), order = [], trace = [], q = [s]; dist[s] = 0; let head = 0;
+    while (head < q.length) {
+      const u = q[head++]; order.push(u); const found = [];
+      g.adj[u].forEach(v => { if (dist[v] < 0) { dist[v] = dist[u] + 1; par[v] = u; q.push(v); found.push(v); } });
+      trace.push({ u, found, queue: q.slice(head), dist: dist.slice() });
+    }
+    const levels = []; dist.forEach((d, v) => { if (d >= 0) (levels[d] = levels[d] || []).push(v); });
+    return { dist, par, order, trace, levels };
+  };
+  G.path = (par, t) => { const p = []; for (let v = t; v !== -1; v = par[v]) p.unshift(v); return p; };
+  /* BFS 2-colouring: bipartite or an odd-cycle witness edge */
+  G.bipartite = function (g) {
+    const col = new Array(g.n).fill(-1);
+    for (let s = 0; s < g.n; s++) {
+      if (col[s] >= 0) continue; col[s] = 0; const q = [s];
+      while (q.length) { const u = q.shift(); for (const v of g.adj[u]) { if (col[v] < 0) { col[v] = 1 - col[u]; q.push(v); } else if (col[v] === col[u]) return { ok: false, col, clash: [u, v] }; } }
+    }
+    return { ok: true, col };
+  };
+  /* grid BFS: '#' walls, S start, T target; 4-neighbour moves */
+  G.grid = function (rows) {
+    const H = rows.length, W = rows[0].length; let S, T;
+    rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'S') S = [y, x]; if (c === 'T') T = [y, x]; }));
+    return { rows, H, W, S, T, open: (y, x) => y >= 0 && x >= 0 && y < H && x < W && rows[y][x] !== '#' };
+  };
+  G.gridBfs = function (M) {
+    const D = M.rows.map(r => [...r].map(() => -1)), P = M.rows.map(r => [...r].map(() => null)), q = [M.S], order = []; D[M.S[0]][M.S[1]] = 0; let h = 0;
+    while (h < q.length) { const [y, x] = q[h++]; order.push([y, x]); if (y === M.T[0] && x === M.T[1]) break; [[-1, 0], [0, 1], [1, 0], [0, -1]].forEach(([dy, dx]) => { const a = y + dy, b = x + dx; if (M.open(a, b) && D[a][b] < 0) { D[a][b] = D[y][x] + 1; P[a][b] = [y, x]; q.push([a, b]); } }); }
+    const path = []; if (D[M.T[0]][M.T[1]] >= 0) for (let c = M.T; c; c = P[c[0]][c[1]]) path.unshift(c);
+    return { D, order, path, len: path.length - 1 };
+  };
+  G.gridDfs = function (M) {
+    const seen = M.rows.map(r => [...r].map(() => false)), order = []; let path = null;
+    const go = (y, x, stack) => { if (path) return; seen[y][x] = true; order.push([y, x]); stack.push([y, x]); if (y === M.T[0] && x === M.T[1]) { path = stack.slice(); return; } for (const [dy, dx] of [[-1, 0], [0, 1], [1, 0], [0, -1]]) { const a = y + dy, b = x + dx; if (M.open(a, b) && !seen[a][b]) go(a, b, stack); if (path) return; } stack.pop(); };
+    go(M.S[0], M.S[1], []);
+    return { order, path, len: path ? path.length - 1 : -1 };
+  };
+  G.MAZE = ['S...#.....', '.##.#.###.', '.#..#...#.', '.#.###.#..', '...#...#.#', '#.##.#.#..', '.....#...T'];
+
+  /* DFS with discovery/finish times and edge classes (tree, back, forward, cross) */
+  G.dfs = function (g) {
+    const d = new Array(g.n).fill(0), f = new Array(g.n).fill(0), par = new Array(g.n).fill(-1), cls = [], events = []; let t = 0;
+    const visit = u => {
+      d[u] = ++t; events.push(['enter', u, t]);
+      for (const v of g.adj[u]) {
+        if (!d[v]) { cls.push([u, v, 'tree']); par[v] = u; visit(v); }
+        else if (g.directed) cls.push([u, v, !f[v] ? 'back' : d[u] < d[v] ? 'forward' : 'cross']);
+        else if (v !== par[u] && d[v] < d[u]) cls.push([u, v, 'back']);
+      }
+      f[u] = ++t; events.push(['leave', u, t]);
+    };
+    const roots = []; for (let u = 0; u < g.n; u++) if (!d[u]) { roots.push(u); visit(u); }
+    return { d, f, par, cls, events, roots };
+  };
+  G.components = function (g) { const c = new Array(g.n).fill(-1); let k = 0; for (let s = 0; s < g.n; s++) if (c[s] < 0) { const st = [s]; c[s] = k; while (st.length) { const u = st.pop(); g.adj[u].forEach(v => { if (c[v] < 0) { c[v] = k; st.push(v); } }); } k++; } return { c, k }; };
+
+  /* topological sort: Kahn's algorithm with a min-first queue (so ties break by smallest id) */
+  G.kahn = function (g) {
+    const indeg = new Array(g.n).fill(0); g.adj.forEach(a => a.forEach(v => indeg[v]++));
+    const deg0 = indeg.slice(), ready = [], order = [], trace = []; indeg.forEach((x, v) => { if (!x) ready.push(v); });
+    while (ready.length) {
+      ready.sort((a, b) => a - b); const u = ready.shift(); order.push(u); const freed = [];
+      g.adj[u].forEach(v => { if (--indeg[v] === 0) { ready.push(v); freed.push(v); } });
+      trace.push({ u, freed, ready: ready.slice().sort((a, b) => a - b), indeg: indeg.slice() });
+    }
+    return { order, trace, indeg0: deg0, cycle: order.length < g.n, stuck: order.length < g.n ? indeg.map((x, v) => x > 0 ? v : -1).filter(v => v >= 0) : [] };
+  };
+  /* DFS order: reverse of finishing times */
+  G.dfsTopo = function (g) { const r = G.dfs(g), order = [...Array(g.n).keys()].sort((a, b) => r.f[b] - r.f[a]); return { order, f: r.f, hasCycle: r.cls.some(e => e[2] === 'back') }; };
+  G.isTopo = (g, order) => { const pos = []; order.forEach((v, i) => pos[v] = i); return order.length === g.n && g.adj.every((a, u) => a.every(v => pos[u] < pos[v])); };
+  /* count all topological orders (small graphs) by backtracking */
+  G.countTopo = function (g) {
+    const indeg = new Array(g.n).fill(0); g.adj.forEach(a => a.forEach(v => indeg[v]++)); const used = new Array(g.n).fill(false); let count = 0;
+    const go = k => { if (k === g.n) { count++; return; } for (let v = 0; v < g.n; v++) if (!used[v] && !indeg[v]) { used[v] = true; g.adj[v].forEach(w => indeg[w]--); go(k + 1); g.adj[v].forEach(w => indeg[w]++); used[v] = false; } };
+    go(0); return count;
+  };
+  /* earliest start / finish in topological order (longest path = critical path) */
+  G.schedule = function (g, dur) {
+    const order = G.kahn(g).order, es = new Array(g.n).fill(0), from = new Array(g.n).fill(-1);
+    order.forEach(u => g.adj[u].forEach(v => { if (es[u] + dur[u] > es[v]) { es[v] = es[u] + dur[u]; from[v] = u; } }));
+    const ef = es.map((s, v) => s + dur[v]), span = Math.max(...ef); let end = ef.indexOf(span); const crit = []; for (let v = end; v !== -1; v = from[v]) crit.unshift(v);
+    return { order, es, ef, span, crit };
+  };
+
+  /* Kosaraju: DFS finish order on g, then DFS on the reverse graph in decreasing finish time */
+  G.reverse = g => G.graph(g.n, g.edges.map(([u, v]) => [v, u]), true);
+  G.kosaraju = function (g) {
+    const r = G.dfs(g), byF = [...Array(g.n).keys()].sort((a, b) => r.f[b] - r.f[a]), R = G.reverse(g), comp = new Array(g.n).fill(-1); let k = 0; const groups = [];
+    byF.forEach(s => { if (comp[s] >= 0) return; const st = [s], grp = []; comp[s] = k; while (st.length) { const u = st.pop(); grp.push(u); R.adj[u].forEach(v => { if (comp[v] < 0) { comp[v] = k; st.push(v); } }); } groups.push(grp.sort((a, b) => a - b)); k++; });
+    return { comp, groups, byF, f: r.f };
+  };
+  /* Tarjan: one DFS; low[u] = smallest discovery time reachable through the stack; a root has low = disc */
+  G.tarjan = function (g) {
+    const disc = new Array(g.n).fill(0), low = new Array(g.n).fill(0), on = new Array(g.n).fill(false), st = [], groups = [], trace = []; let t = 0;
+    const go = u => {
+      disc[u] = low[u] = ++t; st.push(u); on[u] = true;
+      for (const v of g.adj[u]) { if (!disc[v]) { go(v); low[u] = Math.min(low[u], low[v]); } else if (on[v]) low[u] = Math.min(low[u], disc[v]); }
+      if (low[u] === disc[u]) { const grp = []; let w; do { w = st.pop(); on[w] = false; grp.push(w); } while (w !== u); groups.push(grp.sort((a, b) => a - b)); trace.push({ root: u, grp: grp.slice(), low: low.slice(), disc: disc.slice() }); }
+    };
+    for (let u = 0; u < g.n; u++) if (!disc[u]) go(u);
+    return { disc, low, groups, trace };
+  };
+  /* condensation: one node per SCC, edges between different SCCs (deduplicated) — always a DAG */
+  G.condense = function (g, comp) { const k = Math.max(...comp) + 1, set = new Set(); g.edges.forEach(([u, v]) => { if (comp[u] !== comp[v]) set.add(comp[u] + '>' + comp[v]); }); const edges = [...set].map(s => s.split('>').map(Number)); return { k, edges, g: G.graph(k, edges, true) }; };
+  /* bridges and articulation points (undirected): low[v] ≥ disc[u] → u cuts v off; low[v] > disc[u] → edge u–v is a bridge */
+  G.cuts = function (g) {
+    const disc = new Array(g.n).fill(0), low = new Array(g.n).fill(0), par = new Array(g.n).fill(-1), bridges = [], art = new Set(); let t = 0;
+    const go = u => {
+      disc[u] = low[u] = ++t; let kids = 0;
+      for (const v of g.adj[u]) {
+        if (!disc[v]) { par[v] = u; kids++; go(v); low[u] = Math.min(low[u], low[v]); if (par[u] !== -1 && low[v] >= disc[u]) art.add(u); if (low[v] > disc[u]) bridges.push([Math.min(u, v), Math.max(u, v)]); }
+        else if (v !== par[u]) low[u] = Math.min(low[u], disc[v]);
+      }
+      if (par[u] === -1 && kids > 1) art.add(u);
+    };
+    for (let u = 0; u < g.n; u++) if (!disc[u]) go(u);
+    return { disc, low, bridges: bridges.sort((a, b) => a[0] - b[0] || a[1] - b[1]), art: [...art].sort((a, b) => a - b) };
+  };
+  G.NET = () => G.graph(9, [[0, 1], [1, 2], [2, 0], [1, 3], [3, 4], [4, 5], [5, 3], [4, 6], [6, 7], [7, 8], [8, 6]]);
+  /* brute force for checking: remove a vertex/edge and count components */
+  G.countWithout = function (g, dropV = -1, dropE = null) {
+    const keep = g.edges.filter(([u, v]) => u !== dropV && v !== dropV && !(dropE && ((u === dropE[0] && v === dropE[1]) || (u === dropE[1] && v === dropE[0]))));
+    const h = G.graph(g.n, keep); const c = G.components(h); return dropV >= 0 ? c.k - 1 : c.k;
+  };
+  VCS.gt = G;
+})();

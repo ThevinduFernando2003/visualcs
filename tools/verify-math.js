@@ -1539,5 +1539,38 @@ eq('7-seg a literal count', VCS.logic.literals(VCS.logic.qm(VCS.logic.presets.se
   { const [n, c1, r, b, d] = uf.cmp; eq('DSU hops: both ≤ rank ≤ naive, compression ≤ naive, depth with both ≤ log₂ 2000', [b <= r, r < n, c1 < n, d <= Math.floor(Math.log2(2000))], [true, true, true, true]); }
 }
 
+// --- Graph algorithms: BFS distances against Floyd–Warshall, the DFS parenthesis theorem, bipartite colouring validity, maze routes against a relaxation search, topological orders against all 7! permutations, earliest starts by recursion, SCCs against transitive closure, bridges and articulation points by deletion ---
+{
+  const G = id => VCS.content[id].G().verify, T = VCS.gt;
+  const closure = g => { const R = Array.from({ length: g.n }, (_, i) => Array.from({ length: g.n }, (_, j) => i === j)); g.edges.forEach(([u, v]) => { R[u][v] = true; if (!g.directed) R[v][u] = true; }); for (let k = 0; k < g.n; k++) for (let i = 0; i < g.n; i++) for (let j = 0; j < g.n; j++) if (R[i][k] && R[k][j]) R[i][j] = true; return R; };
+  const fw = g => { const D = Array.from({ length: g.n }, (_, i) => Array.from({ length: g.n }, (_, j) => i === j ? 0 : Infinity)); g.edges.forEach(([u, v]) => { D[u][v] = 1; if (!g.directed) D[v][u] = 1; }); for (let k = 0; k < g.n; k++) for (let i = 0; i < g.n; i++) for (let j = 0; j < g.n; j++) if (D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j]; return D; };
+  const gtv = G('graph-traversal'), U = T.U();
+  eq('BFS distances = Floyd–Warshall on unit weights', gtv.dist, fw(U)[0].map(x => x === Infinity ? -1 : x));
+  eq('BFS path to 5 has dist[5] edges and uses real edges', [gtv.path.length - 1, gtv.path.slice(1).every((v, k) => U.adj[gtv.path[k]].includes(v))], [gtv.dist[5], true]);
+  eq('BFS visits by non-decreasing distance', gtv.order.every((v, k) => !k || gtv.dist[gtv.order[k - 1]] <= gtv.dist[v]), true);
+  { const d = gtv.d, f = gtv.f, ok = d.every((_, u) => d.every((_, v) => u === v || f[u] < d[v] || f[v] < d[u] || (d[u] < d[v] && f[v] < f[u]) || (d[v] < d[u] && f[u] < f[v]))); eq('DFS parenthesis theorem; times are 1…2V', [ok, [...d, ...f].sort((a, b) => a - b).join()], [true, Array.from({ length: 16 }, (_, i) => i + 1).join()]); }
+  eq('back edges = E − (V − components) (cycle rank)', gtv.back, U.edges.length - (U.n - gtv.comps));
+  { const bp = T.bipartite(U); eq('bipartite colouring: every edge crosses; adding 1–2 makes triangle 0–1–2', [U.edges.every(([u, v]) => bp.col[u] !== bp.col[v]), gtv.bip], [true, [true, false]]); }
+  { const M = T.grid(T.MAZE), cells = []; M.rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '#') cells.push([y, x]); }));
+    const D = new Map(cells.map(c => [c.join(), Infinity])); D.set(M.S.join(), 0); let ch = true; while (ch) { ch = false; cells.forEach(([y, x]) => [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([a, b]) => { const k = (y + a) + ',' + (x + b); if (D.has(k) && D.get(y + ',' + x) + 1 < D.get(k)) { D.set(k, D.get(y + ',' + x) + 1); ch = true; } })); }
+    const gd = T.gridDfs(M), adjOk = gd.path.slice(1).every((c, k) => Math.abs(c[0] - gd.path[k][0]) + Math.abs(c[1] - gd.path[k][1]) === 1 && M.open(c[0], c[1]));
+    eq('maze: BFS route = relaxation shortest; DFS route valid and longer', [gtv.maze[0], adjOk, gtv.maze[2] >= gtv.maze[0]], [D.get(M.T.join()), true, true]); }
+  const ts = G('topological-sort'), A = T.DAG();
+  { const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])), all = perms([0, 1, 2, 3, 4, 5, 6]), ok = all.filter(p => T.isTopo(A, p));
+    eq('5 topological orders out of 7! = 5040 permutations; both outputs among them', [all.length, ok.length, ts.count, ok.some(p => p.join() === ts.kahn.join()), ok.some(p => p.join() === ts.dfs.join())], [5040, 5, 5, true, true]); }
+  { const cyc = T.graph(7, A.edges.concat([[6, 3]]), true), R = closure(cyc), onCycle = [...Array(7).keys()].filter(v => cyc.adj[v].some(w => R[w][v])), down = [...Array(7).keys()].filter(v => onCycle.some(c => R[c][v]));
+    eq('stuck tasks = cycle members and everything downstream', ts.stuck, down); }
+  { const dur = T.TASK.dur, pred = v => A.edges.filter(e => e[1] === v).map(e => e[0]), es = v => Math.max(0, ...pred(v).map(u => es(u) + dur[u])), E2 = [...Array(7).keys()].map(es);
+    eq('earliest starts by recursion; length = 11 = schema+API+tests+docs+release', [ts.es, ts.span, ts.crit.reduce((s, v) => s + dur[v], 0)], [E2, Math.max(...E2.map((s, v) => s + dur[v])), ts.span]); }
+  const sb = G('scc-bridges'), Dg = T.D();
+  { const R = closure(Dg), grp = []; const seen = new Set(); for (let v = 0; v < 8; v++) if (!seen.has(v)) { const g = [...Array(8).keys()].filter(w => R[v][w] && R[w][v]); g.forEach(w => seen.add(w)); grp.push(g); }
+    const norm = a => a.map(g => g.join()).sort().join('|'); eq('SCCs = mutual reachability (closure); Tarjan agrees', [norm(sb.scc), norm(sb.tarjan)], [norm(grp), norm(grp)]);
+    const C = T.graph(4, sb.cond, true); eq('condensation is acyclic (Kahn outputs all 4)', T.kahn(C).order.length, 4); }
+  { const N = T.NET(), comps = (n, es, drop) => { const p = [...Array(n).keys()], f = x => p[x] === x ? x : (p[x] = f(p[x])); es.forEach(([u, v]) => { if (u !== drop && v !== drop) p[f(u)] = f(v); }); return new Set([...Array(n).keys()].filter(v => v !== drop).map(f)).size; };
+    const base = comps(9, N.edges, -1), art = [...Array(9).keys()].filter(v => comps(9, N.edges, v) > base), br = N.edges.filter(e => comps(9, N.edges.filter(x => x !== e), -1) > base);
+    eq('bridges and articulation points by deletion (union–find recount)', [sb.bridges, sb.art], [br, art]);
+    const N2 = T.graph(9, N.edges.concat([[2, 7]])), c2 = T.cuts(N2); eq('with link 2–7: no bridges, no articulation points', [c2.bridges.length, c2.art.length], [0, 0]); }
+}
+
 if (fails) { console.error(`\n${fails} check(s) failed, ${passes} passed.`); process.exit(1); }
 console.log(`✔ ${passes} numerical checks passed.`);
