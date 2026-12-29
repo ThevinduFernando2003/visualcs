@@ -5300,3 +5300,157 @@
   function validate(chain, host, date, trusted = ['Example Root CA']) { const steps = []; const keyOf = c => { const [n, e] = c.pub.split(':').map(Number); return { n, e }; }; for (let i = 0; i < chain.length; i++) { const c = chain[i], issuer = chain[Math.min(i + 1, chain.length - 1)], k = keyOf(issuer); const sigOk = pw(c.sig, k.e, k.n) === certHash(c) % k.n, dateOk = date >= c.from && date <= c.to, nameOk = i > 0 || c.subject === host || (c.subject.startsWith('*.') && host.endsWith(c.subject.slice(1)) && host.split('.').length === c.subject.split('.').length), caOk = i === 0 || c.ca, issuerOk = c.issuer === issuer.subject; steps.push({ c, sigOk, dateOk, nameOk, caOk, issuerOk }); if (!(sigOk && dateOk && nameOk && caOk && issuerOk)) return { ok: false, steps, why: !nameOk ? 'name mismatch' : !dateOk ? 'outside validity period' : !sigOk ? 'bad signature' : !issuerOk ? 'issuer mismatch' : 'not a CA' }; } const root = chain[chain.length - 1]; if (!trusted.includes(root.subject)) return { ok: false, steps, why: 'untrusted root' }; return { ok: true, steps }; }
   VCS.sec = { utf8, hex, sha256, sha1, hmac, pbkdf2, b64url, hotp, totp, bitsDiff, enc16, dec16, ecb, cbc, cbcDec, ctr, pkcs7, PIC, PIC2, pw, inv, rsa, RSA, rsaEnc, rsaDec, sign, verify, primRoot, dh, birthday, pColl, KEYS, certHash, CHAIN, validate };
 })();
+
+/* ---- Security II engine (VCS.secb): a tiny SQL WHERE-clause tokeniser/evaluator for injection vs parameterised queries, HTML escaping and tag detection for XSS, SameSite cookie rules and HMAC CSRF tokens, SSRF host checks against private ranges, HS256 JWTs, a session store, PKCE, toy passkey assertions bound to an origin, first-match and stateful packet filters, a sliding-window port-scan detector, a SYN-backlog flood model and VPN tunnel overhead ---- */
+(function () {
+  const VCS = window.VCS, Q = VCS.sec, u = Q.utf8;
+
+  // --- SQL injection: tokenise and evaluate the WHERE clause of a login query ---
+  const USERS = [
+    { id: 1, name: 'admin', pw_hash: Q.hex(Q.sha256(u('Tr0ub4dor&3'))).slice(0, 12), role: 'admin' },
+    { id: 2, name: 'river', pw_hash: Q.hex(Q.sha256(u('blue-kettle-42'))).slice(0, 12), role: 'user' },
+    { id: 3, name: 'sky', pw_hash: Q.hex(Q.sha256(u('lantern-7-moss'))).slice(0, 12), role: 'user' }
+  ];
+  const pwHash = p => Q.hex(Q.sha256(u(p))).slice(0, 12);
+  function tokenize(sql) {
+    const t = []; let i = 0;
+    while (i < sql.length) {
+      const c = sql[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (sql.startsWith('--', i)) { t.push({ k: 'comment', v: sql.slice(i) }); break; }
+      if (c === "'") { let j = i + 1, v = ''; for (;;) { if (j >= sql.length) return { tokens: t, error: 'unterminated string' }; if (sql[j] === "'") { if (sql[j + 1] === "'") { v += "'"; j += 2; continue; } break; } v += sql[j++]; } t.push({ k: 'str', v }); i = j + 1; continue; }
+      if (c === '?') { t.push({ k: 'param' }); i++; continue; }
+      if (c === '=' || c === '(' || c === ')') { t.push({ k: c }); i++; continue; }
+      const m = /^[A-Za-z_][A-Za-z0-9_]*|^[0-9]+/.exec(sql.slice(i));
+      if (!m) return { tokens: t, error: 'unexpected ' + c };
+      const w = m[0], up = w.toUpperCase(); t.push(up === 'AND' || up === 'OR' ? { k: up } : /^[0-9]/.test(w) ? { k: 'num', v: w } : { k: 'id', v: w }); i += w.length;
+    }
+    return { tokens: t };
+  }
+  // where(sql, params): params are bound as literal values at '?' positions after tokenising, never re-parsed
+  function where(clause, params = []) {
+    const tk = tokenize(clause); if (tk.error) return { error: tk.error, tokens: tk.tokens, rows: [] };
+    let pi = 0; const toks = tk.tokens.filter(x => x.k !== 'comment').map(x => x.k === 'param' ? { k: 'str', v: String(params[pi++]), bound: true } : x);
+    const comment = tk.tokens.find(x => x.k === 'comment');
+    let p = 0; const peek = () => toks[p], eat = k => { if (!toks[p] || toks[p].k !== k) throw new Error('expected ' + k); return toks[p++]; };
+    const operand = () => { const x = toks[p++]; if (!x || !['id', 'str', 'num'].includes(x.k)) throw new Error('expected value'); return x; };
+    function factor() { if (peek() && peek().k === '(') { eat('('); const e = expr(); eat(')'); return e; } const a = operand(); eat('='); const b = operand(); return { op: '=', a, b }; }
+    function term() { let l = factor(); while (peek() && peek().k === 'AND') { p++; l = { op: 'AND', l, r: factor() }; } return l; }
+    function expr() { let l = term(); while (peek() && peek().k === 'OR') { p++; l = { op: 'OR', l, r: term() }; } return l; }
+    let ast; try { ast = expr(); if (p < toks.length) throw new Error('trailing tokens'); } catch (e) { return { error: e.message, tokens: tk.tokens, rows: [] }; }
+    const val = (x, row) => x.k === 'id' ? (x.v in row ? String(row[x.v]) : undefined) : x.v;
+    const ev = (n, row) => n.op === '=' ? val(n.a, row) === val(n.b, row) : n.op === 'AND' ? ev(n.l, row) && ev(n.r, row) : ev(n.l, row) || ev(n.r, row);
+    const lit = x => x.bound ? '⟨' + x.v + '⟩' : x.k === 'str' ? "'" + x.v + "'" : x.v, show = n => n.op === '=' ? `${lit(n.a)} = ${lit(n.b)}` : `(${show(n.l)} ${n.op} ${show(n.r)})`;
+    return { tokens: tk.tokens, ast, tree: show(ast), comment: comment ? comment.v : null, rows: USERS.filter(r => ev(ast, r)) };
+  }
+  const loginConcat = (name, pw) => { const clause = `name = '${name}' AND pw_hash = '${pwHash(pw)}'`; return { sql: 'SELECT * FROM users WHERE ' + clause, ...where(clause) }; };
+  const loginParam = (name, pw) => ({ sql: 'SELECT * FROM users WHERE name = ? AND pw_hash = ?', params: [name, pwHash(pw)], ...where('name = ? AND pw_hash = ?', [name, pwHash(pw)]) });
+
+  // --- XSS: escaping and tag/handler detection ---
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escapeHtml = s => s.replace(/[&<>"']/g, c => ESC[c]);
+  function tagsIn(html) { const out = [], re = /<([a-zA-Z][\w-]*)([^>]*)>/g; let m; while ((m = re.exec(html))) out.push({ tag: m[1].toLowerCase(), handlers: (m[2].match(/\bon[a-z]+\s*=/gi) || []).map(h => h.replace(/\s*=$/, '').toLowerCase()), script: m[1].toLowerCase() === 'script' }); return out; }
+  const runsScript = html => tagsIn(html).some(t => t.script || t.handlers.length > 0);
+
+  // --- CSRF: SameSite rules (site = registrable domain; toy: last two labels) and HMAC tokens ---
+  const site = host => host.split('.').slice(-2).join('.');
+  function cookieSent(cookie, req) {
+    const same = site(req.from) === site(req.to), safe = req.method === 'GET' || req.method === 'HEAD';
+    if (cookie.sameSite === 'None' && !cookie.secure) return { sent: false, why: 'SameSite=None without Secure is rejected' };
+    if (same) return { sent: true, why: 'same-site request' };
+    if (cookie.sameSite === 'Strict') return { sent: false, why: 'Strict: never on cross-site requests' };
+    if (cookie.sameSite === 'Lax') return req.topLevel && safe ? { sent: true, why: 'Lax: cross-site top-level GET navigation' } : { sent: false, why: 'Lax: blocked on cross-site POST or subresource' };
+    return { sent: true, why: 'None: sent on every request' };
+  }
+  const CSRF_KEY = u('csrf-server-key');
+  const csrfToken = sid => Q.hex(Q.hmac(Q.sha256, CSRF_KEY, u(sid))).slice(0, 32);
+  function ctEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+  // --- SSRF: normalise the host (dotted, single-integer or DNS name), then check private ranges ---
+  const ip2n = ip => ip.split('.').reduce((a, x) => a * 256 + Number(x), 0);
+  const n2ip = n => [24, 16, 8, 0].map(s => Math.floor(n / 2 ** s) % 256).join('.');
+  const inCidr = (ip, cidr) => { const [b, l] = cidr.split('/'), L = +l, size = 2 ** (32 - L); return Math.floor(ip2n(ip) / size) === Math.floor(ip2n(b) / size); };
+  const BLOCKED = [['0.0.0.0/8', '“this” network'], ['10.0.0.0/8', 'private'], ['127.0.0.0/8', 'loopback'], ['169.254.0.0/16', 'link-local (cloud metadata)'], ['172.16.0.0/12', 'private'], ['192.168.0.0/16', 'private']];
+  const DNS = { 'images.example': '203.0.113.10', 'cdn.example': '198.51.100.7', 'internal.example': '10.0.0.5', 'sneaky.example': '127.0.0.1' };
+  function ssrfCheck(url) {
+    const m = /^(https?):\/\/([^/:]+)(?::(\d+))?(\/.*)?$/.exec(url); if (!m) return { ok: false, why: 'not an http(s) URL' };
+    let host = m[2], ip;
+    if (/^\d+$/.test(host)) ip = n2ip(Number(host)); else if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) ip = host; else if (DNS[host]) ip = DNS[host]; else return { ok: false, host, why: 'does not resolve' };
+    const hit = BLOCKED.find(([c]) => inCidr(ip, c));
+    return hit ? { ok: false, host, ip, why: `${ip} is in ${hit[0]} (${hit[1]})` } : { ok: true, host, ip, why: `${ip} is public → fetch` };
+  }
+
+  // --- Sessions and JWT (HS256) ---
+  const b64json = o => Q.b64url(u(JSON.stringify(o)));
+  const unb64 = s => { const B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', out = []; let bits = 0, acc = 0; for (const ch of s) { acc = acc * 64 + B.indexOf(ch); bits += 6; if (bits >= 8) { bits -= 8; out.push(Math.floor(acc / 2 ** bits) & 255); acc %= 2 ** bits; } } return decodeURIComponent(out.map(x => '%' + x.toString(16).padStart(2, '0')).join('')); };
+  function jwtSign(payload, key, header = { alg: 'HS256', typ: 'JWT' }) { const si = b64json(header) + '.' + b64json(payload); return si + '.' + Q.b64url(Q.hmac(Q.sha256, u(key), u(si))); }
+  function jwtVerify(token, key, now) {
+    const parts = token.split('.'); if (parts.length !== 3) return { ok: false, why: 'malformed' };
+    let h, p; try { h = JSON.parse(unb64(parts[0])); p = JSON.parse(unb64(parts[1])); } catch (e) { return { ok: false, why: 'malformed' }; }
+    if (h.alg !== 'HS256') return { ok: false, why: `alg “${h.alg}” not allowed`, p };
+    const want = Q.b64url(Q.hmac(Q.sha256, u(key), u(parts[0] + '.' + parts[1])));
+    if (!ctEq(want, parts[2])) return { ok: false, why: 'bad signature', p };
+    if (typeof p.exp === 'number' && now >= p.exp) return { ok: false, why: 'expired', p };
+    return { ok: true, why: 'valid', p };
+  }
+  const JWT_KEY = 'jwt-demo-secret-32-bytes-long!!!';
+
+  // --- PKCE (RFC 7636, S256) and a toy authorisation-code exchange ---
+  const pkceChallenge = verifier => Q.b64url(Q.sha256(u(verifier)));
+  function codeExchange(stored, presented) { if (!presented) return { ok: false, why: 'missing code_verifier' }; return pkceChallenge(presented) === stored ? { ok: true, why: 'SHA-256(verifier) matches the stored challenge' } : { ok: false, why: 'verifier does not match challenge' }; }
+
+  // --- Passkey (WebAuthn-style) assertion with a toy RSA key: the signed data includes the origin ---
+  const PASSKEY = Q.rsa(61, 53, 17); // n = 3233, d = 2753
+  const digestMod = (s, n) => { const h = Q.sha256(u(s)); return ((h[0] << 16) | (h[1] << 8) | h[2]) % n; };
+  const assertion = (challenge, origin) => { const data = JSON.stringify({ type: 'webauthn.get', challenge, origin }); const h = digestMod(data, PASSKEY.n); return { data, h, sig: Q.sign(h, PASSKEY) }; };
+  function verifyAssertion(a, challenge, rpOrigin) { const c = JSON.parse(a.data); if (c.challenge !== challenge) return { ok: false, why: 'stale or replayed challenge' }; if (c.origin !== rpOrigin) return { ok: false, why: `origin ${c.origin} ≠ ${rpOrigin}` }; return Q.verify(digestMod(a.data, PASSKEY.n), a.sig, PASSKEY) ? { ok: true, why: 'signature valid for the registered public key' } : { ok: false, why: 'bad signature' }; }
+
+  // --- Packet filtering: first-match ACL, then stateful tracking ---
+  const ruleMatches = (r, pk) => (r.proto === 'any' || r.proto === pk.proto) && inCidr(pk.src, r.src) && inCidr(pk.dst, r.dst) && (r.dport === 'any' || r.dport === pk.dport);
+  function acl(rules, pk) { for (let i = 0; i < rules.length; i++) if (ruleMatches(rules[i], pk)) return { i, action: rules[i].action }; return { i: -1, action: 'deny' }; }
+  const RULES = [
+    { action: 'allow', proto: 'tcp', src: '0.0.0.0/0', dst: '203.0.113.10/32', dport: 443, note: 'HTTPS to web server' },
+    { action: 'allow', proto: 'tcp', src: '198.51.100.0/24', dst: '203.0.113.20/32', dport: 22, note: 'SSH from admin network' },
+    { action: 'deny', proto: 'tcp', src: '0.0.0.0/0', dst: '203.0.113.20/32', dport: 22, note: 'SSH from anywhere else' },
+    { action: 'allow', proto: 'udp', src: '203.0.113.0/24', dst: '0.0.0.0/0', dport: 53, note: 'outbound DNS' }
+  ];
+  const PACKETS = [
+    { src: '192.0.2.44', dst: '203.0.113.10', proto: 'tcp', dport: 443 },
+    { src: '198.51.100.9', dst: '203.0.113.20', proto: 'tcp', dport: 22 },
+    { src: '192.0.2.44', dst: '203.0.113.20', proto: 'tcp', dport: 22 },
+    { src: '192.0.2.44', dst: '203.0.113.10', proto: 'tcp', dport: 3306 },
+    { src: '203.0.113.10', dst: '198.51.100.53', proto: 'udp', dport: 53 }
+  ];
+  // stateful: outbound packets create entries; inbound packets pass only if they reverse a tracked flow
+  function stateful(events, inside = '203.0.113.0/24') {
+    const table = new Set(), log = [];
+    for (const e of events) {
+      const out = inCidr(e.src, inside);
+      if (out) { table.add([e.proto, e.src, e.sport, e.dst, e.dport].join('|')); log.push({ e, dir: 'out', action: 'allow', why: 'new outbound flow → tracked' }); }
+      else { const key = [e.proto, e.dst, e.dport, e.src, e.sport].join('|'); const hit = table.has(key); log.push({ e, dir: 'in', action: hit ? 'allow' : 'deny', why: hit ? 'reply to tracked flow' : 'unsolicited inbound' }); }
+    }
+    return { log, size: table.size };
+  }
+  // sliding-window scan detector: alert when one source touches ≥ thr distinct ports within win seconds
+  function scanDetect(events, win = 10, thr = 5) {
+    const alerts = [];
+    events.forEach((e, k) => { const ports = new Set(events.slice(0, k + 1).filter(x => x.src === e.src && x.t > e.t - win).map(x => x.dport)); if (ports.size >= thr && !alerts.some(a => a.src === e.src)) alerts.push({ src: e.src, t: e.t, ports: ports.size }); });
+    return alerts;
+  }
+  const SCAN = (() => { const ev = []; [22, 23, 25, 80, 110, 143, 443, 3389].forEach((p, i) => ev.push({ t: 1 + i * 0.5, src: '192.0.2.66', dport: p })); [[2, 443], [5, 443], [9, 443], [14, 80], [21, 443]].forEach(([t, p]) => ev.push({ t, src: '198.51.100.9', dport: p })); return ev.sort((a, b) => a.t - b.t); })();
+  // SYN flood against a half-open backlog: each spoofed SYN holds a slot for hold seconds; legitimate SYNs are dropped while it is full
+  function synFlood(backlog = 128, rate = 20, hold = 30, secs = 40, cookies = false) {
+    const slots = [], series = []; let full = null;
+    for (let t = 0; t < secs; t++) {
+      while (slots.length && slots[0] <= t) slots.shift();
+      if (!cookies) for (let k = 0; k < rate && slots.length < backlog; k++) slots.push(t + hold);
+      const used = slots.length; if (used >= backlog && full === null) full = t + 1; // seconds elapsed
+      series.push({ t, used, legitOk: cookies || used < backlog });
+    }
+    return { series, full, dropped: series.filter(s => !s.legitOk).length };
+  }
+  // tunnel overhead: outer IP + UDP + WireGuard data header (16 B) + Poly1305 tag (16 B)
+  const wgOverhead = v6 => (v6 ? 40 : 20) + 8 + 16 + 16;
+
+  VCS.secb = { USERS, pwHash, tokenize, where, loginConcat, loginParam, escapeHtml, tagsIn, runsScript, site, cookieSent, csrfToken, ctEq, ip2n, n2ip, inCidr, BLOCKED, DNS, ssrfCheck, b64json, unb64, jwtSign, jwtVerify, JWT_KEY, pkceChallenge, codeExchange, PASSKEY, digestMod, assertion, verifyAssertion, acl, RULES, PACKETS, stateful, scanDetect, SCAN, synFlood, wgOverhead };
+})();

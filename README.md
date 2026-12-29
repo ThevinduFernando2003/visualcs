@@ -14,7 +14,7 @@
 
 [![CI](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml/badge.svg)](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/ci.yml)
 [![Pages](https://github.com/ThevinduFernando2003/visualcs/actions/workflows/pages.yml/badge.svg)](https://thevindufernando2003.github.io/visualcs/)
-![Topics](https://img.shields.io/badge/topics-373-6366f1)
+![Topics](https://img.shields.io/badge/topics-376-6366f1)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-16a34a)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Content: CC BY-SA 4.0](https://img.shields.io/badge/content-CC%20BY--SA%204.0-orange)](LICENSE-CONTENT)
@@ -42,11 +42,11 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 
 | | |
 |---|---|
-| 🧠 **373 topics, 12 subjects, 74 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management, natural and behavioural sciences, security and cryptography |
+| 🧠 **376 topics, 12 subjects, 75 areas** | Data engineering, data mining, ML, deep learning, AI engineering, SQL, software engineering, web, React, Python, computer systems, maths, algorithms, AI, management, natural and behavioural sciences, security and cryptography |
 | ▶️ **Real simulations** | Kafka uses Kafka’s actual murmur2 partitioner; MapReduce uses Hadoop’s `HashPartitioner`; the SVM is solved with SMO; the B+ tree really splits |
 | 🧩 **13 sections per topic (A–M)** | Overview, analogy, architecture, simulation, mechanism, terminology, worked example, comparisons, pros/cons, exam prep, quiz, explain-it-back, cheat sheet |
 | 📝 **Exam suite** | 2-, 5- and 10-mark questions with model answers, marking schemes, keywords and numerical problems |
-| ✅ **3904 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
+| ✅ **3934 quiz questions** | MCQ, true/false, fill-in, numerical, arrange-the-steps, match, scenarios |
 | 🗺️ **Concept map & learning paths** | See how Kafka → Spark → warehousing connect, or regression → neural networks → transformers |
 | 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
@@ -134,6 +134,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🔭 Natural & Behavioural Sciences | Astronomy & Cosmology | [The Solar System: Scale, Kepler & the Nebular Hypothesis](topics/sciences/solar-system.html) · [Measuring Stars: Parallax, Magnitudes & the H-R Diagram](topics/sciences/measuring-stars.html) · [The Sun: Fusion, Structure & the Solar Cycle](topics/sciences/the-sun.html) · [The Milky Way: Structure, Spiral Arms & Dark Matter](topics/sciences/milky-way.html) · [Galaxies, the Distance Ladder & Hubble’s Law](topics/sciences/galaxies-distance-ladder.html) · [Cosmology & Life: Big Bang, Relativity & the Drake Equation](topics/sciences/cosmology-life.html) |
 |  | Psychology | [Psychology Foundations: Goals, Methods & History](topics/sciences/psychology-foundations.html) · [Approaches in Psychology: Psychodynamic to Humanistic](topics/sciences/psychology-approaches.html) · [Personality: Types, Traits, the Big Five & Erikson](topics/sciences/personality-development.html) · [Emotional Intelligence: Awareness & Management](topics/sciences/emotional-intelligence.html) · [Stress & Stress Management](topics/sciences/stress-management.html) · [Attitudes, Persuasion & Decision Making](topics/sciences/attitudes-decision-making.html) · [Relationships, Self-Evaluation & Life Skills](topics/sciences/relationships-self-evaluation.html) |
 | 🔐 Security & Cryptography | Cryptography | [Symmetric Encryption: Block Ciphers, Modes & AEAD](topics/security/symmetric-encryption.html) · [Public-Key Cryptography: RSA, Diffie–Hellman & Signatures](topics/security/public-key-cryptography.html) · [Hash Functions, MACs & Password Storage](topics/security/hashing-macs-passwords.html) · [TLS 1.3 & Certificates: Handshakes and Chains of Trust](topics/security/tls-certificates.html) |
+|  | Application & Network Security | [Web Application Security: Injection, XSS, CSRF & SSRF](topics/security/web-application-security.html) · [Authentication & OAuth: Sessions, JWT, MFA & Passkeys](topics/security/authentication-oauth.html) · [Network Security: Firewalls, IDS, DoS & VPNs](topics/security/network-security.html) |
 <!-- topics:end -->
 
 ## Screenshots
