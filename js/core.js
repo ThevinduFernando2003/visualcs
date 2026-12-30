@@ -203,6 +203,23 @@
   /** Load every topic's content file (for glossary, cheat sheets, mock exam). */
   VCS.loadAllContent = () => VCS.loadScripts((VCS.dist ? [] : ['js/algos.js']).concat(VCS.topics.map(t => 'js/content/' + t.id + '.js'))).then(r => (VCS.dist && r.length > VCS.topics.length ? r.slice(1) : r));
 
+  /** A structured 10-mark essay answer built from the topic's own sections (used when an essay has no hand-written answer). */
+  VCS.essay = function (c) {
+    const plain = x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
+    const names = arr => (arr || []).map(r => plain(r[0])).join('; ');
+    const g = c.Gr || {};
+    /* first sentences of the definition, ending at a full stop after about 350 characters */
+    const lead = t => { const m = t.slice(350).search(/[.!?](\s|$)/); return m < 0 ? t : t.slice(0, 350 + m + 1); };
+    return `<p><b>Plan for full marks:</b> define → explain how it works → give the key formulas → work an example → evaluate → apply.</p><ol>
+      <li><b>Definition and purpose.</b> ${lead(plain(c.A.what))} ${plain(c.A.why)}</li>
+      <li><b>How it works.</b> ${plain(c.A.happens)}<ul>${(c.E || []).map(r => `<li><b>${r[0]}</b>: ${plain(r[1])} <i>(e.g. ${plain(r[3])})</i></li>`).join('')}</ul></li>
+      ${c.C && c.C.math ? `<li><b>Key formulas.</b>${c.C.math}</li>` : ''}
+      ${g.result ? `<li><b>Worked example.</b> ${plain(g.intro)} ${plain(g.result)}</li>` : ''}
+      <li><b>Evaluation.</b> Strengths: ${names(c.I.adv)}. Weaknesses: ${names(c.I.dis)}. Limits: ${names(c.I.lim)}.</li>
+      <li><b>Applications.</b> ${names(c.I.apps)}.</li></ol>
+      <p class="faint">Compare with the model explanation in section L and the marking scheme below.</p>`;
+  };
+
   /** Topics in registry order with their neighbours. */
   VCS.neighbours = function (id) {
     const i = VCS.topics.findIndex(t => t.id === id);

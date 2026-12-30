@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Practice sets: share topics and quiz questions as a link | VisualCS</title>
+  <meta name="description" content="Teacher mode: choose topics and individual quiz and written questions, then share the set as a single link. Learners answer, see a per-topic breakdown, and copy a result summary. No sign-up, nothing uploaded.">
+  <link rel="canonical" href="https://thevindufernando2003.github.io/visualcs/practice-set.html">
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script src="js/registry.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/i18n.js"></script>
+  <style>
+    .timer { position: sticky; top: calc(var(--top) + 8px); z-index: 20; display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .7rem 1rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); margin-bottom: 1rem; }
+    .timer .t { font-family: var(--mono); font-size: 1.5rem; font-weight: 800; }
+    .timer.low .t { color: var(--bad); }
+    .written textarea { width: 100%; min-height: 120px; padding: .7rem .9rem; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); }
+    .ps-results { display: flex; flex-wrap: wrap; gap: .4rem; max-height: 260px; overflow: auto; padding: .2rem; }
+    .ps-topic summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .ps-qs { display: grid; gap: .35rem; margin-top: .6rem; }
+    .ps-qs label { display: flex; gap: .5rem; align-items: baseline; font-size: .92rem; line-height: 1.4; }
+    .ps-qs .chip { flex: none; font-size: .72rem; }
+    .ps-out { position: sticky; bottom: 0; z-index: 15; box-shadow: var(--shadow); }
+    .ps-out input[type=text] { flex: 1 1 360px; min-width: 0; font-family: var(--mono); font-size: .82rem; padding: .55rem .7rem; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface-2); }
+    .ps-warn { border-color: var(--warn); background: var(--warn-bg); }
+    #b-title { flex: 1 1 280px; padding: .5rem .7rem; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); }
+    #b-search { width: 100%; padding: .6rem .8rem; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); }
+    #l-name { padding: .45rem .6rem; border-radius: 8px; border: 1.5px solid var(--border); background: var(--surface); margin-left: .4rem; }
+  </style>
+</head>
+<body data-page="practice">
+  <main class="vcs-main">
+    <div class="wrap">
+      <section id="builder" class="hidden">
+        <header class="hero" style="--tp:#0f766e;--ts:#2563eb">
+          <h1>🧑‍🏫 Practice sets</h1>
+          <p class="tagline">Teacher mode: pick topics and the exact questions you want, then share one link. Learners open it, answer, and copy back a result summary. The whole set is stored inside the link, so there is no account and nothing is uploaded.</p>
+        </header>
+        <section class="card">
+          <h2 class="sub-h mt-0">1. Add topics</h2>
+          <input id="b-search" type="search" placeholder="Search topics, e.g. hashing, TCP, regression…" aria-label="Search topics to add">
+          <div id="b-topics" class="ps-results mt-1"></div>
+        </section>
+        <h2 class="sub-h">2. Choose questions</h2>
+        <div id="b-set"></div>
+        <section class="card mt-2">
+          <h2 class="sub-h mt-0">3. Settings</h2>
+          <div class="row">
+            <input id="b-title" maxlength="120" placeholder="Title, e.g. Week 5 revision: hashing and heaps" aria-label="Set title">
+            <label>Time limit <select id="b-min"><option value="0">None</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">2 hours</option></select></label>
+            <label>Feedback <select id="b-fb"><option value="instant">After each answer</option><option value="end">Only after submitting</option></select></label>
+            <label><input type="checkbox" id="b-shuffle"> Shuffle question order (same order for everyone)</label>
+          </div>
+        </section>
+        <section class="card ps-out mt-2">
+          <div id="b-summary" class="mb-1"></div>
+          <div class="row"><input type="text" id="b-link" readonly aria-label="Share link" placeholder="Your link appears here"><button class="btn btn-primary" id="b-copy" disabled>📋 Copy link</button><button class="btn" id="b-open" disabled>Open as a learner ↗</button><span class="faint" id="b-len"></span></div>
+        </section>
+      </section>
+      <section id="learner" class="hidden"></section>
+    </div>
+  </main>
+  <script src="js/search.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/interactions.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/practice-set.js"></script>
+</body>
+</html>

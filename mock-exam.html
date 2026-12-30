@@ -28,7 +28,7 @@
     <div class="wrap">
       <header class="hero" style="--tp:#be123c;--ts:#7c3aed">
         <h1>📝 Mock exam</h1>
-        <p class="tagline">Choose topics and a duration. Part A (objective) is auto-marked with explanations; Part B (written) shows model answers and marking points after you submit, so you can self-mark honestly.</p>
+        <p class="tagline">Choose topics and a duration. Part A (objective) is auto-marked with explanations; Part B (written) shows model answers and marking points after you submit, so you can self-mark honestly. Teaching a group? <a href="practice-set.html" style="color:inherit;text-decoration:underline">Share a practice set</a> with chosen questions as one link.</p>
       </header>
       <section class="card" id="setup">
         <h2 class="sub-h mt-0">1. Choose topics</h2>
@@ -74,7 +74,7 @@
       const pool = []; ids.forEach(id => VCS.content[id].K.forEach(q => pool.push(Object.assign({}, q, { q: `<span class="chip" style="margin-right:.4rem">${VCS.topicById[id].title}</span>${q.q}` }))));
       const qs = shuffle(pool, r).slice(0, +$('#nq').value);
       const bank = { two: [], five: [], ten: [] };
-      ids.forEach(id => { const J = VCS.content[id].J; ['two', 'five', 'ten'].forEach(k => (J[k] || []).forEach(x => bank[k].push({ id, q: x[0], a: x[1] }))); });
+      ids.forEach(id => { const J = VCS.content[id].J; ['two', 'five', 'ten'].forEach(k => (J[k] || []).forEach(x => bank[k].push({ id, q: x[0], a: x[1] || VCS.essay(VCS.content[id]) }))); });
       const plan = { 2: ['two', 'five'], 3: ['two', 'five', 'ten'], 5: ['two', 'two', 'five', 'five', 'ten'] }[$('#nw').value];
       const used = []; written = plan.map(k => { const list = shuffle(bank[k], r); const pick = list.find(x => !used.includes(x)) || list[0]; if (!pick) return null; used.push(pick); return Object.assign({ marks: k === 'two' ? 2 : k === 'five' ? 5 : 10 }, pick); }).filter(Boolean);
       $('#setup').classList.add('hidden'); $('#paper').classList.remove('hidden');

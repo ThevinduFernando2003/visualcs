@@ -195,7 +195,9 @@
       score,
       /** Grade every question (used by mock exams). */
       gradeAll() { items.forEach(it => it.grade()); },
-      answered() { return items.map(it => it.collect()); }
+      answered() { return items.map(it => it.collect()); },
+      /** Per-question correctness (true / false), in question order. */
+      results() { return state.map(s => s.ok); }
     };
   };
 })();

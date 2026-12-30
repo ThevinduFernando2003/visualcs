@@ -70,7 +70,7 @@ Checked against the topic lists of widely used DSA, computer-science and web tut
 - [ ] Downloadable offline bundle (single ZIP) per category
 - [ ] Recorded GIF walkthroughs for the README
 - [ ] More mock-exam formats (past-paper style)
-- [ ] Teacher mode: share a set of topics and quiz questions as a link
+- [x] Teacher mode: share a set of topics and quiz questions as a link
 
 ## Quality
 

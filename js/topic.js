@@ -114,25 +114,8 @@
     return `<div class="panels">${p('adv', '✅', 'Advantages', I.adv)}${p('dis', '⛔', 'Disadvantages', I.dis)}${p('lim', '⚠️', 'Limitations — when NOT to use it', I.lim)}${p('app', '🏭', 'Real-world industry usage', I.apps)}</div>`;
   }
 
-  /** A structured 10-mark essay answer built from the topic's own sections (used when an essay has no hand-written answer). */
-  function essay(c) {
-    const plain = x => String(x || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ ([.,;:])/g, '$1').trim();
-    const names = arr => (arr || []).map(r => plain(r[0])).join('; ');
-    const g = c.Gr || {};
-    /* first sentences of the definition, ending at a full stop after about 350 characters */
-    const lead = t => { const m = t.slice(350).search(/[.!?](\s|$)/); return m < 0 ? t : t.slice(0, 350 + m + 1); };
-    return `<p><b>Plan for full marks:</b> define → explain how it works → give the key formulas → work an example → evaluate → apply.</p><ol>
-      <li><b>Definition and purpose.</b> ${lead(plain(c.A.what))} ${plain(c.A.why)}</li>
-      <li><b>How it works.</b> ${plain(c.A.happens)}<ul>${(c.E || []).map(r => `<li><b>${r[0]}</b>: ${plain(r[1])} <i>(e.g. ${plain(r[3])})</i></li>`).join('')}</ul></li>
-      ${c.C && c.C.math ? `<li><b>Key formulas.</b>${c.C.math}</li>` : ''}
-      ${g.result ? `<li><b>Worked example.</b> ${plain(g.intro)} ${plain(g.result)}</li>` : ''}
-      <li><b>Evaluation.</b> Strengths: ${names(c.I.adv)}. Weaknesses: ${names(c.I.dis)}. Limits: ${names(c.I.lim)}.</li>
-      <li><b>Applications.</b> ${names(c.I.apps)}.</li></ol>
-      <p class="faint">Compare with the model explanation in section L and the marking scheme below.</p>`;
-  }
-
   function secJ(id, J, c) {
-    const qa = (arr, marks) => arr.map(x => `<div class="qa"><div class="qa-q"><span class="marks">${marks}</span><p>${x[0]}</p><button class="btn btn-sm reveal-btn" aria-expanded="false">Show model answer</button></div><div class="qa-answer">${x[1] || (c ? essay(c) : '')}</div></div>`).join('');
+    const qa = (arr, marks) => arr.map(x => `<div class="qa"><div class="qa-q"><span class="marks">${marks}</span><p>${x[0]}</p><button class="btn btn-sm reveal-btn" aria-expanded="false">Show model answer</button></div><div class="qa-answer">${x[1] || (c ? VCS.essay(c) : '')}</div></div>`).join('');
     const tabs = [['two', '2-mark', J.two, '2 marks'], ['five', '5-mark', J.five, '5 marks'], ['ten', '10-mark essays', J.ten, '10 marks'], ['cmp', 'Comparison', J.compare, 'Compare'], ['num', 'Numerical / practical', J.numerical, 'Practical']]
       .filter(t => t[2] && t[2].length);
     const kwKey = 'kw:' + id; const ticked = VCS.store.get(kwKey, []);

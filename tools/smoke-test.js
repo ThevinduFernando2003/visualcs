@@ -38,7 +38,7 @@ const candidates = [process.env.CHROME,
 const CHROME = candidates.find(p => fs.existsSync(p));
 if (!CHROME) { console.error('No Chrome found. Set CHROME=/path/to/chrome'); process.exit(2); }
 
-const SITE_PAGES = ['index', 'dashboard', 'concept-map', 'code-lab', 'glossary', 'mock-exam', 'cheatsheets', 'about', 'subjects', '404'];
+const SITE_PAGES = ['index', 'dashboard', 'concept-map', 'code-lab', 'glossary', 'mock-exam', 'practice-set', 'cheatsheets', 'about', 'subjects', '404'];
 let pages = [
   ...SITE_PAGES.map(p => ({ id: p, file: p + '.html', topic: false })),
   ...VCS.topics.map(t => ({ id: t.id, file: t.path, topic: true }))
@@ -112,6 +112,7 @@ async function main() {
     } else {
       info = (await evalJS(`({ main: !!document.querySelector('.vcs-main'), text: document.body.innerText.length })`)) || {};
       if (!info.main || info.text < 200) errors.push('CHECK page looks empty');
+      if (p.id === 'practice-set') { const r = await practiceSetCheck(evalJS); if (r !== 'ok') errors.push('CHECK practice set: ' + r); }
     }
     if (SHOTS) {
       await evalJS(`window.scrollTo(0,0)`);
@@ -136,4 +137,40 @@ async function main() {
   console.log(`\n${pages.length - failed}/${pages.length} pages passed.`);
   process.exit(failed ? 1 : 0);
 }
+/* Teacher mode end to end: build a link in the builder, open it as a learner, answer, submit and read the breakdown;
+   then check that damaged links, unknown topics, changed questions and a hostile title are handled safely. */
+async function practiceSetCheck(evalJS) {
+  return evalJS(`(async () => {
+    const wait = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 50) { if (f()) return true; await new Promise(r => setTimeout(r, 50)); } return false; };
+    const P = VCS.pset; if (!P) return 'VCS.pset missing';
+    if (!(await wait(() => window.__psReady))) return 'builder not ready';
+    document.querySelector('#b-search').value = 'stacks'; document.querySelector('#b-search').dispatchEvent(new Event('input'));
+    const add = document.querySelector('.ps-add[data-id="stacks-queues"]'); if (!add) return 'cannot find stacks-queues in the builder search';
+    add.click(); if (!(await wait(() => document.querySelector('.ps-topic[data-id="stacks-queues"] input[data-k]')))) return 'topic did not load';
+    const boxes = [...document.querySelectorAll('.ps-topic input[data-k]')]; boxes.slice(3).forEach(b => { b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); });
+    const w = document.querySelector('.ps-topic input[data-w]'); if (w) { w.checked = true; w.dispatchEvent(new Event('change', { bubbles: true })); }
+    const link = document.querySelector('#b-link').value; if (!/#s=[A-Za-z0-9_-]+$/.test(link)) return 'no link produced';
+    const d = P.decode(link.split('#s=')[1]); if (!d.ok || d.set.topics[0].quiz.length !== 3) return 'link does not round-trip';
+    window.__psReady = false; location.hash = 's=' + link.split('#s=')[1];
+    if (!(await wait(() => window.__psReady && document.querySelector('#l-go')))) return 'learner view did not open';
+    document.querySelector('#l-go').click();
+    if (document.querySelectorAll('#l-quiz .qq').length !== 3) return 'expected 3 quiz questions, got ' + document.querySelectorAll('#l-quiz .qq').length;
+    if (w && document.querySelectorAll('#l-written .qa').length !== 1) return 'written question missing';
+    document.querySelector('#l-quiz .qq .opt, #l-quiz .qq input') && document.querySelector('#l-quiz .qq .opt, #l-quiz .qq input').click();
+    window.confirm = () => true; document.querySelector('#l-submit').click();
+    if (!/Quiz: \\d+ \\/ 3/.test(document.querySelector('#l-result').textContent)) return 'no score after submit';
+    if (!document.querySelector('#l-result table')) return 'no per-topic table';
+    const bad = [P.decode('%%%'), P.decode('abc'), P.decode(P.b64urlEncode(JSON.stringify({ v: 2, t: [] }))), P.decode(P.b64urlEncode(JSON.stringify({ v: 1, t: [['no-such-topic', [[0, 'zzzz']], []]] })))];
+    if (bad.some(x => x.ok)) return 'a damaged link was accepted';
+    const mixed = P.decode(P.b64urlEncode(JSON.stringify({ v: 1, n: '<img src=x onerror=alert(1)>', m: 9999, t: [['no-such-topic', [[0, 'abcd']], []], ['stacks-queues', [[0, 'zzzz'], [1, P.fpQuiz(VCS.content['stacks-queues'].K[1])], [5000, 'x']], []]] })));
+    if (!mixed.ok || mixed.warnings.length !== 1 || mixed.set.minutes !== 0) return 'validation of a mixed link failed';
+    const res = P.resolve(mixed.set); if (res.quiz.length !== 1 || res.warnings.length !== 1) return 'changed questions not detected';
+    const K = VCS.content['stacks-queues'].K, moved = P.resolve({ topics: [{ id: 'stacks-queues', quiz: [[0, P.fpQuiz(K[2])]], written: [] }] }); if (moved.quiz[0].k !== 2) return 'moved question not found by fingerprint';
+    window.__psReady = false; location.hash = 's=' + P.b64urlEncode(JSON.stringify({ v: 1, n: '<img src=x onerror=alert(1)>', t: [['stacks-queues', [[1, P.fpQuiz(K[1])]], []]] }));
+    if (!(await wait(() => window.__psReady && document.querySelector('#learner h1')))) return 'hostile-title link did not open';
+    if (document.querySelector('#learner h1 img') || !document.querySelector('#learner h1').textContent.includes('<img')) return 'title was not escaped';
+    return 'ok';
+  })()`);
+}
+
 main().catch(e => { console.error(e); process.exit(1); });

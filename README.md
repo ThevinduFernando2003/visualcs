@@ -51,6 +51,7 @@ Most resources either **tell** you how something works (a wall of text) or **sho
 | 🧬 **Code Lab** | Paste Python, C, C++, Java, JavaScript, Go or pseudocode and see its tokens, parse tree, AST, control-flow graph, flowchart, basic blocks, dominator tree, control and data dependence, call graph, expression DAG and three-address code, or translate it to pseudocode, Python or JavaScript |
 | 📊 **Dashboard** | Progress, quiz scores, weak topics, bookmarks, streak, revision checklist, JSON export/import (all stored locally) |
 | 🧪 **Mock exams** | Timed mixed-topic papers with auto-marking and model answers |
+| 🔗 **Practice sets** | Pick topics and exact questions, share them as one link; learners get the same set, a timer and a per-topic result summary |
 | 🌏 **Sinhala & Tamil** | Interface, section headings and core glossary terms, always shown alongside the English term |
 | ♿ **Accessible** | Keyboard controls (Space, ←, →, R), shapes as well as colours, reduced-motion support, ARIA live narration |
 | 🖨️ **Print-ready** | Any topic prints as clean revision notes |
@@ -179,7 +180,7 @@ Everything works offline: no `fetch()`, no CDN, no fonts to download, no trackin
 ## How it’s built
 
 ```
-index.html, dashboard.html, concept-map.html, code-lab.html, glossary.html, mock-exam.html, cheatsheets.html, about.html, 404.html
+index.html, dashboard.html, concept-map.html, code-lab.html, glossary.html, mock-exam.html, practice-set.html, cheatsheets.html, about.html, 404.html
 css/   style.css · components.css · animations.css · print.css
 js/    registry.js (single source of truth) · core.js · navigation.js · search.js · i18n.js
        stepper.js (timeline + SVG flow engine) · plot.js (canvas kit) · algos.js · quiz.js · topic.js
